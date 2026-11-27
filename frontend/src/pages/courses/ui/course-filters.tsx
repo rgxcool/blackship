@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { SearchableSelect, Select } from "@/shared/ui";
-import { iso3166Countries } from "@/shared/lib/countries";
+import { getCountryByIso3, searchCountriesPage } from "@/shared/api";
 import type { CourseFilterValues } from "../model/course";
 import {
   advancedCourseFilterOptions,
@@ -18,6 +19,49 @@ interface CourseFiltersProps {
 
 export function CourseFilters({ filters, onFiltersChange }: CourseFiltersProps) {
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
+  const [countrySearch, setCountrySearch] = useState("");
+  const {
+    data,
+    isLoading,
+    isError,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+  } = useInfiniteQuery({
+    queryKey: ["countries", "search", countrySearch],
+    queryFn: ({ pageParam, signal }) => searchCountriesPage(countrySearch, pageParam, 10, signal),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => (lastPage.hasNext ? lastPage.page + 1 : undefined),
+    staleTime: 5 * 60 * 1000,
+  });
+  const countries = useMemo(() => {
+    const items = data?.pages.flatMap((p) => p.items) ?? [];
+    const seen = new Set<string>();
+    return items.filter((country) => {
+      if (seen.has(country.iso3)) return false;
+      seen.add(country.iso3);
+      return true;
+    });
+  }, [data]);
+  const { data: selectedCountry } = useQuery({
+    queryKey: ["countries", "by-iso3", filters.country],
+    queryFn: ({ signal }) => getCountryByIso3(filters.country, signal),
+    enabled: Boolean(filters.country) && !countries.some((c) => c.iso3 === filters.country),
+    staleTime: 5 * 60 * 1000,
+  });
+  const countryOptions = useMemo(() => {
+    const list =
+      !countrySearch.trim() &&
+      selectedCountry &&
+      !countries.some((c) => c.iso3 === selectedCountry.iso3)
+        ? [selectedCountry, ...countries]
+        : countries;
+    return list.map(({ name, iso3 }) => ({
+      label: `${name} (${iso3})`,
+      value: iso3,
+      keywords: [name, iso3],
+    }));
+  }, [countries, countrySearch, selectedCountry]);
   const toolbarFilters = courseFilterOptions.filter((filter) => filter.label !== "Country" && filter.label !== "Partner");
   const updateFilters = (updates: Partial<CourseFilterValues>) =>
     onFiltersChange({ ...filters, ...updates });
@@ -29,14 +73,16 @@ export function CourseFilters({ filters, onFiltersChange }: CourseFiltersProps) 
           <SearchableSelect
             label="Country"
             onChange={(country) => updateFilters({ country })}
-            options={iso3166Countries.map(({ name, iso3 }) => ({
-              label: `${name} (${iso3})`,
-              value: iso3,
-              keywords: [name, iso3],
-            }))}
+            options={countryOptions}
             placeholder="Any country"
             searchPlaceholder="Search country or ISO-3 code..."
             value={filters.country}
+            onSearchChange={setCountrySearch}
+            isLoading={isLoading}
+            isFetchingNextPage={isFetchingNextPage}
+            hasNextPage={!!hasNextPage}
+            onLoadMore={() => fetchNextPage()}
+            emptyMessage={isError ? "Failed to load countries." : undefined}
           />
           <SearchableSelect
             label="University"

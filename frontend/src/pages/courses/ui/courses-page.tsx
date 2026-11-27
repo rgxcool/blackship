@@ -1,8 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { initialCourseSearchQuery } from "../model/course-directory.mock";
 import type { Course, CourseFilterValues } from "../model/course";
 import { courses } from "../model/courses.mock";
-import { getCountryIso3 } from "@/shared/lib/countries";
 import { CourseFilters } from "./course-filters";
 import { CourseRow } from "./course-row";
 import { CourseSearchBar } from "./course-search-bar";
@@ -10,6 +9,14 @@ import { DirectoryTabs } from "./directory-tabs";
 import { ResultsHeader } from "./results-header";
 import { StatsCards } from "./stats-cards";
 import "./courses-page.css";
+
+const countryNameToIso3: Record<string, string> = {
+  australia: "AUS",
+  nepal: "NPL",
+  "united kingdom": "GBR",
+};
+
+
 
 export function CoursesPage() {
   const [view, setView] = useState<"list" | "grid">("list");
@@ -34,7 +41,10 @@ export function CoursesPage() {
     partner: "",
   });
   const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>([]);
-  const filteredCourses = filterCourses(courses, query, filters);
+  const filteredCourses = useMemo(
+    () => filterCourses(courses, query, filters),
+    [query, filters],
+  );
   const allCoursesSelected = filteredCourses.length > 0 && filteredCourses.every((course) => selectedCourseIds.includes(course.id));
 
   const toggleCourseSelection = (courseId: string, selected: boolean) => {
@@ -111,13 +121,20 @@ export function CoursesPage() {
   );
 }
 
-function filterCourses(coursesToFilter: Course[], query: string, filters: CourseFilterValues) {
+function filterCourses(
+  coursesToFilter: Course[],
+  query: string,
+  filters: CourseFilterValues,
+) {
   const normalizedQuery = query.trim().toLowerCase();
 
   return coursesToFilter.filter((course) => {
     const searchableText = course.title.toLowerCase();
     if (normalizedQuery && !searchableText.includes(normalizedQuery)) return false;
-    if (filters.country && getCountryIso3(course.country) !== filters.country) return false;
+    if (filters.country) {
+      const courseIso3 = countryNameToIso3[course.country.toLowerCase()];
+      if (!courseIso3 || courseIso3 !== filters.country) return false;
+    }
     if (filters.university && course.university !== filters.university) return false;
     if (filters.level && !course.level.startsWith(filters.level)) return false;
     if (filters.stream && course.stream !== filters.stream) return false;
