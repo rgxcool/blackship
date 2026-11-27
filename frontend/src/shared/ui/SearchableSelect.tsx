@@ -8,6 +8,13 @@ interface SearchableSelectProps {
   placeholder: string;
   searchPlaceholder: string;
   onChange: (value: string) => void;
+  onSearchChange?: (search: string) => void;
+  loading?: boolean;
+  isLoading?: boolean;
+  isFetchingNextPage?: boolean;
+  hasNextPage?: boolean;
+  onLoadMore?: () => void;
+  emptyMessage?: string;
 }
 
 interface SearchableSelectOption {
@@ -23,13 +30,23 @@ export function SearchableSelect({
   placeholder,
   searchPlaceholder,
   onChange,
+  onSearchChange,
+  loading = false,
+  isLoading,
+  isFetchingNextPage = false,
+  hasNextPage = false,
+  onLoadMore,
+  emptyMessage,
 }: SearchableSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [committedSearch, setCommittedSearch] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [cachedSelectedOption, setCachedSelectedOption] = useState<SearchableSelectOption | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const id = useId();
   const listboxId = `${id}-options`;
@@ -38,25 +55,47 @@ export function SearchableSelect({
     typeof option === "string" ? { value: option, label: option, keywords: [] } : option,
   );
   const normalizedSearch = search.trim().toLowerCase();
-  const filteredOptions = normalizedOptions.filter((option) =>
-    [option.label, option.value, ...(option.keywords ?? [])]
-      .some((searchableValue) => searchableValue.toLowerCase().includes(normalizedSearch)),
-  );
-  const selectedOption = normalizedOptions.find((option) => option.value === value);
+  const isSearchPending = Boolean(onSearchChange) && isOpen && search !== committedSearch;
+  const filteredOptions = onSearchChange
+    ? (isSearchPending ? [] : normalizedOptions)
+    : normalizedOptions.filter((option) =>
+        [option.label, option.value, ...(option.keywords ?? [])].some((searchableValue) =>
+          searchableValue.toLowerCase().includes(normalizedSearch),
+        ),
+      );
+  const matchedOption = normalizedOptions.find((option) => option.value === value);
+  const selectedOption = value
+    ? (matchedOption ?? (cachedSelectedOption?.value === value ? cachedSelectedOption : undefined))
+    : undefined;
+  const showLoading = (isLoading ?? loading) || isSearchPending;
+
+  useEffect(() => {
+    if (matchedOption) {
+      setCachedSelectedOption(matchedOption);
+    } else if (!value) {
+      setCachedSelectedOption(null);
+    }
+  }, [matchedOption, value]);
 
   useEffect(() => {
     if (!isOpen) return;
 
+    const closeMenu = () => {
+      setIsOpen(false);
+      setSearch("");
+      setCommittedSearch("");
+      setActiveIndex(0);
+      onSearchChange?.("");
+    };
+
     const handlePointerDown = (event: PointerEvent) => {
       if (event.target instanceof Node && !containerRef.current?.contains(event.target)) {
-        setIsOpen(false);
-        setSearch("");
+        closeMenu();
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setIsOpen(false);
-        setSearch("");
+        closeMenu();
         triggerRef.current?.focus();
       }
     };
@@ -67,19 +106,46 @@ export function SearchableSelect({
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, onSearchChange]);
 
   useEffect(() => {
     if (isOpen) searchInputRef.current?.focus();
   }, [isOpen]);
 
   useEffect(() => {
+    if (!isOpen || !onSearchChange) return;
+    const timer = setTimeout(() => {
+      setCommittedSearch(search);
+      onSearchChange(search);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [isOpen, onSearchChange, search]);
+
+  useEffect(() => {
+    if (isOpen && listRef.current) {
+      listRef.current.scrollTop = 0;
+    }
+  }, [isOpen, normalizedSearch]);
+
+  useEffect(() => {
     if (isOpen) optionRefs.current[activeIndex]?.scrollIntoView?.({ block: "nearest" });
   }, [activeIndex, isOpen]);
 
+  const handleListScroll = () => {
+    const el = listRef.current;
+    if (!el || !onLoadMore || !hasNextPage || isFetchingNextPage) return;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 24) {
+      onLoadMore();
+    }
+  };
+
   const selectOption = (nextValue: string) => {
+    const chosen = normalizedOptions.find((option) => option.value === nextValue) ?? null;
+    setCachedSelectedOption(nextValue ? chosen : null);
     onChange(nextValue);
     setSearch("");
+    setCommittedSearch("");
+    onSearchChange?.("");
     setActiveIndex(0);
     setIsOpen(false);
   };
@@ -96,6 +162,9 @@ export function SearchableSelect({
           if (isOpen) {
             setIsOpen(false);
             setSearch("");
+            setCommittedSearch("");
+            setActiveIndex(0);
+            onSearchChange?.("");
           } else {
             setIsOpen(true);
           }
@@ -138,7 +207,7 @@ export function SearchableSelect({
               value={search}
             />
           </label>
-          <ul aria-label={`${label} options`} className="searchable-select-options" id={listboxId} role="listbox">
+          <ul aria-label={`${label} options`} className="searchable-select-options" id={listboxId} role="listbox" ref={listRef} onScroll={handleListScroll}>
             <li role="presentation">
               <button
                 aria-selected={!value}
@@ -165,8 +234,16 @@ export function SearchableSelect({
                 </button>
               </li>
             ))}
-            {!filteredOptions.length && (
-              <li className="searchable-select-empty" role="presentation">No {label.toLowerCase()} found.</li>
+            {showLoading && (
+              <li className="searchable-select-empty" role="presentation">Loading...</li>
+            )}
+            {!showLoading && isFetchingNextPage && (
+              <li className="searchable-select-empty" role="presentation">Loading more...</li>
+            )}
+            {!showLoading && !isFetchingNextPage && !filteredOptions.length && (
+              <li className="searchable-select-empty" role="presentation">
+                {emptyMessage ?? `No ${label.toLowerCase()} found.`}
+              </li>
             )}
           </ul>
         </div>
