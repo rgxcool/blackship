@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getCountryByIso3 } from "@/shared/api";
 import { initialCourseSearchQuery } from "../model/course-directory.mock";
 import type { Course, CourseFilterValues } from "../model/course";
 import { courses } from "../model/courses.mock";
@@ -9,14 +11,6 @@ import { DirectoryTabs } from "./directory-tabs";
 import { ResultsHeader } from "./results-header";
 import { StatsCards } from "./stats-cards";
 import "./courses-page.css";
-
-const countryNameToIso3: Record<string, string> = {
-  australia: "AUS",
-  nepal: "NPL",
-  "united kingdom": "GBR",
-};
-
-
 
 export function CoursesPage() {
   const [view, setView] = useState<"list" | "grid">("list");
@@ -41,9 +35,15 @@ export function CoursesPage() {
     partner: "",
   });
   const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>([]);
+  const { data: selectedCountry } = useQuery({
+    queryKey: ["countries", "by-iso3", filters.country],
+    queryFn: ({ signal }) => getCountryByIso3(filters.country, signal),
+    enabled: Boolean(filters.country),
+    staleTime: 5 * 60 * 1000,
+  });
   const filteredCourses = useMemo(
-    () => filterCourses(courses, query, filters),
-    [query, filters],
+    () => filterCourses(courses, query, filters, selectedCountry?.name),
+    [query, filters, selectedCountry?.name],
   );
   const allCoursesSelected = filteredCourses.length > 0 && filteredCourses.every((course) => selectedCourseIds.includes(course.id));
 
@@ -125,6 +125,7 @@ function filterCourses(
   coursesToFilter: Course[],
   query: string,
   filters: CourseFilterValues,
+  selectedCountryName?: string,
 ) {
   const normalizedQuery = query.trim().toLowerCase();
 
@@ -132,8 +133,12 @@ function filterCourses(
     const searchableText = course.title.toLowerCase();
     if (normalizedQuery && !searchableText.includes(normalizedQuery)) return false;
     if (filters.country) {
-      const courseIso3 = countryNameToIso3[course.country.toLowerCase()];
-      if (!courseIso3 || courseIso3 !== filters.country) return false;
+      if (
+        !selectedCountryName ||
+        course.country.toLowerCase() !== selectedCountryName.toLowerCase()
+      ) {
+        return false;
+      }
     }
     if (filters.university && course.university !== filters.university) return false;
     if (filters.level && !course.level.startsWith(filters.level)) return false;

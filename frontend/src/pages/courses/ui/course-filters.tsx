@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SearchableSelect, Select } from "@/shared/ui";
 import { getCountryByIso3, searchCountriesPage } from "@/shared/api";
 import type { CourseFilterValues } from "../model/course";
@@ -18,6 +18,7 @@ interface CourseFiltersProps {
 }
 
 export function CourseFilters({ filters, onFiltersChange }: CourseFiltersProps) {
+  const queryClient = useQueryClient();
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
   const [countrySearch, setCountrySearch] = useState("");
   const {
@@ -72,7 +73,13 @@ export function CourseFilters({ filters, onFiltersChange }: CourseFiltersProps) 
         <div className="filter-selects">
           <SearchableSelect
             label="Country"
-            onChange={(country) => updateFilters({ country })}
+            onChange={(countryIso3) => {
+              const matched = countries.find((c) => c.iso3 === countryIso3);
+              if (matched) {
+                queryClient.setQueryData(["countries", "by-iso3", countryIso3], matched);
+              }
+              updateFilters({ country: countryIso3 });
+            }}
             options={countryOptions}
             placeholder="Any country"
             searchPlaceholder="Search country or ISO-3 code..."
