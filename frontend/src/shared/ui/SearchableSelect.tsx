@@ -152,29 +152,48 @@ export function SearchableSelect({
 
   return (
     <div className="searchable-select" ref={containerRef}>
-      <button
-        aria-controls={listboxId}
-        aria-expanded={isOpen}
-        aria-haspopup="listbox"
-        aria-label={`${label}: ${selectedOption?.label || placeholder}`}
-        className="searchable-select-trigger"
-        onClick={() => {
-          if (isOpen) {
-            setIsOpen(false);
-            setSearch("");
-            setCommittedSearch("");
-            setActiveIndex(0);
-            onSearchChange?.("");
-          } else {
-            setIsOpen(true);
-          }
-        }}
-        ref={triggerRef}
-        type="button"
-      >
-        <span>{selectedOption?.label || placeholder}</span>
-        <span aria-hidden="true" className="searchable-select-chevron">⌄</span>
-      </button>
+      <div className="searchable-select-control">
+        <button
+          aria-controls={listboxId}
+          aria-expanded={isOpen}
+          aria-haspopup="listbox"
+          aria-label={`${label}: ${selectedOption?.label || placeholder}`}
+          className={`searchable-select-trigger${value ? " has-clear" : ""}`}
+          onClick={() => {
+            if (isOpen) {
+              setIsOpen(false);
+              setSearch("");
+              setCommittedSearch("");
+              setActiveIndex(0);
+              onSearchChange?.("");
+            } else {
+              setIsOpen(true);
+            }
+          }}
+          ref={triggerRef}
+          type="button"
+        >
+          <span>{selectedOption?.label || placeholder}</span>
+          <span aria-hidden="true" className="searchable-select-chevron">
+            <svg viewBox="0 0 12 12">
+              <path d="M2.5 4.5 6 8l3.5-3.5" />
+            </svg>
+          </span>
+        </button>
+        {value && (
+          <button
+            aria-label={`Clear ${label}`}
+            className="searchable-select-clear"
+            onClick={() => selectOption("")}
+            title={`Clear ${label}`}
+            type="button"
+          >
+            <svg aria-hidden="true" viewBox="0 0 12 12">
+              <path d="M3 3l6 6M9 3l-6 6" />
+            </svg>
+          </button>
+        )}
+      </div>
       {isOpen && (
         <div className="searchable-select-menu">
           <p className="searchable-select-heading">Select {label}</p>
@@ -198,7 +217,8 @@ export function SearchableSelect({
                   setActiveIndex((index) => (index - 1 + filteredOptions.length) % filteredOptions.length);
                 } else if (event.key === "Enter" && filteredOptions[activeIndex]) {
                   event.preventDefault();
-                  selectOption(filteredOptions[activeIndex].value);
+                  const nextValue = filteredOptions[activeIndex].value;
+                  selectOption(value === nextValue ? "" : nextValue);
                 }
               }}
               placeholder={searchPlaceholder}
@@ -219,21 +239,29 @@ export function SearchableSelect({
                 {placeholder}
               </button>
             </li>
-            {filteredOptions.map((option, index) => (
-              <li key={option.value} role="presentation">
-                <button
-                  aria-selected={value === option.value}
-                  className={`searchable-select-option${activeIndex === index ? " is-active" : ""}`}
-                  id={`${listboxId}-${index}`}
-                  onClick={() => selectOption(option.value)}
-                  ref={(element) => { optionRefs.current[index] = element; }}
-                  role="option"
-                  type="button"
-                >
-                  {option.label}
-                </button>
-              </li>
-            ))}
+            {filteredOptions.map((option, index) => {
+              const isSelected = value === option.value;
+              return (
+                <li key={option.value} role="presentation">
+                  <button
+                    aria-selected={isSelected}
+                    className={`searchable-select-option${activeIndex === index ? " is-active" : ""}`}
+                    id={`${listboxId}-${index}`}
+                    onClick={() => selectOption(isSelected ? "" : option.value)}
+                    ref={(element) => { optionRefs.current[index] = element; }}
+                    role="option"
+                    type="button"
+                  >
+                    <span>{option.label}</span>
+                    {isSelected && (
+                      <svg aria-hidden="true" className="searchable-select-check" viewBox="0 0 12 12">
+                        <path d="M2.5 6.2 5 8.7 9.5 3.5" />
+                      </svg>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
             {showLoading && (
               <li className="searchable-select-empty" role="presentation">Loading...</li>
             )}

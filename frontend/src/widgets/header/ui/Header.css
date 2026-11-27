@@ -139,17 +139,22 @@
   position: absolute;
   right: 0;
   margin-top: 0.5rem;
-  width: 12rem;
-  padding: 0.25rem 0;
+  width: 14rem;
+  padding: 0.5rem 0.75rem;
   border: 1px solid #e2e8f0;
   border-radius: 0.75rem;
   background: #fff;
   box-shadow: 0 10px 25px rgb(226 232 240 / 0.5);
+  min-width: 12rem;
 }
 
 .app-header__menu-meta {
-  padding: 0.625rem 0.75rem;
+  padding-bottom: 0.75rem;
   border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
 }
 
 .app-header__menu-title {
@@ -157,12 +162,16 @@
   color: #0f172a;
   font-size: 0.875rem;
   font-weight: 500;
+  white-space: normal;
+  flex: 1;
 }
 
 .app-header__menu-subtitle {
   margin: 0;
   color: #64748b;
   font-size: 0.75rem;
+  white-space: normal;
+  flex: 1;
 }
 
 .app-header__logout {
