@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link } from '@tanstack/react-router';
+import './Header.css';
 
 export function Header() {
     const [open, setOpen] = useState(false);
@@ -18,28 +19,23 @@ export function Header() {
 
     const handleLogout = () => {
         setOpen(false);
-        // when the logout is availabe we will connect here .
+        // TODO: wire to real auth logout when available
         console.log('Logout clicked');
     };
 
     return (
-        <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-            <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-                <div className="flex items-center gap-6">
-                    <Link
-                        to="/"
-                        className="flex items-center gap-2 font-semibold tracking-tight text-slate-900 transition hover:text-slate-700"
-                    >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-sm font-bold text-white">
-              B
-            </span>
-                        <span className="hidden sm:inline">Blackship</span>
+        <header className="app-header">
+            <div className="app-header__inner">
+                <div className="app-header__left">
+                    <Link to="/" className="app-header__brand">
+                        <span className="app-header__logo">A</span>
+                        <span className="app-header__brand-name">Asterconsult</span>
                     </Link>
 
-                    <nav className="hidden items-center gap-1 sm:flex">
+                    <nav className="app-header__nav">
                         <Link
                             to="/courses"
-                            className="rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-slate-100 [&.active]:text-slate-900"
+                            className="app-header__link"
                             activeOptions={{ exact: true }}
                         >
                             Courses
@@ -47,11 +43,11 @@ export function Header() {
                     </nav>
                 </div>
 
-                <div className="relative" ref={menuRef}>
+                <div className="app-header__menu-wrap" ref={menuRef}>
                     <button
                         type="button"
                         onClick={() => setOpen((prev) => !prev)}
-                        className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 ring-1 ring-slate-200/80 transition hover:bg-slate-200 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                        className="app-header__profile-btn"
                         aria-label="Open profile menu"
                         aria-expanded={open}
                         aria-haspopup="true"
@@ -60,7 +56,7 @@ export function Header() {
                             xmlns="http://www.w3.org/2000/svg"
                             viewBox="0 0 24 24"
                             fill="currentColor"
-                            className="h-5 w-5"
+                            className="app-header__profile-icon"
                             aria-hidden="true"
                         >
                             <path
@@ -73,25 +69,25 @@ export function Header() {
 
                     {open && (
                         <div
-                            className="absolute right-0 mt-2 w-48 origin-top-right rounded-xl border border-slate-200 bg-white py-1 shadow-lg shadow-slate-200/50 ring-1 ring-black/5"
+                            className="app-header__menu"
                             role="menu"
                             aria-orientation="vertical"
                         >
-                            <div className="border-b border-slate-100 px-3 py-2.5">
-                                <p className="truncate text-sm font-medium text-slate-900">Account</p>
-                                <p className="truncate text-xs text-slate-500">Signed in</p>
+                            <div className="app-header__menu-meta">
+                                <p className="app-header__menu-title">Account</p>
+                                <p className="app-header__menu-subtitle">Signed in</p>
                             </div>
                             <button
                                 type="button"
                                 onClick={handleLogout}
                                 role="menuitem"
-                                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-600 transition hover:bg-red-50"
+                                className="app-header__logout"
                             >
                                 <svg
                                     xmlns="http://www.w3.org/2000/svg"
                                     viewBox="0 0 20 20"
                                     fill="currentColor"
-                                    className="h-4 w-4"
+                                    className="app-header__logout-icon"
                                     aria-hidden="true"
                                 >
                                     <path
