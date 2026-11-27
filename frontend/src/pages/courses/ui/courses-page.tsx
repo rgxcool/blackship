@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getCountryByIso3 } from "@/shared/api";
-import { initialCourseSearchQuery } from "../model/course-directory.mock";
+import { initialCourseSearchQuery, initialCourseSort } from "../model/course-directory.mock";
 import type { Course, CourseFilterValues } from "../model/course";
 import { courses } from "../model/courses.mock";
 import { CourseFilters } from "./course-filters";
@@ -32,8 +32,10 @@ export function CoursesPage() {
     intake: "",
     language: "",
     verified: false,
+    interviewNeeded: false,
     partner: "",
   });
+  const [sortBy, setSortBy] = useState<string>(initialCourseSort);
   const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>([]);
   const { data: selectedCountry } = useQuery({
     queryKey: ["countries", "by-iso3", filters.country],
@@ -82,6 +84,8 @@ export function CoursesPage() {
             onViewChange={setView}
             resultCount={filteredCourses.length}
             query={query}
+            sortBy={sortBy}
+            onSortBy={setSortBy}
           />
           <div className="course-table" data-view={view}>
             <div className="course-table-header">

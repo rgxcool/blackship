@@ -106,12 +106,13 @@ export function CourseFilters({ filters, onFiltersChange }: CourseFiltersProps) 
             return (
               <label className="filter-field" key={filter.label}>
                 <span className="visually-hidden">{filter.label}</span>
-                <Select
-                  value={value}
-                  aria-label={filter.label}
+                <SearchableSelect
+                  label={filter.label}
                   options={filter.options}
+                  value={value}
                   placeholder={filter.placeholder}
                   onChange={(nextValue) => updateFilters({ [key]: nextValue })}
+                  searchPlaceholder={`Search ${filter.label.toLowerCase()}...`}
                 />
               </label>
             );
@@ -141,47 +142,57 @@ export function CourseFilters({ filters, onFiltersChange }: CourseFiltersProps) 
           <div className="advanced-filter-grid">
             <label className="advanced-filter-field">
               <span>Stream</span>
-              <Select
-                value={filters.stream}
+              <SearchableSelect
+                label="Stream"
                 options={advancedCourseFilterOptions.streams}
+                value={filters.stream}
                 placeholder="Any stream"
                 onChange={(value) => updateFilters({ stream: value })}
+                searchPlaceholder="Search stream..."
               />
             </label>
             <label className="advanced-filter-field">
               <span>Faculty</span>
-              <Select
-                value={filters.faculty}
+              <SearchableSelect
+                label="Faculty"
                 options={courseFaculties}
+                value={filters.faculty}
                 placeholder="Any faculty"
                 onChange={(value) => updateFilters({ faculty: value })}
+                searchPlaceholder="Search faculty..."
               />
             </label>
             <label className="advanced-filter-field">
               <span>Specialization</span>
-              <Select
-                value={filters.specialization}
+              <SearchableSelect
+                label="Specialization"
                 options={courseSpecializations}
+                value={filters.specialization}
                 placeholder="Any specialization"
                 onChange={(value) => updateFilters({ specialization: value })}
+                searchPlaceholder="Search specialization..."
               />
             </label>
             <label className="advanced-filter-field">
               <span>Partner</span>
-              <Select
-                value={filters.partner}
+              <SearchableSelect
+                label="Partner"
                 options={courseFilterOptions[3].options}
+                value={filters.partner}
                 placeholder="Any partner"
                 onChange={(value) => updateFilters({ partner: value })}
+                searchPlaceholder="Search partner..."
               />
             </label>
             <label className="advanced-filter-field">
               <span>Course duration</span>
-              <Select
-                value={filters.duration}
+              <SearchableSelect
+                label="Course duration"
                 options={advancedCourseFilterOptions.durations}
+                value={filters.duration}
                 placeholder="Any duration"
                 onChange={(value) => updateFilters({ duration: value })}
+                searchPlaceholder="Search duration..."
               />
             </label>
             <fieldset className="advanced-filter-field tuition-filter">
@@ -213,12 +224,13 @@ export function CourseFilters({ filters, onFiltersChange }: CourseFiltersProps) 
             </fieldset>
             <fieldset className="advanced-filter-field scholarship-filter">
               <legend>Scholarship</legend>
-              <Select
-                value={filters.scholarship}
+              <SearchableSelect
+                label="Scholarship"
                 options={[{ value: "available", label: "Available" }, { value: "unavailable", label: "Not available" }]}
+                value={filters.scholarship}
                 placeholder="Any scholarship status"
-                aria-label="Scholarship availability"
                 onChange={(value) => updateFilters({ scholarship: value })}
+                searchPlaceholder="Search scholarship status..."
               />
               <div className="scholarship-mode" role="group" aria-label="Scholarship range unit">
                 <button
@@ -270,11 +282,13 @@ export function CourseFilters({ filters, onFiltersChange }: CourseFiltersProps) 
             </fieldset>
             <label className="advanced-filter-field">
               <span>Course language</span>
-              <Select
-                value={filters.language}
+              <SearchableSelect
+                label="Course language"
                 options={courseLanguages}
+                value={filters.language}
                 placeholder="Any language"
                 onChange={(value) => updateFilters({ language: value })}
+                searchPlaceholder="Search language..."
               />
             </label>
             <label className="verified-filter">
@@ -284,6 +298,14 @@ export function CourseFilters({ filters, onFiltersChange }: CourseFiltersProps) 
                 onChange={(event) => updateFilters({ verified: event.target.checked })}
               />
               Verified courses
+            </label>
+            <label className="verified-filter">
+              <input
+                type="checkbox"
+                checked={filters.interviewNeeded}
+                onChange={(event) => updateFilters({ interviewNeeded: event.target.checked })}
+              />
+              Interview needed
             </label>
           </div>
           <div className="advanced-filter-actions">
@@ -314,5 +336,6 @@ const emptyFilters: CourseFilterValues = {
   intake: "",
   language: "",
   verified: false,
+  interviewNeeded: false,
   partner: "",
 };
