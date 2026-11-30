@@ -37,12 +37,17 @@ func translate(err error) error {
 		return domain.ErrNotFound
 	}
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique violation
-		switch pgErr.ConstraintName {
-		case "university_slug_key":
-			return domain.ErrSlugTaken
-		case "university_match_key_key":
-			return domain.ErrDuplicateUniversity
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case "23505": // unique violation
+			switch pgErr.ConstraintName {
+			case "university_slug_key":
+				return domain.ErrSlugTaken
+			case "university_match_key_key":
+				return domain.ErrDuplicateUniversity
+			}
+		case "23503": // foreign key violation, e.g. unknown country_iso
+			return domain.ErrInvalidInput
 		}
 	}
 	return err
@@ -186,7 +191,7 @@ func (r *Repo) Delete(ctx context.Context, enterpriseID, id string) error {
 		Where("university_id = ? AND created_by_enterprise_id = ?", id, enterpriseID).
 		Delete(&universityModel{}) // soft delete: sets deleted_at
 	if res.Error != nil {
-		return res.Error
+		return translate(res.Error)
 	}
 	if res.RowsAffected == 0 {
 		return domain.ErrNotFound
