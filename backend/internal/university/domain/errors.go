@@ -8,4 +8,5 @@ var (
 	ErrDuplicateUniversity = errors.New("university already exists")
 	ErrInvalidStatus       = errors.New("invalid university status")
 	ErrInvalidInput        = errors.New("invalid university input")
+	ErrForbidden           = errors.New("not allowed to modify this university")
 )
