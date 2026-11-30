@@ -18,6 +18,7 @@ func TestBuildMatchKeyIsStable(t *testing.T) {
 	if a == BuildMatchKey(2, "University of Melbourne", "AUS") {
 		t.Fatal("different match version should change the key")
 	}
+	
 }
 
 func TestNewValidation(t *testing.T) {
@@ -30,5 +31,8 @@ func TestNewValidation(t *testing.T) {
 	u, err := New("X", "aus", "abc")
 	if err != nil || u.CountryISO != "AUS" || u.Status != StatusDraft {
 		t.Fatalf("unexpected result: %+v, %v", u, err)
+	}
+		if u.MatchKey == "" || u.MatchVersion != CurrentMatchVersion || u.MatchText != "x" {
+		t.Fatalf("match fields not set: %+v", u)
 	}
 }

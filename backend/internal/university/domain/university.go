@@ -91,11 +91,14 @@ func New(name, countryISO, createdBy string) (*University, error) {
 		return nil, ErrInvalidInput
 	}
 
-	return &University{
+		return &University{
 		Name:                  name,
 		CountryISO:            countryISO,
 		CreatedByEnterpriseID: createdBy,
 		Status:                StatusDraft,
+		MatchVersion:          CurrentMatchVersion,
+		MatchText:             NormalizeName(name),
+		MatchKey:              BuildMatchKey(CurrentMatchVersion, name, countryISO),
 	}, nil
 }
 
