@@ -1,7 +1,6 @@
 package config
 
 import (
-	"encoding/base64"
 	"fmt"
 
 	"github.com/spf13/viper"
@@ -12,12 +11,12 @@ type Config struct {
 	DatabaseURL    string `mapstructure:"DATABASE_URL"`
 	FrontendOrigin string `mapstructure:"FRONTEND_ORIGIN"`
 
-	CasdoorEndpoint     string `mapstructure:"CASDOOR_ENDPOINT"`
-	CasdoorClientID     string `mapstructure:"CASDOOR_CLIENT_ID"`
-	CasdoorClientSecret string `mapstructure:"CASDOOR_CLIENT_SECRET"`
-	CasdoorCertificate  string `mapstructure:"CASDOOR_CERTIFICATE"`
-	CasdoorOrganization string `mapstructure:"CASDOOR_ORGANIZATION"`
-	CasdoorApplication  string `mapstructure:"CASDOOR_APPLICATION"`
+	// CasdoorEndpoint     string `mapstructure:"CASDOOR_ENDPOINT"`
+	// CasdoorClientID     string `mapstructure:"CASDOOR_CLIENT_ID"`
+	// CasdoorClientSecret string `mapstructure:"CASDOOR_CLIENT_SECRET"`
+	// CasdoorCertificate  string `mapstructure:"CASDOOR_CERTIFICATE"`
+	// CasdoorOrganization string `mapstructure:"CASDOOR_ORGANIZATION"`
+	// CasdoorApplication  string `mapstructure:"CASDOOR_APPLICATION"`
 }
 
 func Load() (*Config, error) {
@@ -38,11 +37,11 @@ func Load() (*Config, error) {
 		DatabaseURL:    viper.GetString("DATABASE_URL"),
 		FrontendOrigin: viper.GetString("FRONTEND_ORIGIN"),
 
-		CasdoorEndpoint:     viper.GetString("CASDOOR_ENDPOINT"),
-		CasdoorClientID:     viper.GetString("CASDOOR_CLIENT_ID"),
-		CasdoorClientSecret: viper.GetString("CASDOOR_CLIENT_SECRET"),
-		CasdoorOrganization: viper.GetString("CASDOOR_ORGANIZATION"),
-		CasdoorApplication:  viper.GetString("CASDOOR_APPLICATION"),
+		// CasdoorEndpoint:     viper.GetString("CASDOOR_ENDPOINT"),
+		// CasdoorClientID:     viper.GetString("CASDOOR_CLIENT_ID"),
+		// CasdoorClientSecret: viper.GetString("CASDOOR_CLIENT_SECRET"),
+		// CasdoorOrganization: viper.GetString("CASDOOR_ORGANIZATION"),
+		// CasdoorApplication:  viper.GetString("CASDOOR_APPLICATION"),
 	}
 
 	if cfg.AppPort == "" {
@@ -57,20 +56,20 @@ func Load() (*Config, error) {
 		cfg.FrontendOrigin = "http://localhost:5173"
 	}
 
-	for _, key := range []string{
-		"CASDOOR_ENDPOINT", "CASDOOR_CLIENT_ID", "CASDOOR_CLIENT_SECRET",
-		"CASDOOR_CERTIFICATE", "CASDOOR_ORGANIZATION", "CASDOOR_APPLICATION",
-	} {
-		if viper.GetString(key) == "" {
-			return nil, fmt.Errorf("%s is required", key)
-		}
-	}
+	// for _, key := range []string{
+	// 	"CASDOOR_ENDPOINT", "CASDOOR_CLIENT_ID", "CASDOOR_CLIENT_SECRET",
+	// 	"CASDOOR_CERTIFICATE", "CASDOOR_ORGANIZATION", "CASDOOR_APPLICATION",
+	// } {
+	// 	if viper.GetString(key) == "" {
+	// 		return nil, fmt.Errorf("%s is required", key)
+	// 	}
+	// }
 
-	cert, err := base64.StdEncoding.DecodeString(viper.GetString("CASDOOR_CERTIFICATE"))
-	if err != nil {
-		return nil, fmt.Errorf("CASDOOR_CERTIFICATE must be base64: %w", err)
-	}
-	cfg.CasdoorCertificate = string(cert)
+	// cert, err := base64.StdEncoding.DecodeString(viper.GetString("CASDOOR_CERTIFICATE"))
+	// if err != nil {
+	// 	return nil, fmt.Errorf("CASDOOR_CERTIFICATE must be base64: %w", err)
+	// }
+	// cfg.CasdoorCertificate = string(cert)
 
 	return cfg, nil
 }

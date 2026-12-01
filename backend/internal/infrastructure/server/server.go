@@ -7,10 +7,9 @@ import (
 	"net/http"
 	"time"
 
-	"centralize-directory/internal/infrastructure/auth"
 	"centralize-directory/internal/infrastructure/config"
 
-	"github.com/casdoor/casdoor-go-sdk/casdoorsdk"
+	// "github.com/casdoor/casdoor-go-sdk/casdoorsdk"
 
 	"go.uber.org/fx"
 )
@@ -18,12 +17,12 @@ import (
 func NewServer(
 	lc fx.Lifecycle,
 	cfg *config.Config,
-	casdoor *casdoorsdk.Client,
+	// casdoor *casdoorsdk.Client,
 ) *http.Server {
 
 	server := &http.Server{
-		Addr:         fmt.Sprintf(":%s", cfg.AppPort),
-		Handler:      cors(cfg.FrontendOrigin, auth.Handler(casdoor, http.NewServeMux())),
+		Addr: fmt.Sprintf(":%s", cfg.AppPort),
+		// Handler:      cors(cfg.FrontendOrigin, auth.Handler(casdoor, http.NewServeMux())),
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
