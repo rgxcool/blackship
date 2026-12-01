@@ -168,7 +168,7 @@ func buildSearch(v domain.Viewer, f domain.Filter) (string, []any, string, error
 	}
 	if f.Partner != "" {
 		p := add(f.Partner)
-		clauses = append(clauses, fmt.Sprintf("EXISTS (SELECT 1 FROM jsonb_array_elements_text(c.course_metadata -> 'partners') AS p WHERE p ILIKE %s)", p))
+		clauses = append(clauses, "EXISTS (SELECT 1 FROM jsonb_array_elements_text(c.course_metadata -> 'partners') AS p WHERE p ILIKE "+p+")")
 	}
 	if f.MinimumTuition != "" {
 		if _, err := strconv.ParseFloat(f.MinimumTuition, 64); err != nil {
@@ -273,18 +273,18 @@ func mapError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
 		switch pgErr.Code {
-		case "23505": // unique violation
+		case "23505":
 			if pgErr.ConstraintName == "course_university_slug_key" {
 				return domain.ErrSlugTaken
 			}
-		case "23503": // foreign key violation
+		case "23503":
 			switch pgErr.ConstraintName {
 			case "course_university_id_fkey":
 				return domain.ErrUniversityNotFound
 			case "course_created_by_enterprise_id_fkey":
 				return domain.ErrEnterpriseNotFound
 			}
-		case "23514": // check violation
+		case "23514":
 			if pgErr.ConstraintName == "course_status_check" {
 				return domain.ErrInvalidStatus
 			}
@@ -375,66 +375,26 @@ func (r *Repo) Search(ctx context.Context, v domain.Viewer, f domain.Filter) ([]
 	return out, total, nil
 }
 
-func (r *Repo) FilterOptions(ctx context.Context, v domain.Viewer, university string) (port.FilterOptions, error) {
+func (r *Repo) FilterOptions(ctx context.Context, v domain.Viewer, university string) ([]string, []string, error) {
 	where, args, _, err := buildSearch(v, domain.Filter{University: university})
 	if err != nil {
-		return port.FilterOptions{}, err
+		return nil, nil, err
 	}
 
-	var opts port.FilterOptions
-	steps := []struct {
-		dst  *[]string
-		expr string
-	}{
-		{&opts.Universities, "u.name"},
-		{&opts.Levels, "c.level"},
-		{&opts.Streams, "c.stream"},
-		{&opts.Faculties, "c.faculty"},
-		{&opts.Languages, "c.course_language"},
+	levels, err := r.distinctColumn(ctx, "c.level", where, args)
+	if err != nil {
+		return nil, nil, err
 	}
-	for _, s := range steps {
-		vals, err := r.distinctColumn(ctx, s.expr, where, args)
-		if err != nil {
-			return port.FilterOptions{}, err
-		}
-		*s.dst = vals
+	streams, err := r.distinctColumn(ctx, "c.stream", where, args)
+	if err != nil {
+		return nil, nil, err
 	}
-
-	if opts.Specializations, err = r.distinctArray(ctx, "c.specialization", where, args); err != nil {
-		return port.FilterOptions{}, err
-	}
-	if opts.Partners, err = r.distinctArray(ctx, "c.course_metadata -> 'partners'", where, args); err != nil {
-		return port.FilterOptions{}, err
-	}
-	if opts.Intakes, err = r.distinctArray(ctx, "c.intake_months", where, args); err != nil {
-		return port.FilterOptions{}, err
-	}
-	return opts, nil
+	return levels, streams, nil
 }
 
-// distinctColumn returns the distinct, non-empty values of a plain column.
 func (r *Repo) distinctColumn(ctx context.Context, col, where string, args []any) ([]string, error) {
 	sql := "SELECT DISTINCT " + col + courseFrom + where +
 		" AND " + col + " IS NOT NULL AND " + col + " <> '' ORDER BY " + col
-	return r.scanStrings(ctx, sql, args)
-}
-
-// distinctArray returns the distinct, non-empty text values of a jsonb/text[] column.
-func (r *Repo) distinctArray(ctx context.Context, col, where string, args []any) ([]string, error) {
-	var from string
-	switch {
-	case strings.HasPrefix(col, "c.intake_months"):
-		from = " , unnest(" + col + ") AS v"
-	case strings.Contains(col, "->"):
-		from = " , jsonb_array_elements_text(" + col + ") AS v"
-	default:
-		from = " , jsonb_array_elements_text(to_jsonb(" + col + ")) AS v"
-	}
-	sql := "SELECT DISTINCT v" + courseFrom + from + where + " AND v <> '' ORDER BY v"
-	return r.scanStrings(ctx, sql, args)
-}
-
-func (r *Repo) scanStrings(ctx context.Context, sql string, args []any) ([]string, error) {
 	rows, err := r.pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, mapError(err)
