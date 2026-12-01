@@ -1,2 +1,2 @@
-export { completeLogin, getProfile, getToken, isAuthConfigured, login, logout } from './casdoor';
-export type { CasdoorProfile } from './casdoor';
+// export { completeLogin, getProfile, getToken, isAuthConfigured, login, logout } from './casdoor';
+// export type { CasdoorProfile } from './casdoor';
