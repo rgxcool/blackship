@@ -1,19 +1,19 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link } from '@tanstack/react-router';
-import { getProfile, logout } from '@/shared/auth';
+// import { getProfile, logout } from '@/shared/auth';
 import './Header.css';
 
 export function Header() {
     const [open, setOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
-    const profile = getProfile();
-    const displayName = profile?.displayName || profile?.name || profile?.email || 'Account';
-    const initials = displayName
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part[0]?.toUpperCase() ?? '')
-        .join('') || 'A';
+    // const profile = getProfile();
+    // const displayName = profile?.displayName || profile?.name || profile?.email || 'Account';
+    // const initials = displayName
+    //     .split(/\s+/)
+    //     .filter(Boolean)
+    //     .slice(0, 2)
+    //     .map((part) => part[0]?.toUpperCase() ?? '')
+    //     .join('') || 'A';
 
     useEffect(() => {
         function handleClickOutside(event: MouseEvent) {
@@ -59,13 +59,13 @@ export function Header() {
                         aria-label="Open profile menu"
                         aria-expanded={open}
                         aria-haspopup="true"
-                        title={displayName}
+                        // title={displayName}
                     >
-                        {profile?.avatar ? (
+                        {/*{profile?.avatar ? (
                             <img src={profile.avatar} alt="" className="app-header__profile-avatar" />
                         ) : (
                             <span className="app-header__profile-initials">{initials}</span>
-                        )}
+                        )}*/}
                     </button>
 
                     {open && (
@@ -75,8 +75,8 @@ export function Header() {
                             aria-orientation="vertical"
                         >
                             <div className="app-header__menu-meta">
-                                <p className="app-header__menu-title">{displayName}</p>
-                                <p className="app-header__menu-subtitle">{profile?.email ?? 'Signed in'}</p>
+                                {/*<p className="app-header__menu-title">{displayName}</p>*/}
+                                {/*<p className="app-header__menu-subtitle">{profile?.email ?? 'Signed in'}</p>*/}
                             </div>
                             <button
                                 type="button"

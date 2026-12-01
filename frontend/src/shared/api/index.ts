@@ -1,5 +1,5 @@
 
-export { apiFetch } from './client';
+// export { apiFetch } from './client';
 export {
   fetchCountries,
   getCountryByIso3,
