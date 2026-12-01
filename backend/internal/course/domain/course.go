@@ -20,6 +20,9 @@ type Viewer struct {
 type Course struct {
 	ID                    string
 	UniversityID          string
+	UniversityName        string
+	UniversityLocation    string
+	CountryISO            string
 	CreatedByEnterpriseID string
 	IsAsterconsult        bool
 	Name                  string

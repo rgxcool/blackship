@@ -1,5 +1,6 @@
 package auth
 
+/*
 import (
 	"encoding/json"
 	"errors"
@@ -26,11 +27,11 @@ func NewClient(cfg *config.Config) *casdoorsdk.Client {
 	)
 }
 
-func Handler(client *casdoorsdk.Client, mux *http.ServeMux) http.Handler {
+func Handler(client *casdoorsdk.Client, mux *http.ServeMux, authDisabled bool) http.Handler {
 	mux.HandleFunc("POST "+signinPath, signin(client))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != signinPath {
+		if !authDisabled && r.URL.Path != signinPath {
 			token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 			if !ok || verify(client, token) != nil {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -78,3 +79,4 @@ func signin(client *casdoorsdk.Client) http.HandlerFunc {
 		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": token.AccessToken})
 	}
 }
+*/

@@ -1,6 +1,8 @@
-import { createRootRoute, Outlet, useLocation } from '@tanstack/react-router';
+import { createRootRoute, Outlet /* , useLocation */ } from '@tanstack/react-router';
+/*
 import { useEffect } from 'react';
 import { getToken, isAuthConfigured, login } from '@/shared/auth';
+*/
 import { Header } from '@/widgets/header';
 import { Footer } from '@/widgets/footer';
 
@@ -21,6 +23,7 @@ export const Route = createRootRoute({
 });
 
 function RootComponent() {
+  /*
   const isCallback = useLocation({ select: (l) => l.pathname === '/callback' });
   const authConfigured = isAuthConfigured();
   const allowed = !authConfigured || isCallback || getToken() !== null;
@@ -31,6 +34,7 @@ function RootComponent() {
 
   if (isCallback) return <Outlet />;
   if (!allowed) return <p>Redirecting to sign in…</p>;
+  */
 
   return <RootLayout />;
 }

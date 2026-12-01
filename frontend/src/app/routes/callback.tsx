@@ -1,12 +1,15 @@
 import { createFileRoute } from '@tanstack/react-router';
+/*
 import { useEffect, useRef, useState } from 'react';
 import { completeLogin, login } from '@/shared/auth';
+*/
 
 export const Route = createFileRoute('/callback')({
   component: CallbackRoute,
 });
 
 function CallbackRoute() {
+  /*
   const ran = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,4 +32,6 @@ function CallbackRoute() {
       </button>
     </div>
   );
+  */
+  return null;
 }

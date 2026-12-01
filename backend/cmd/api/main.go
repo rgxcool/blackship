@@ -8,6 +8,7 @@ import (
 	"go.uber.org/fx"
 
 	"centralize-directory/internal/infrastructure"
+	"centralize-directory/internal/course"
 	"centralize-directory/internal/university"
 )
 
@@ -15,6 +16,7 @@ func main() {
 	fx.New(
 		infrastructure.Module,
 		university.Module,
+		course.Module,
 
 		fx.Invoke(func(db *pgxpool.Pool, httpServer *http.Server) {
 			log.Println("PostgreSQL connected successfully!")

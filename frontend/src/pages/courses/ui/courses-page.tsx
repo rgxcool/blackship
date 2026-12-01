@@ -10,7 +10,6 @@ import { CourseSearchBar } from "./course-search-bar";
 import { DirectoryTabs } from "./directory-tabs";
 import { ResultsHeader } from "./results-header";
 import { StatsCards } from "./stats-cards";
-import "./courses-page.css";
 
 export function CoursesPage() {
   const [view, setView] = useState<"list" | "grid">("list");
@@ -58,27 +57,32 @@ export function CoursesPage() {
   };
 
   return (
-    <main className="courses-page">
-      <div className="page-shell">
-        <header className="page-heading">
-          <p className="page-eyebrow">Global education directory</p>
-          <h1>Course directory</h1>
-          <p className="page-description">
+    <main
+      className="min-h-screen bg-canvas px-6 py-12 pb-20 font-sans text-ink max-[700px]:px-4 max-[700px]:pt-8 max-[700px]:pb-14 [&_button:focus-visible]:outline-3 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-[#5b46f63d] [&_input:focus-visible]:outline-3 [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:outline-[#5b46f63d] [&_select:focus-visible]:outline-3 [&_select:focus-visible]:outline-offset-2 [&_select:focus-visible]:outline-[#5b46f63d]"
+    >
+      <div className="mx-auto w-[min(1120px,100%)]">
+        <header className="mb-7">
+          <p className="m-0 mb-2 text-xs font-bold tracking-[0.1em] text-brand uppercase">Global education directory</p>
+          <h1 className="m-0 text-[clamp(30px,4vw,38px)] font-bold tracking-[-0.04em] text-ink">Course directory</h1>
+          <p className="mb-0 mt-2 text-[15px] text-muted">
             Explore courses from universities around the world.
           </p>
         </header>
 
         <StatsCards />
 
-        <section className="directory-panel" aria-label="Find courses">
+        <section
+          aria-label="Find courses"
+          className="relative z-[2] overflow-visible rounded-[14px] border border-line bg-white shadow-[0_3px_14px_rgb(30_36_50_/_0.03)]"
+        >
           <DirectoryTabs />
-          <div className="search-area">
+          <div className="px-6 pt-[22px] pb-5 max-[700px]:p-4">
             <CourseSearchBar query={query} onQueryChange={setQuery} />
             <CourseFilters filters={filters} onFiltersChange={setFilters} />
           </div>
         </section>
 
-        <section className="course-results" aria-label="Course results">
+        <section className="mt-[27px]" aria-label="Course results">
           <ResultsHeader
             view={view}
             onViewChange={setView}
@@ -87,8 +91,8 @@ export function CoursesPage() {
             sortBy={sortBy}
             onSortBy={setSortBy}
           />
-          <div className="course-table" data-view={view}>
-            <div className="course-table-header">
+          <div className="group/table overflow-hidden rounded-[10px] border border-line bg-white" data-view={view}>
+            <div className="grid min-h-12 grid-cols-[20px_minmax(190px,2fr)_minmax(110px,0.9fr)_minmax(90px,0.9fr)_minmax(130px,1fr)_minmax(130px,1fr)] items-center gap-x-4 border-b border-line bg-white px-5 text-[10px] font-bold tracking-[0.055em] text-[#727a88] uppercase max-[1050px]:hidden group-data-[view=grid]/table:hidden">
               <span>
                 <input
                   type="checkbox"
@@ -106,17 +110,22 @@ export function CoursesPage() {
               <span>Study level</span>
               <span>Intakes</span>
               <span>Tuition</span>
-              <span className="course-table-count">{filteredCourses.length} results</span>
+              <span className="whitespace-nowrap text-right">{filteredCourses.length} results</span>
             </div>
-            <div className="course-list" data-view={view} aria-live="polite">
+            <div
+              aria-live="polite"
+              className="grid gap-0 data-[view=grid]:grid-cols-2 data-[view=grid]:gap-3 data-[view=grid]:p-3 max-[1050px]:data-[view=grid]:grid-cols-1"
+              data-view={view}
+            >
               {filteredCourses.length ? filteredCourses.map((course) => (
                 <CourseRow
                   course={course}
                   key={course.id}
                   selected={selectedCourseIds.includes(course.id)}
+                  view={view}
                   onSelectionChange={(selected) => toggleCourseSelection(course.id, selected)}
                 />
-              )) : <p className="empty-course-results">No courses match your filters.</p>}
+              )) : <p className="m-0 p-7 text-center text-[#68758a]">No courses match your filters.</p>}
             </div>
           </div>
         </section>

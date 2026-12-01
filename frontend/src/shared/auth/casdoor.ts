@@ -1,3 +1,4 @@
+/*
 import Sdk from 'casdoor-js-sdk';
 
 const API_URL = import.meta.env.VITE_API_URL ?? '';
@@ -116,3 +117,4 @@ export async function logout(): Promise<void> {
     window.location.href = '/';
   }
 }
+*/

@@ -5,7 +5,7 @@ import (
 
 	"go.uber.org/fx"
 
-	"centralize-directory/internal/infrastructure/auth"
+	/* "centralize-directory/internal/infrastructure/auth" */
 	"centralize-directory/internal/infrastructure/config"
 	"centralize-directory/internal/infrastructure/database"
 	"centralize-directory/internal/infrastructure/server"
@@ -18,7 +18,7 @@ var Module = fx.Module("infrastructure",
 		config.Load,
 		database.NewPostgres,
 		database.NewGorm,
-		auth.NewClient,
+		/* auth.NewClient, */
 		server.NewMux,
 		server.NewHumaAPI,
 		server.NewServer,
