@@ -19,68 +19,64 @@ const courseSelectColumns = "c.course_id, c.university_id, c.created_by_enterpri
 	"c.specialization, c.campus_location, c.tags, c.pathway, c.course_metadata, c.is_feature, " +
 	"c.is_publish_to_provider_hub, c.marquee, c.intakes, c.tuition_fee, c.application_fee_waiver, " +
 	"c.scholarship, c.requirement_overrides, c.proficiency_test_score, c.notes, c.commission, " +
-	"c.admission, c.contacts, c.document_checklist, c.created_at, c.updated_at, c.deleted_at, " +
-	"u.name, u.location, u.country_iso"
+	"c.admission, c.contacts, c.document_checklist, c.created_at, c.updated_at, c.deleted_at"
 
 // courseRow is the raw database row. jsonb columns are kept as bytes and
 // decoded per-viewer afterwards.
 type courseRow struct {
-	CourseID                string
-	UniversityID            string
-	CreatedByEnterpriseID   string
-	IsAsterconsult          bool
-	CourseName              string
-	CourseCode              *string
-	Slug                    string
-	Status                  string
-	IsOnline                bool
-	IsVerified              bool
-	Level                   *string
-	LevelCode               *string
-	Degree                  *string
-	Stream                  *string
-	Faculty                 *string
-	FacultyCode             *string
-	CourseLanguage          *string
-	Duration                *int
-	DurationUnit            *string
-	DurationMonths          *int16
-	CoursePeriod            *string
-	InterviewRequired       bool
-	IntakeMonths            []string
-	FeeCurrency             *string
-	StartDate               *time.Time
-	NextStartDate           *time.Time
-	Deadline                *time.Time
-	WaiverValidUntil        *time.Time
-	CountryServiceID        *string
-	BasicCourseDetails      []byte
-	Info                    []byte
-	Specialization          []byte
-	CampusLocation          []byte
-	Tags                    []byte
-	Pathway                 []byte
-	CourseMetadata          []byte
-	IsFeature               []byte
-	IsPublishToProviderHub  []byte
-	Marquee                 []byte
-	Intakes                 []byte
-	TuitionFee              []byte
-	ApplicationFeeWaiver    []byte
-	Scholarship             []byte
-	RequirementOverrides    []byte
-	ProficiencyTestScore    []byte
-	Notes                   []byte
-	Commission              []byte
-	Admission               []byte
-	Contacts                []byte
-	DocumentChecklist       []byte
-	CreatedAt               time.Time
-	UpdatedAt               time.Time
-	DeletedAt               *time.Time
-	UniversityName          string
-	UniversityLocation      *string
-	CountryISO              string
+	CourseID               string
+	UniversityID           string
+	CreatedByEnterpriseID  string
+	IsAsterconsult         bool
+	CourseName             string
+	CourseCode             *string
+	Slug                   string
+	Status                 string
+	IsOnline               bool
+	IsVerified             bool
+	Level                  *string
+	LevelCode              *string
+	Degree                 *string
+	Stream                 *string
+	Faculty                *string
+	FacultyCode            *string
+	CourseLanguage         *string
+	Duration               *int
+	DurationUnit           *string
+	DurationMonths         *int16
+	CoursePeriod           *string
+	InterviewRequired      bool
+	IntakeMonths           []string
+	FeeCurrency            *string
+	StartDate              *time.Time
+	NextStartDate          *time.Time
+	Deadline               *time.Time
+	WaiverValidUntil       *time.Time
+	CountryServiceID       *string
+	BasicCourseDetails     []byte
+	Info                   []byte
+	Specialization         []byte
+	CampusLocation         []byte
+	Tags                   []byte
+	Pathway                []byte
+	CourseMetadata         []byte
+	IsFeature              []byte
+	IsPublishToProviderHub []byte
+	Marquee                []byte
+	Intakes                []byte
+	TuitionFee             []byte
+	ApplicationFeeWaiver   []byte
+	Scholarship            []byte
+	RequirementOverrides   []byte
+	ProficiencyTestScore   []byte
+	Notes                  []byte
+	Commission             []byte
+	Admission              []byte
+	Contacts               []byte
+	DocumentChecklist      []byte
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
+	DeletedAt              *time.Time
 }
 
 // dest returns one pointer per column in courseSelectColumns order.
@@ -96,7 +92,6 @@ func (r *courseRow) dest() []any {
 		&r.IsPublishToProviderHub, &r.Marquee, &r.Intakes, &r.TuitionFee, &r.ApplicationFeeWaiver,
 		&r.Scholarship, &r.RequirementOverrides, &r.ProficiencyTestScore, &r.Notes, &r.Commission,
 		&r.Admission, &r.Contacts, &r.DocumentChecklist, &r.CreatedAt, &r.UpdatedAt, &r.DeletedAt,
-		&r.UniversityName, &r.UniversityLocation, &r.CountryISO,
 	}
 }
 
@@ -195,20 +190,20 @@ func (r privateRow) viewerValues(v domain.Viewer, ownerEnterpriseID string) (map
 
 // privateColumns is the set of enterprise-keyed jsonb columns.
 var privateColumns = map[string]bool{
-	"is_feature":                true,
+	"is_feature":                 true,
 	"is_publish_to_provider_hub": true,
-	"marquee":                   true,
-	"intakes":                   true,
-	"tuition_fee":               true,
-	"application_fee_waiver":    true,
-	"scholarship":               true,
-	"requirement_overrides":     true,
-	"proficiency_test_score":    true,
-	"notes":                     true,
-	"commission":                true,
-	"admission":                 true,
-	"contacts":                  true,
-	"document_checklist":        true,
+	"marquee":                    true,
+	"intakes":                    true,
+	"tuition_fee":                true,
+	"application_fee_waiver":     true,
+	"scholarship":                true,
+	"requirement_overrides":      true,
+	"proficiency_test_score":     true,
+	"notes":                      true,
+	"commission":                 true,
+	"admission":                  true,
+	"contacts":                   true,
+	"document_checklist":         true,
 }
 
 // privateInsertValues validates the provided private fields and wraps each
@@ -240,12 +235,9 @@ func (r courseRow) toDomain(v domain.Viewer) (domain.Course, error) {
 		return domain.Course{}, err
 	}
 
-	c := domain.Course{
+	return domain.Course{
 		ID:                    r.CourseID,
 		UniversityID:          r.UniversityID,
-		UniversityName:        r.UniversityName,
-		UniversityLocation:    deref(r.UniversityLocation),
-		CountryISO:            r.CountryISO,
 		CreatedByEnterpriseID: r.CreatedByEnterpriseID,
 		IsAsterconsult:        r.IsAsterconsult,
 		Name:                  r.CourseName,
@@ -284,8 +276,7 @@ func (r courseRow) toDomain(v domain.Viewer) (domain.Course, error) {
 		CreatedAt:             r.CreatedAt,
 		UpdatedAt:             r.UpdatedAt,
 		DeletedAt:             r.DeletedAt,
-	}
-	return c, nil
+	}, nil
 }
 
 func deref(p *string) string {
