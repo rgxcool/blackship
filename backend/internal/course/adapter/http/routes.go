@@ -19,10 +19,10 @@ type handler struct {
 // RegisterRoutes attaches the course endpoints to a Huma API.
 func RegisterRoutes(api huma.API, svc port.CourseService) {
 	h := &handler{svc: svc}
-	tags := []string{"Courses"}
+	tags := []string{"Course"}
 
 	huma.Register(api, huma.Operation{
-		OperationID:   "create-course",
+		OperationID:   "createCourse",
 		Method:        nethttp.MethodPost,
 		Path:          "/create-course",
 		Summary:       "Create a course",
@@ -31,159 +31,130 @@ func RegisterRoutes(api huma.API, svc port.CourseService) {
 	}, h.create)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "find-courses",
-		Method:      nethttp.MethodGet,
-		Path:        "/find-courses",
-		Summary:     "Find courses (scope and paging only)",
-		Tags:        tags,
-	}, h.find)
-
-	huma.Register(api, huma.Operation{
-		OperationID: "filter-courses",
-		Method:      nethttp.MethodGet,
-		Path:        "/filter-courses",
-		Summary:     "Filter courses by typed fields",
-		Tags:        tags,
-	}, h.filter)
-
-	huma.Register(api, huma.Operation{
-		OperationID: "get-course-by-id",
-		Method:      nethttp.MethodGet,
-		Path:        "/get-course-by-id",
-		Summary:     "Get a course by id",
-		Tags:        tags,
-	}, h.getById)
-
-	huma.Register(api, huma.Operation{
-		OperationID: "update-course",
+		OperationID: "updateCourse",
 		Method:      nethttp.MethodPost,
-		Path:        "/update-course",
+		Path:        "/update-course/{id}",
 		Summary:     "Update a course",
 		Tags:        tags,
 	}, h.update)
 
 	huma.Register(api, huma.Operation{
-		OperationID:   "set-course-private",
+		OperationID:   "deleteCourseById",
 		Method:        nethttp.MethodPost,
-		Path:          "/set-course-private",
+		Path:          "/delete-course-by-id/{id}",
+		Summary:       "Delete a course by id (soft delete, creator only)",
+		Tags:          tags,
+		DefaultStatus: nethttp.StatusNoContent,
+	}, h.delete)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "getCourseById",
+		Method:      nethttp.MethodGet,
+		Path:        "/get-course-by-id/{id}",
+		Summary:     "Get a course by id",
+		Tags:        tags,
+	}, h.getByID)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "filterCourses",
+		Method:      nethttp.MethodGet,
+		Path:        "/filter-courses",
+		Summary:     "Filter courses by fields and free text",
+		Tags:        tags,
+	}, h.filter)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "setCoursePrivate",
+		Method:        nethttp.MethodPost,
+		Path:          "/set-course-private/{id}/{field}",
 		Summary:       "Set one of your company's private fields on a course",
 		Tags:          tags,
 		DefaultStatus: nethttp.StatusNoContent,
 	}, h.setPrivate)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "publish-course",
+		OperationID: "publishCourse",
 		Method:      nethttp.MethodPost,
-		Path:        "/publish-course",
-		Summary:     "Publish a course",
-		Tags:        tags,
+		Path:        "/publish-course/{id}",
+		Summary:       "Publish a course",
+		Tags:          tags,
 	}, h.publish)
 
 	huma.Register(api, huma.Operation{
-		OperationID:   "delete-course-by-id",
-		Method:        nethttp.MethodPost,
-		Path:          "/delete-course-by-id",
-		Summary:       "Delete a course by id (soft delete, creator only)",
-		Tags:          tags,
-		DefaultStatus: nethttp.StatusNoContent,
-	}, h.delete)
+		OperationID: "getCourseFilterOptions",
+		Method:      nethttp.MethodGet,
+		Path:        "/get-course-filter-options",
+		Summary:     "Get the selectable options for the course filters",
+		Tags:        tags,
+	}, h.filterOptions)
 }
 
 // ---------- handlers ----------
 
 func (h *handler) create(ctx context.Context, in *CreateCourseInput) (*CourseOutput, error) {
-	c, err := h.svc.Create(ctx, in.Body.ToModel(viewer(in.EnterpriseID)))
+	c, err := h.svc.Create(ctx, in.Body.toInput(viewer(in.EnterpriseID)))
 	if err != nil {
 		return nil, toHumaError(err)
 	}
-	var out CourseOutput
-	out.Body.FromModel(c)
-	return &out, nil
+	return &CourseOutput{Body: toResponse(c)}, nil
 }
 
-func (h *handler) find(ctx context.Context, in *FindCoursesInput) (*CoursePageOutput, error) {
-	res, err := h.svc.FindCourses(ctx, port.FindCoursesInput{
-		Viewer: viewer(in.EnterpriseID),
-		Page:   in.Page,
-		Limit:  in.Limit,
-	})
+func (h *handler) update(ctx context.Context, in *UpdateCourseInput) (*CourseOutput, error) {
+	c, err := h.svc.Update(ctx, in.Body.toInput(viewer(in.EnterpriseID), in.ID))
 	if err != nil {
 		return nil, toHumaError(err)
 	}
-	var out CoursePageOutput
-	out.Body.FromModel(res.Items, res.Total, res.Page, res.Limit)
-	return &out, nil
+	return &CourseOutput{Body: toResponse(c)}, nil
 }
 
-func (h *handler) filter(ctx context.Context, in *FilterCoursesInput) (*CoursePageOutput, error) {
-	res, err := h.svc.FilterCourses(ctx, port.FilterCoursesInput{
-		Viewer: viewer(in.EnterpriseID),
-		Filter: in.ToModel(),
-	})
-	if err != nil {
+func (h *handler) delete(ctx context.Context, in *DeleteCourseInput) (*DeleteCourseOutput, error) {
+	if err := h.svc.Delete(ctx, viewer(in.EnterpriseID), in.ID); err != nil {
 		return nil, toHumaError(err)
 	}
-	var out CoursePageOutput
-	out.Body.FromModel(res.Items, res.Total, res.Page, res.Limit)
-	return &out, nil
+	return &DeleteCourseOutput{}, nil
 }
 
-func (h *handler) filterOptions(ctx context.Context, in *GetCourseFilterOptionsInput) (*GetCourseFilterOptionsOutput, error) {
-	res, err := h.svc.FilterOptions(ctx, viewer(in.EnterpriseID), in.University)
-	if err != nil {
-		return nil, toHumaError(err)
-	}
-	var out GetCourseFilterOptionsOutput
-	out.Body.FromModel(res)
-	return &out, nil
-}
-
-func (h *handler) getById(ctx context.Context, in *GetCourseByIdInput) (*CourseOutput, error) {
+func (h *handler) getByID(ctx context.Context, in *GetCourseInput) (*CourseDetailOutput, error) {
 	c, err := h.svc.Get(ctx, viewer(in.EnterpriseID), in.ID)
 	if err != nil {
 		return nil, toHumaError(err)
 	}
-	var out CourseOutput
-	out.Body.FromModel(c)
-	return &out, nil
+	return &CourseDetailOutput{Body: toDetailResponse(c)}, nil
 }
 
-func (h *handler) update(ctx context.Context, in *UpdateCourseInput) (*CourseOutput, error) {
-	c, err := h.svc.Update(ctx, in.Body.ToModel(viewer(in.EnterpriseID)))
+func (h *handler) filter(ctx context.Context, in *ListCoursesInput) (*ListCoursesOutput, error) {
+	res, err := h.svc.Search(ctx, viewer(in.EnterpriseID), in.toFilter())
 	if err != nil {
 		return nil, toHumaError(err)
 	}
-	var out CourseOutput
-	out.Body.FromModel(c)
-	return &out, nil
+	return &ListCoursesOutput{Body: toListResponse(res.Items, res.Total, res.Page, res.Limit)}, nil
 }
 
-func (h *handler) setPrivate(ctx context.Context, in *SetCoursePrivateInput) (*SetCoursePrivateOutput, error) {
-	if err := h.svc.SetPrivate(ctx, viewer(in.EnterpriseID), in.Body.ID, in.Body.Field, in.Body.Value); err != nil {
+func (h *handler) setPrivate(ctx context.Context, in *SetPrivateInput) (*SetPrivateOutput, error) {
+	if err := h.svc.SetPrivate(ctx, viewer(in.EnterpriseID), in.ID, in.Field, in.Body.Value); err != nil {
 		return nil, toHumaError(err)
 	}
-	return &SetCoursePrivateOutput{}, nil
+	return &SetPrivateOutput{}, nil
 }
 
 func (h *handler) publish(ctx context.Context, in *PublishCourseInput) (*PublishCourseOutput, error) {
 	v := viewer(in.EnterpriseID)
-	if err := h.svc.Publish(ctx, v, in.Body.ID); err != nil {
+	if err := h.svc.Publish(ctx, v, in.ID); err != nil {
 		return nil, toHumaError(err)
 	}
-	c, err := h.svc.Get(ctx, v, in.Body.ID)
+	c, err := h.svc.Get(ctx, v, in.ID)
 	if err != nil {
 		return nil, toHumaError(err)
 	}
-	var out PublishCourseOutput
-	out.Body.FromModel(c)
-	return &out, nil
+	return &PublishCourseOutput{Body: toResponse(c)}, nil
 }
 
-func (h *handler) delete(ctx context.Context, in *DeleteCourseByIdInput) (*DeleteCourseOutput, error) {
-	if err := h.svc.Delete(ctx, viewer(in.EnterpriseID), in.Body.ID); err != nil {
+func (h *handler) filterOptions(ctx context.Context, in *GetCourseFilterOptionsInput) (*GetCourseFilterOptionsOutput, error) {
+	levels, streams, err := h.svc.FilterOptions(ctx, viewer(in.EnterpriseID), in.University)
+	if err != nil {
 		return nil, toHumaError(err)
 	}
-	return &DeleteCourseOutput{}, nil
+	return &GetCourseFilterOptionsOutput{Body: toFilterOptionsResponse(levels, streams)}, nil
 }
 
 // ---------- domain error -> HTTP status ----------
