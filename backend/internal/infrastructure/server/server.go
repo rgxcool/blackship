@@ -7,10 +7,9 @@ import (
 	"net/http"
 	"time"
 
-	/* "centralize-directory/internal/infrastructure/auth" */
 	"centralize-directory/internal/infrastructure/config"
 
-	/* "github.com/casdoor/casdoor-go-sdk/casdoorsdk" */
+	// "github.com/casdoor/casdoor-go-sdk/casdoorsdk"
 
 	"go.uber.org/fx"
 )
@@ -18,13 +17,14 @@ import (
 func NewServer(
 	lc fx.Lifecycle,
 	cfg *config.Config,
-	/* casdoor *casdoorsdk.Client, */
+	// casdoor *casdoorsdk.Client,
 	mux *http.ServeMux,
 ) *http.Server {
 
 	server := &http.Server{
-		Addr:         fmt.Sprintf(":%s", cfg.AppPort),
-		Handler:      cors(cfg.FrontendOrigin, mux /* auth.Handler(casdoor, mux, cfg.AuthDisabledForTesting) */),
+		Addr: fmt.Sprintf(":%s", cfg.AppPort),
+		// Handler:      cors(cfg.FrontendOrigin, auth.Handler(casdoor, mux)),
+		Handler:      cors(cfg.FrontendOrigin, mux),
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
@@ -56,6 +56,7 @@ func NewServer(
 }
 
 // cors lets the frontend origin call the API. It runs before auth because
+// preflight requests carry no token.
 func cors(origin string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", origin)
