@@ -18,11 +18,13 @@ func NewServer(
 	lc fx.Lifecycle,
 	cfg *config.Config,
 	// casdoor *casdoorsdk.Client,
+	mux *http.ServeMux,
 ) *http.Server {
 
 	server := &http.Server{
 		Addr: fmt.Sprintf(":%s", cfg.AppPort),
-		// Handler:      cors(cfg.FrontendOrigin, auth.Handler(casdoor, http.NewServeMux())),
+		// Handler:      cors(cfg.FrontendOrigin, auth.Handler(casdoor, mux)),
+		Handler:      cors(cfg.FrontendOrigin, mux),
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
