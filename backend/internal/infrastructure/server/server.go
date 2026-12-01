@@ -19,11 +19,12 @@ func NewServer(
 	lc fx.Lifecycle,
 	cfg *config.Config,
 	casdoor *casdoorsdk.Client,
+	mux *http.ServeMux,
 ) *http.Server {
 
 	server := &http.Server{
 		Addr:         fmt.Sprintf(":%s", cfg.AppPort),
-		Handler:      cors(cfg.FrontendOrigin, auth.Handler(casdoor, http.NewServeMux())),
+		Handler:      cors(cfg.FrontendOrigin, auth.Handler(casdoor, mux)),
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
@@ -61,6 +62,7 @@ func cors(origin string, next http.Handler) http.Handler {
 		w.Header().Set("Access-Control-Allow-Origin", origin)
 		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE")
+		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Enterprise-ID")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
