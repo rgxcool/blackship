@@ -11,11 +11,15 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
+
+	"centralize-directory/internal/infrastructure"
+	"centralize-directory/internal/university"
 )
 
 func main() {
-
 	fx.New(
+		infrastructure.Module,
+		university.Module,
 
 		fx.Provide(
 			config.Load,
