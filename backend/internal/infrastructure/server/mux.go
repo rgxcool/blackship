@@ -17,5 +17,5 @@ func NewMux() *http.ServeMux {
 // which matches the existing /api/signin route.
 func NewHumaAPI(mux *http.ServeMux) huma.API {
 	cfg := huma.DefaultConfig("Centralize Directory API", "1.0.0")
-	return humago.NewWithPrefix(mux, "/api", cfg)
+	return humago.NewWithPrefix(mux, "/api/v1", cfg)
 }

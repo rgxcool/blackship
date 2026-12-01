@@ -24,7 +24,7 @@ const (
 	SortTuitionLow  = "tuition-low"
 	SortTuitionHigh = "tuition-high"
 )
-false booleans mean "no filter".
+//false booleans mean "no filter".
 
 type Filter struct {
 	Query string

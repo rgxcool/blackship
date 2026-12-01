@@ -19,109 +19,115 @@ type handler struct {
 // RegisterRoutes attaches the university endpoints to a Huma API.
 func RegisterRoutes(api huma.API, svc port.UniversityService) {
 	h := &handler{svc: svc}
-	tags := []string{"Universities"}
+	tags := []string{"University"}
 
 	huma.Register(api, huma.Operation{
-		OperationID:   "create-university",
+		OperationID:   "createUniversity",
 		Method:        nethttp.MethodPost,
-		Path:          "/universities",
+		Path:          "/create-university",
 		Summary:       "Create a university",
 		Tags:          tags,
 		DefaultStatus: nethttp.StatusCreated,
 	}, h.create)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "list-universities",
-		Method:      nethttp.MethodGet,
-		Path:        "/universities",
-		Summary:     "Search and filter universities",
-		Tags:        tags,
-	}, h.list)
-
-	huma.Register(api, huma.Operation{
-		OperationID: "get-university-by-slug",
-		Method:      nethttp.MethodGet,
-		Path:        "/universities/slug/{slug}",
-		Summary:     "Get a university by slug (old slugs still work)",
-		Tags:        tags,
-	}, h.getBySlug)
-
-	huma.Register(api, huma.Operation{
-		OperationID: "get-university",
-		Method:      nethttp.MethodGet,
-		Path:        "/universities/{id}",
-		Summary:     "Get a university by ID",
-		Tags:        tags,
-	}, h.get)
-
-	huma.Register(api, huma.Operation{
-		OperationID: "update-university",
-		Method:      nethttp.MethodPatch,
-		Path:        "/universities/{id}",
+		OperationID: "updateUniversity",
+		Method:      nethttp.MethodPost,
+		Path:        "/update-university",
 		Summary:     "Update a university",
 		Tags:        tags,
 	}, h.update)
 
 	huma.Register(api, huma.Operation{
-		OperationID:   "delete-university",
-		Method:        nethttp.MethodDelete,
-		Path:          "/universities/{id}",
+		OperationID:   "deleteUniversityById",
+		Method:        nethttp.MethodPost,
+		Path:          "/delete-university-by-id",
 		Summary:       "Delete a university (soft delete, creator only)",
 		Tags:          tags,
 		DefaultStatus: nethttp.StatusNoContent,
 	}, h.delete)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "getUniversityById",
+		Method:      nethttp.MethodGet,
+		Path:        "/get-university-by-id",
+		Summary:     "Get a university by ID",
+		Tags:        tags,
+	}, h.getByID)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "getUniversityBySlug",
+		Method:      nethttp.MethodGet,
+		Path:        "/get-university-by-slug",
+		Summary:     "Get a university by slug (old slugs still work)",
+		Tags:        tags,
+	}, h.getBySlug)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "filterUniversities",
+		Method:      nethttp.MethodGet,
+		Path:        "/filter-universities",
+		Summary:     "Filter universities by fields and free text",
+		Tags:        tags,
+	}, h.filter)
 }
 
 // ---------- handlers ----------
 
-func (h *handler) create(ctx context.Context, in *CreateUniversityInput) (*UniversityOutput, error) {
-	u, err := h.svc.Create(ctx, in.Body.toInput(in.EnterpriseID))
+func newUniversityOutput(u *domain.University) *UniversityOutput {
+	out := &UniversityOutput{}
+	out.Body.FromModel(u)
+	return out
+}
+
+func (h *handler) create(ctx context.Context, in *CreateUniversityRequest) (*UniversityOutput, error) {
+	u, err := h.svc.Create(ctx, in.ToInput())
 	if err != nil {
 		return nil, toHumaError(err)
 	}
-	return &UniversityOutput{Body: toResponse(u)}, nil
+	return newUniversityOutput(u), nil
 }
 
-func (h *handler) list(ctx context.Context, in *ListUniversitiesInput) (*ListUniversitiesOutput, error) {
-	res, err := h.svc.List(ctx, in.EnterpriseID, in.toFilter())
+func (h *handler) update(ctx context.Context, in *UpdateUniversityRequest) (*UniversityOutput, error) {
+	u, err := h.svc.Update(ctx, in.ToInput())
 	if err != nil {
 		return nil, toHumaError(err)
 	}
-	return &ListUniversitiesOutput{Body: toListResponse(res)}, nil
+	return newUniversityOutput(u), nil
 }
 
-func (h *handler) get(ctx context.Context, in *GetUniversityInput) (*UniversityOutput, error) {
-	u, err := h.svc.Get(ctx, in.EnterpriseID, in.ID)
-	if err != nil {
-		return nil, toHumaError(err)
-	}
-	return &UniversityOutput{Body: toResponse(u)}, nil
-}
-
-func (h *handler) getBySlug(ctx context.Context, in *GetUniversityBySlugInput) (*UniversityOutput, error) {
-	u, err := h.svc.GetBySlug(ctx, in.EnterpriseID, in.Slug)
-	if err != nil {
-		return nil, toHumaError(err)
-	}
-	return &UniversityOutput{Body: toResponse(u)}, nil
-}
-
-func (h *handler) update(ctx context.Context, in *UpdateUniversityInput) (*UniversityOutput, error) {
-	u, err := h.svc.Update(ctx, in.Body.toInput(in.EnterpriseID, in.ID))
-	if err != nil {
-		return nil, toHumaError(err)
-	}
-	return &UniversityOutput{Body: toResponse(u)}, nil
-}
-
-func (h *handler) delete(ctx context.Context, in *DeleteUniversityInput) (*DeleteUniversityOutput, error) {
-	if err := h.svc.Delete(ctx, in.EnterpriseID, in.ID); err != nil {
+func (h *handler) delete(ctx context.Context, in *DeleteUniversityByIDRequest) (*DeleteUniversityOutput, error) {
+	if err := h.svc.Delete(ctx, in.EnterpriseID, in.Body.ID); err != nil {
 		return nil, toHumaError(err)
 	}
 	return &DeleteUniversityOutput{}, nil
 }
 
-// ---------- domain error -> HTTP status ----------
+func (h *handler) getByID(ctx context.Context, in *GetUniversityByIDRequest) (*UniversityOutput, error) {
+	u, err := h.svc.Get(ctx, in.EnterpriseID, in.ID)
+	if err != nil {
+		return nil, toHumaError(err)
+	}
+	return newUniversityOutput(u), nil
+}
+
+func (h *handler) getBySlug(ctx context.Context, in *GetUniversityBySlugRequest) (*UniversityOutput, error) {
+	u, err := h.svc.GetBySlug(ctx, in.EnterpriseID, in.Slug)
+	if err != nil {
+		return nil, toHumaError(err)
+	}
+	return newUniversityOutput(u), nil
+}
+
+func (h *handler) filter(ctx context.Context, in *FilterUniversityRequest) (*FilterUniversityOutput, error) {
+	res, err := h.svc.List(ctx, in.EnterpriseID, in.ToInput())
+	if err != nil {
+		return nil, toHumaError(err)
+	}
+	out := &FilterUniversityOutput{}
+	out.Body.FromModel(res)
+	return out, nil
+}
 
 func toHumaError(err error) error {
 	switch {
