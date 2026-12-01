@@ -12,7 +12,7 @@ type Repository interface {
 	Get(ctx context.Context, v domain.Viewer, id string) (*domain.Course, error)
 	GetBySlug(ctx context.Context, v domain.Viewer, slug string) (*domain.Course, error)
 	Search(ctx context.Context, v domain.Viewer, f domain.Filter) ([]domain.Course, int64, error)
-	FilterOptions(ctx context.Context, v domain.Viewer, university string) (FilterOptions, error)
+	FilterOptions(ctx context.Context, v domain.Viewer, university string) ([]string, []string, error)
 	Update(ctx context.Context, v domain.Viewer, c *domain.Course) error
 	SetPrivate(ctx context.Context, v domain.Viewer, id, field string, value json.RawMessage) error
 	Publish(ctx context.Context, v domain.Viewer, id string) error
