@@ -24,9 +24,7 @@ const (
 	SortTuitionLow  = "tuition-low"
 	SortTuitionHigh = "tuition-high"
 )
-
-// Filter narrows a course search. Empty strings and
-// false booleans mean "no filter".
+//false booleans mean "no filter".
 
 type Filter struct {
 	Query string
