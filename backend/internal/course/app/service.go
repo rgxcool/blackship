@@ -116,16 +116,6 @@ func (s *Service) Search(ctx context.Context, v domain.Viewer, f domain.Filter) 
 	return &port.ListResult{Items: items, Total: total, Page: f.Page, Limit: f.Limit}, nil
 }
 
-// FindCourses lists courses with no criteria beyond scope and paging.
-func (s *Service) FindCourses(ctx context.Context, in port.FindCoursesInput) (*port.ListResult, error) {
-	return s.Search(ctx, in.Viewer, in.ToModel())
-}
-
-// FilterCourses returns the courses that match ALL provided filters (AND).
-func (s *Service) FilterCourses(ctx context.Context, in port.FilterCoursesInput) (*port.ListResult, error) {
-	return s.Search(ctx, in.Viewer, in.ToModel())
-}
-
 func (s *Service) Update(ctx context.Context, in port.UpdateInput) (*domain.Course, error) {
 	if in.ID == "" {
 		return nil, domain.ErrInvalid
@@ -253,10 +243,6 @@ func (s *Service) Delete(ctx context.Context, v domain.Viewer, id string) error 
 	return s.repo.SoftDelete(ctx, v, id)
 }
 
-func (s *Service) FilterOptions(ctx context.Context, v domain.Viewer, university string) (*port.FilterOptions, error) {
-	opts, err := s.repo.FilterOptions(ctx, v, strings.TrimSpace(university))
-	if err != nil {
-		return nil, err
-	}
-	return &opts, nil
+func (s *Service) FilterOptions(ctx context.Context, v domain.Viewer, university string) ([]string, []string, error) {
+	return s.repo.FilterOptions(ctx, v, strings.TrimSpace(university))
 }
