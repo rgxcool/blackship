@@ -93,8 +93,7 @@ type CourseResponse struct {
 // CourseDetailUniversity is the owning university reference embedded in the
 // full details view. The caller can fetch the full university separately.
 type CourseDetailUniversity struct {
-	ID   string `json:"id"`
-	Slug string `json:"slug,omitempty"`
+	ID string `json:"id"`
 }
 
 // CourseDetailResponse is the full details view of a single course: every
