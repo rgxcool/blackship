@@ -55,7 +55,7 @@ func TestBuildSearchFrontendFilters(t *testing.T) {
 		"c.level LIKE",
 		"c.stream =",
 		"c.faculty =",
-		"c.specialization::text ILIKE",
+		"EXISTS (SELECT 1 FROM jsonb_array_elements_text(c.specialization)",
 		"c.duration_months BETWEEN 12 AND 24",
 		"c.course_language =",
 		"c.is_verified = true",
@@ -77,7 +77,7 @@ func TestBuildSearchFrontendFilters(t *testing.T) {
 
 	for _, want := range []any{
 		"ENT1", "%comput%", "AUS", "ANU", "Master", "Technology", "Engineering",
-		"AI", "English", "Asterconsult", "1000", "90000", "10", "50", "January",
+		"%AI%", "English", "Asterconsult", "1000", "90000", "10", "50", "January",
 	} {
 		if !containsArg(args, want) {
 			t.Errorf("args missing %v", want)

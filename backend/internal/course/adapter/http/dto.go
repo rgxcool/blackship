@@ -46,11 +46,11 @@ type ListCoursesInput struct {
 
 // CourseResponse is the full representation of a single course.
 type CourseResponse struct {
-	ID             string     `json:"id"`
-	UniversityID   string     `json:"university_id"`
-	Name           string     `json:"title"`
-	Code           string     `json:"code,omitempty"`
-	
+	ID           string `json:"id"`
+	UniversityID string `json:"university_id"`
+	Name         string `json:"title"`
+	Code         string `json:"code,omitempty"`
+
 	Status         string     `json:"status"`
 	IsOnline       bool       `json:"is_online"`
 	IsVerified     bool       `json:"verified"`
@@ -438,6 +438,8 @@ func toResponse(c *domain.Course) CourseResponse {
 		Tags:               c.Tags,
 		Pathway:            c.Pathway,
 		CourseMetadata:     c.CourseMetadata,
+		TuitionFee:         c.TuitionFee,
+		Scholarship:        c.Scholarship,
 		Private:            c.Private,
 		CreatedAt:          c.CreatedAt,
 		UpdatedAt:          c.UpdatedAt,

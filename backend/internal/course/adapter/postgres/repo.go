@@ -112,8 +112,12 @@ func buildSearch(v domain.Viewer, f domain.Filter) (string, []any, string, error
 		return fmt.Sprintf("$%d", len(args))
 	}
 
+	// enterpriseKey is the placeholder holding the caller's enterprise ID. It is
+	// also reused to key the private tuition column when sorting.
+	enterpriseKey := ""
 	if !v.IsPlatform {
 		p := add(v.EnterpriseID)
+		enterpriseKey = p
 		clauses = append(clauses, fmt.Sprintf("(c.status = 'PUBLISHED' OR c.created_by_enterprise_id = %s)", p))
 	}
 	if f.Query != "" {
@@ -141,8 +145,8 @@ func buildSearch(v domain.Viewer, f domain.Filter) (string, []any, string, error
 		clauses = append(clauses, "c.faculty = "+p)
 	}
 	if f.Specialization != "" {
-		p := add(f.Specialization)
-		clauses = append(clauses, "c.specialization::text ILIKE "+p)
+		p := add("%" + f.Specialization + "%")
+		clauses = append(clauses, "EXISTS (SELECT 1 FROM jsonb_array_elements_text(c.specialization) AS s WHERE s ILIKE "+p+")")
 	}
 	if f.Duration != "" {
 		switch f.Duration {
@@ -237,9 +241,13 @@ func buildSearch(v domain.Viewer, f domain.Filter) (string, []any, string, error
 	case "", domain.SortRelevance:
 		// default order
 	case domain.SortTuitionLow:
-		orderBy = "ORDER BY (c.tuition_fee ->> 'amount')::numeric ASC NULLS LAST, c.course_id"
+		if enterpriseKey != "" {
+			orderBy = fmt.Sprintf("ORDER BY (c.tuition_fee -> %s ->> 'amount')::numeric ASC NULLS LAST, c.course_id", enterpriseKey)
+		}
 	case domain.SortTuitionHigh:
-		orderBy = "ORDER BY (c.tuition_fee ->> 'amount')::numeric DESC NULLS LAST, c.course_id"
+		if enterpriseKey != "" {
+			orderBy = fmt.Sprintf("ORDER BY (c.tuition_fee -> %s ->> 'amount')::numeric DESC NULLS LAST, c.course_id", enterpriseKey)
+		}
 	default:
 		return "", nil, "", domain.ErrInvalid
 	}
