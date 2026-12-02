@@ -13,7 +13,6 @@ type CreateInput struct {
 	UniversityID       string
 	Name               string
 	Code               string
-	Slug               string
 	IsOnline           bool
 	Level              string
 	LevelCode          string
@@ -87,7 +86,6 @@ type ListResult struct {
 type CourseService interface {
 	Create(ctx context.Context, in CreateInput) (*domain.Course, error)
 	Get(ctx context.Context, v domain.Viewer, id string) (*domain.Course, error)
-	GetBySlug(ctx context.Context, v domain.Viewer, slug string) (*domain.Course, error)
 	Search(ctx context.Context, v domain.Viewer, f domain.Filter) (*ListResult, error)
 	Update(ctx context.Context, in UpdateInput) (*domain.Course, error)
 	SetPrivate(ctx context.Context, v domain.Viewer, id, field string, value json.RawMessage) error

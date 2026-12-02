@@ -24,7 +24,6 @@ type Course struct {
 	IsAsterconsult        bool
 	Name                  string
 	Code                  string
-	Slug                  string
 	Status                Status
 	IsOnline              bool
 	IsVerified            bool

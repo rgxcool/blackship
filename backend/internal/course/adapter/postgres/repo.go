@@ -41,7 +41,7 @@ var insertColumns = []string{
 
 // updateColumns are the shared (non-private) mutable columns.
 var updateColumns = []string{
-	"is_asterconsult", "course_name", "course_code", "slug", "status", "is_online", "is_verified",
+	"is_asterconsult", "course_name", "course_code", "status", "is_online", "is_verified",
 	"level", "level_code", "degree", "stream", "faculty", "faculty_code", "course_language",
 	"duration", "duration_unit", "duration_months", "course_period", "interview_required",
 	"intake_months", "fee_currency", "start_date", "next_start_date", "deadline",
@@ -56,7 +56,7 @@ func rawOr(b json.RawMessage, def string) []byte {
 	return []byte(b)
 }
 
-func courseValues(c *domain.Course, priv map[string]json.RawMessage) []any {
+func courseValues(c *domain.Course, slug string, priv map[string]json.RawMessage) []any {
 	get := func(field string) []byte {
 		if v, ok := priv[field]; ok {
 			return []byte(v)
@@ -73,7 +73,7 @@ func courseValues(c *domain.Course, priv map[string]json.RawMessage) []any {
 	}
 	return []any{
 		c.ID, c.UniversityID, c.CreatedByEnterpriseID,
-		c.IsAsterconsult, c.Name, nilIfEmpty(c.Code), c.Slug, status, c.IsOnline,
+		c.IsAsterconsult, c.Name, nilIfEmpty(c.Code), slug, status, c.IsOnline,
 		c.IsVerified, nilIfEmpty(c.Level), nilIfEmpty(c.LevelCode), nilIfEmpty(c.Degree), nilIfEmpty(c.Stream), nilIfEmpty(c.Faculty), nilIfEmpty(c.FacultyCode),
 		nilIfEmpty(c.Language), c.Duration, nilIfEmpty(c.DurationUnit), c.DurationMonths, nilIfEmpty(c.CoursePeriod),
 		c.InterviewRequired, intakes, nilIfEmpty(c.FeeCurrency), c.StartDate, c.NextStartDate,
@@ -92,7 +92,7 @@ func updateValues(c *domain.Course) []any {
 		intakes = []string{}
 	}
 	return []any{
-		c.IsAsterconsult, c.Name, nilIfEmpty(c.Code), c.Slug, string(c.Status), c.IsOnline, c.IsVerified,
+		c.IsAsterconsult, c.Name, nilIfEmpty(c.Code), string(c.Status), c.IsOnline, c.IsVerified,
 		nilIfEmpty(c.Level), nilIfEmpty(c.LevelCode), nilIfEmpty(c.Degree), nilIfEmpty(c.Stream), nilIfEmpty(c.Faculty), nilIfEmpty(c.FacultyCode), nilIfEmpty(c.Language),
 		c.Duration, nilIfEmpty(c.DurationUnit), c.DurationMonths, nilIfEmpty(c.CoursePeriod), c.InterviewRequired,
 		intakes, nilIfEmpty(c.FeeCurrency), c.StartDate, c.NextStartDate, c.Deadline,
@@ -419,13 +419,13 @@ func (r *Repo) distinctColumn(ctx context.Context, col, where string, args []any
 
 // ---------- writes ----------
 
-func (r *Repo) Insert(ctx context.Context, c *domain.Course, provided map[string]json.RawMessage) error {
+func (r *Repo) Insert(ctx context.Context, c *domain.Course, slug string, provided map[string]json.RawMessage) error {
 	priv, err := privateInsertValues(c, provided)
 	if err != nil {
 		return err
 	}
 	cols := insertColumns
-	vals := courseValues(c, priv)
+	vals := courseValues(c, slug, priv)
 	if c.ID == "" {
 		cols = cols[1:]
 		vals = vals[1:]

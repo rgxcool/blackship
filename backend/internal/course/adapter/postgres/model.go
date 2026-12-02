@@ -242,7 +242,6 @@ func (r courseRow) toDomain(v domain.Viewer) (domain.Course, error) {
 		IsAsterconsult:        r.IsAsterconsult,
 		Name:                  r.CourseName,
 		Code:                  deref(r.CourseCode),
-		Slug:                  r.Slug,
 		Status:                domain.Status(r.Status),
 		IsOnline:              r.IsOnline,
 		IsVerified:            r.IsVerified,

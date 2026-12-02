@@ -8,9 +8,8 @@ import (
 )
 
 type Repository interface {
-	Insert(ctx context.Context, c *domain.Course, private map[string]json.RawMessage) error
+	Insert(ctx context.Context, c *domain.Course, slug string, private map[string]json.RawMessage) error
 	Get(ctx context.Context, v domain.Viewer, id string) (*domain.Course, error)
-	GetBySlug(ctx context.Context, v domain.Viewer, slug string) (*domain.Course, error)
 	Search(ctx context.Context, v domain.Viewer, f domain.Filter) ([]domain.Course, int64, error)
 	FilterOptions(ctx context.Context, v domain.Viewer, university string) ([]string, []string, error)
 	Update(ctx context.Context, v domain.Viewer, c *domain.Course) error

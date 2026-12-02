@@ -36,10 +36,7 @@ func (s *Service) Create(ctx context.Context, in port.CreateInput) (*domain.Cour
 		return nil, domain.ErrInvalid
 	}
 
-	slug := strings.TrimSpace(in.Slug)
-	if slug == "" {
-		slug = slugify(in.Name)
-	}
+	slug := slugify(in.Name)
 	if slug == "" {
 		return nil, domain.ErrInvalid
 	}
@@ -62,7 +59,6 @@ func (s *Service) Create(ctx context.Context, in port.CreateInput) (*domain.Cour
 		IsAsterconsult:        in.Viewer.IsPlatform,
 		Name:                  strings.TrimSpace(in.Name),
 		Code:                  in.Code,
-		Slug:                  slug,
 		Status:                domain.StatusDraft,
 		IsOnline:              in.IsOnline,
 		Level:                 in.Level,
@@ -91,7 +87,7 @@ func (s *Service) Create(ctx context.Context, in port.CreateInput) (*domain.Cour
 		Scholarship:           in.Scholarship,
 	}
 
-	if err := s.repo.Insert(ctx, c, private); err != nil {
+	if err := s.repo.Insert(ctx, c, slug, private); err != nil {
 		return nil, err
 	}
 	return c, nil
@@ -102,13 +98,6 @@ func (s *Service) Get(ctx context.Context, v domain.Viewer, id string) (*domain.
 		return nil, domain.ErrInvalid
 	}
 	return s.repo.Get(ctx, v, id)
-}
-
-func (s *Service) GetBySlug(ctx context.Context, v domain.Viewer, slug string) (*domain.Course, error) {
-	if slug == "" {
-		return nil, domain.ErrInvalid
-	}
-	return s.repo.GetBySlug(ctx, v, strings.ToLower(slug))
 }
 
 func (s *Service) Search(ctx context.Context, v domain.Viewer, f domain.Filter) (*port.ListResult, error) {
