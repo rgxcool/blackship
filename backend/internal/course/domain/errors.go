@@ -5,33 +5,57 @@ import (
 	"fmt"
 )
 
+type APIError struct {
+	Code    int
+	Message string
+	Err     error
+}
+
+func (e *APIError) Error() string {
+	if e.Err != nil {
+		return fmt.Sprintf("code %d: %s (%v)", e.Code, e.Message, e.Err)
+	}
+	return fmt.Sprintf("code %d: %s", e.Code, e.Message)
+}
+
+func (e *APIError) Unwrap() error {
+	return e.Err
+}
+
+func (e *APIError) Is(target error) bool {
+	var te *APIError
+	if errors.As(target, &te) {
+		return e.Code == te.Code
+	}
+	return false
+}
+
 var (
-	ErrInvalid = errors.New("invalid input")
+	ErrInvalid = &APIError{Code: 422, Message: "invalid input"}
 
-	ErrNotFound = errors.New("course not found")
+	ErrNotFound = &APIError{Code: 404, Message: "course not found"}
 
-	ErrDeleted = errors.New("course has been deleted")
+	ErrDeleted = &APIError{Code: 410, Message: "course has been deleted"}
 
-	ErrUniversityNotFound = errors.New("university not found or not visible")
+	ErrUniversityNotFound = &APIError{Code: 404, Message: "university not found or not visible"}
 
-	ErrEnterpriseNotFound = errors.New("enterprise not found")
+	ErrEnterpriseNotFound = &APIError{Code: 404, Message: "enterprise not found"}
 
-	ErrSlugTaken = errors.New("course slug already used in this university")
+	ErrSlugTaken = &APIError{Code: 409, Message: "course slug already used in this university"}
 
-	ErrForbidden = errors.New("not allowed")
+	ErrForbidden = &APIError{Code: 403, Message: "not allowed"}
 
-	ErrUnknownField = errors.New("unknown private field")
+	ErrUnknownField = &APIError{Code: 422, Message: "unknown private field"}
 
+	ErrInvalidStatus = &APIError{Code: 422, Message: "invalid status", Err: ErrInvalid}
 
-	ErrInvalidStatus = fmt.Errorf("%w: invalid status", ErrInvalid)
+	ErrInvalidIntakeMonth = &APIError{Code: 422, Message: "invalid intake month", Err: ErrInvalid}
 
-	ErrInvalidIntakeMonth = fmt.Errorf("%w: invalid intake month", ErrInvalid)
+	ErrInvalidDateRange = &APIError{Code: 422, Message: "invalid course date range", Err: ErrInvalid}
 
-	ErrInvalidDateRange = fmt.Errorf("%w: invalid course date range", ErrInvalid)
+	ErrInvalidPrivateValue = &APIError{Code: 422, Message: "invalid private value", Err: ErrInvalid}
 
-	ErrInvalidPrivateValue = fmt.Errorf("%w: invalid private value", ErrInvalid)
+	ErrDeadlinePassed = &APIError{Code: 422, Message: "course application deadline has passed"}
 
-
-	ErrDeadlinePassed = errors.New("course application deadline has passed")
-	ErrWaiverExpired = errors.New("fee waiver has expired")
+	ErrWaiverExpired = &APIError{Code: 422, Message: "fee waiver has expired"}
 )
