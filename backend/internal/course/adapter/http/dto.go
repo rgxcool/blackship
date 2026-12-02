@@ -50,7 +50,7 @@ type CourseResponse struct {
 	UniversityID   string     `json:"university_id"`
 	Name           string     `json:"title"`
 	Code           string     `json:"code,omitempty"`
-	Slug           string     `json:"slug"`
+	
 	Status         string     `json:"status"`
 	IsOnline       bool       `json:"is_online"`
 	IsVerified     bool       `json:"verified"`
@@ -108,7 +108,6 @@ type CourseListItem struct {
 	UniversityID string `json:"university_id"`
 	Name         string `json:"title"`
 	Code         string `json:"code,omitempty"`
-	Slug         string `json:"slug"`
 
 	Status     string `json:"status"`
 	IsOnline   bool   `json:"is_online"`
@@ -180,7 +179,6 @@ type CreateCourseBody struct {
 	UniversityID     string   `json:"university_id" minLength:"1" maxLength:"16" doc:"Owning university"`
 	Name             string   `json:"title" minLength:"1" maxLength:"255" doc:"Course name"`
 	Code             string   `json:"code,omitempty" maxLength:"100"`
-	Slug             string   `json:"slug,omitempty" maxLength:"255" doc:"Defaults to a slug of the title"`
 	IsOnline         bool     `json:"is_online,omitempty"`
 	Level            string   `json:"level,omitempty"`
 	LevelCode        string   `json:"level_code,omitempty"`
@@ -342,7 +340,6 @@ func toListItem(c domain.Course) CourseListItem {
 		UniversityID:   c.UniversityID,
 		Name:           c.Name,
 		Code:           c.Code,
-		Slug:           c.Slug,
 		Status:         string(c.Status),
 		IsOnline:       c.IsOnline,
 		IsVerified:     c.IsVerified,
@@ -358,6 +355,7 @@ func toListItem(c domain.Course) CourseListItem {
 		CoursePeriod:   c.CoursePeriod,
 		Interview:      c.InterviewRequired,
 		IntakeMonths:   nonNilStrings(c.IntakeMonths),
+
 		FeeCurrency:    c.FeeCurrency,
 		Info:           c.Info,
 		Specialization: c.Specialization,
@@ -402,7 +400,6 @@ func toResponse(c *domain.Course) CourseResponse {
 		UniversityID:       c.UniversityID,
 		Name:               c.Name,
 		Code:               c.Code,
-		Slug:               c.Slug,
 		Status:             string(c.Status),
 		IsOnline:           c.IsOnline,
 		IsVerified:         c.IsVerified,
@@ -453,7 +450,6 @@ func (b CreateCourseBody) toInput(viewer domain.Viewer) port.CreateInput {
 		UniversityID:       b.UniversityID,
 		Name:               b.Name,
 		Code:               b.Code,
-		Slug:               b.Slug,
 		IsOnline:           b.IsOnline,
 		Level:              b.Level,
 		LevelCode:          b.LevelCode,
