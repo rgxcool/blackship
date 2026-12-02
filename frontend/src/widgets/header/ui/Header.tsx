@@ -1,19 +1,19 @@
-import { useState, useRef, useEffect } from 'react';
+/* import { useState, useRef, useEffect } from 'react'; */
 import { Link } from '@tanstack/react-router';
-// import { getProfile, logout } from '@/shared/auth';
-import './Header.css';
+/* import { getProfile, logout } from '@/shared/auth'; */
 
 export function Header() {
+    /*
     const [open, setOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
-    // const profile = getProfile();
-    // const displayName = profile?.displayName || profile?.name || profile?.email || 'Account';
-    // const initials = displayName
-    //     .split(/\s+/)
-    //     .filter(Boolean)
-    //     .slice(0, 2)
-    //     .map((part) => part[0]?.toUpperCase() ?? '')
-    //     .join('') || 'A';
+    const profile = getProfile();
+    const displayName = profile?.displayName || profile?.name || profile?.email || 'Account';
+    const initials = displayName
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? '')
+        .join('') || 'A';
 
     useEffect(() => {
         function handleClickOutside(event: MouseEvent) {
@@ -30,20 +30,28 @@ export function Header() {
         setOpen(false);
         void logout();
     };
+    */
 
     return (
-        <header className="app-header">
-            <div className="app-header__inner">
-                <div className="app-header__left">
-                    <Link to="/" className="app-header__brand">
-                        <span className="app-header__logo">A</span>
-                        <span className="app-header__brand-name">Asterconsult</span>
+        <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/92 backdrop-blur-[12px]">
+            <div className="mx-auto flex h-14 max-w-[72rem] items-center justify-between gap-4 px-4 sm:px-6">
+                <div className="flex items-center gap-6">
+                    <Link
+                        to="/"
+                        className="inline-flex items-center gap-2 font-semibold tracking-[-0.01em] text-slate-900 no-underline hover:text-slate-700"
+                    >
+                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-sm font-bold text-white">
+                            A
+                        </span>
+                        <span className="hidden items-baseline gap-[0.4rem] sm:inline-flex">
+                            Asterconsult
+                        </span>
                     </Link>
 
-                    <nav className="app-header__nav">
+                    <nav className="hidden items-center gap-1 sm:inline-flex">
                         <Link
                             to="/courses"
-                            className="app-header__link"
+                            className="rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 no-underline transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 [&.active]:bg-slate-100 [&.active]:text-slate-900"
                             activeOptions={{ exact: true }}
                         >
                             Courses
@@ -51,44 +59,53 @@ export function Header() {
                     </nav>
                 </div>
 
-                <div className="app-header__menu-wrap" ref={menuRef}>
+                {/*
+                <div className="relative" ref={menuRef}>
                     <button
                         type="button"
                         onClick={() => setOpen((prev) => !prev)}
-                        className="app-header__profile-btn"
+                        className="inline-flex h-9 w-9 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-slate-200/80 bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400"
                         aria-label="Open profile menu"
                         aria-expanded={open}
                         aria-haspopup="true"
-                        // title={displayName}
+                        title={displayName}
                     >
-                        {/*{profile?.avatar ? (
-                            <img src={profile.avatar} alt="" className="app-header__profile-avatar" />
+                        {profile?.avatar ? (
+                            <img
+                                src={profile.avatar}
+                                alt=""
+                                className="h-full w-full object-cover"
+                            />
                         ) : (
-                            <span className="app-header__profile-initials">{initials}</span>
-                        )}*/}
+                            <span className="text-xs font-bold leading-none">{initials}</span>
+                        )}
                     </button>
 
                     {open && (
                         <div
-                            className="app-header__menu"
+                            className="absolute right-0 mt-2 w-56 min-w-48 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-[0_10px_25px_rgb(226_232_240_/_0.5)]"
                             role="menu"
                             aria-orientation="vertical"
                         >
-                            <div className="app-header__menu-meta">
-                                {/*<p className="app-header__menu-title">{displayName}</p>*/}
-                                {/*<p className="app-header__menu-subtitle">{profile?.email ?? 'Signed in'}</p>*/}
+                            <div className="flex flex-1 flex-col gap-1 border-b border-slate-100 pb-3">
+                                <p className="m-0 flex-1 text-sm font-medium whitespace-normal text-slate-900">
+                                    {displayName}
+                                </p>
+                                <p className="m-0 flex-1 text-xs whitespace-normal text-slate-500">
+                                    {profile?.email ?? 'Signed in'}
+                                </p>
                             </div>
                             <button
                                 type="button"
                                 onClick={handleLogout}
                                 role="menuitem"
-                                className="app-header__logout"
+                                className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-3 py-2 text-left font-[inherit] text-sm text-red-600 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400"
                             >
                                 <svg
                                     xmlns="http://www.w3.org/2000/svg"
                                     viewBox="0 0 20 20"
                                     fill="currentColor"
-                                    className="app-header__logout-icon"
+                                    className="h-5 w-5"
                                     aria-hidden="true"
                                 >
                                     <path
@@ -107,6 +124,7 @@ export function Header() {
                         </div>
                     )}
                 </div>
+                */}
             </div>
         </header>
     );

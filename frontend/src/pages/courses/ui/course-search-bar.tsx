@@ -8,7 +8,6 @@ interface CourseSearchBarProps {
 export function CourseSearchBar({ query, onQueryChange }: CourseSearchBarProps) {
   return (
     <SearchBar
-      className="course-search"
       clearLabel="Clear search"
       label="Search courses"
       onQueryChange={onQueryChange}

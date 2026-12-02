@@ -4,25 +4,19 @@ import (
 	"log"
 	"net/http"
 
-	// "centralize-directory/internal/infrastructure/auth"
-	"centralize-directory/internal/infrastructure/config"
-	"centralize-directory/internal/infrastructure/database"
-	"centralize-directory/internal/infrastructure/server"
-
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
+
+	"centralize-directory/internal/course"
+	"centralize-directory/internal/infrastructure"
+	"centralize-directory/internal/university"
 )
 
 func main() {
-
 	fx.New(
-
-		fx.Provide(
-			config.Load,
-			database.NewPostgres,
-			// auth.NewClient,
-			server.NewServer,
-		),
+		infrastructure.Module,
+		university.Module,
+		course.Module,
 
 		fx.Invoke(func(
 			db *pgxpool.Pool,

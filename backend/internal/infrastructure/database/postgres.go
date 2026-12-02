@@ -7,8 +7,8 @@ import (
 
 	"centralize-directory/internal/infrastructure/config"
 
-	"go.uber.org/fx"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.uber.org/fx"
 )
 
 func NewPostgres(
