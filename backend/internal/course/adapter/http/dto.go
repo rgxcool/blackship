@@ -80,6 +80,10 @@ type CourseResponse struct {
 	Pathway            json.RawMessage `json:"pathway,omitempty"`
 	CourseMetadata     json.RawMessage `json:"course_metadata,omitempty"`
 
+	// Tuition and scholarship (enterprise-specific)
+	TuitionFee  json.RawMessage `json:"tuition_fee,omitempty"`
+	Scholarship json.RawMessage `json:"scholarship,omitempty"`
+
 	Private map[string]json.RawMessage `json:"private,omitempty"`
 
 	CreatedAt time.Time `json:"created_at"`
@@ -204,6 +208,10 @@ type CreateCourseBody struct {
 	Pathway            json.RawMessage `json:"pathway,omitempty"`
 	CourseMetadata     json.RawMessage `json:"course_metadata,omitempty"`
 
+	// Tuition and scholarship (enterprise-specific)
+	TuitionFee  json.RawMessage `json:"tuition_fee,omitempty"`
+	Scholarship json.RawMessage `json:"scholarship,omitempty"`
+
 	Private map[string]json.RawMessage `json:"private,omitempty" doc:"Your company's private fields"`
 }
 
@@ -235,6 +243,10 @@ type UpdateCourseBody struct {
 	Tags               json.RawMessage `json:"tags,omitempty"`
 	Pathway            json.RawMessage `json:"pathway,omitempty"`
 	CourseMetadata     json.RawMessage `json:"course_metadata,omitempty"`
+
+	// Tuition and scholarship (enterprise-specific)
+	TuitionFee  *json.RawMessage `json:"tuition_fee,omitempty"`
+	Scholarship *json.RawMessage `json:"scholarship,omitempty"`
 }
 
 type SetPrivateBody struct {
@@ -473,6 +485,8 @@ func (b CreateCourseBody) toInput(viewer domain.Viewer) port.CreateInput {
 		Tags:               b.Tags,
 		Pathway:            b.Pathway,
 		CourseMetadata:     b.CourseMetadata,
+		TuitionFee:         b.TuitionFee,
+		Scholarship:        b.Scholarship,
 		Private:            b.Private,
 	}
 }
@@ -505,6 +519,8 @@ func (b UpdateCourseBody) toInput(viewer domain.Viewer, id string) port.UpdateIn
 		Tags:               b.Tags,
 		Pathway:            b.Pathway,
 		CourseMetadata:     b.CourseMetadata,
+		TuitionFee:         b.TuitionFee,
+		Scholarship:        b.Scholarship,
 	}
 	if b.Status != nil {
 		s := domain.Status(*b.Status)

@@ -56,7 +56,11 @@ type Course struct {
 	Pathway            json.RawMessage
 	CourseMetadata     json.RawMessage
 
-	Private map[string]json.RawMessage
+	// Tuition and scholarship (enterprise-specific, from Private map)
+	TuitionFee  json.RawMessage `json:"tuition_fee,omitempty"`
+	Scholarship json.RawMessage `json:"scholarship,omitempty"`
+
+	Private map[string]json.RawMessage `json:"private,omitempty"`
 
 	CreatedAt time.Time
 	UpdatedAt time.Time

@@ -272,6 +272,8 @@ func (r courseRow) toDomain(v domain.Viewer) (domain.Course, error) {
 		Tags:                  json.RawMessage(r.Tags),
 		Pathway:               json.RawMessage(r.Pathway),
 		CourseMetadata:        json.RawMessage(r.CourseMetadata),
+		TuitionFee:            private["tuition_fee"],
+		Scholarship:           private["scholarship"],
 		Private:               private,
 		CreatedAt:             r.CreatedAt,
 		UpdatedAt:             r.UpdatedAt,

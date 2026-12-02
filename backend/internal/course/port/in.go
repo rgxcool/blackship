@@ -37,6 +37,8 @@ type CreateInput struct {
 	Tags               json.RawMessage
 	Pathway            json.RawMessage
 	CourseMetadata     json.RawMessage
+	TuitionFee         json.RawMessage
+	Scholarship        json.RawMessage
 	Private            map[string]json.RawMessage
 }
 
@@ -69,6 +71,8 @@ type UpdateInput struct {
 	Tags               json.RawMessage
 	Pathway            json.RawMessage
 	CourseMetadata     json.RawMessage
+	TuitionFee         *json.RawMessage
+	Scholarship        *json.RawMessage
 }
 
 // ListResult is one page of courses plus paging info.

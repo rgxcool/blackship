@@ -44,6 +44,18 @@ func (s *Service) Create(ctx context.Context, in port.CreateInput) (*domain.Cour
 		return nil, domain.ErrInvalid
 	}
 
+	// Include tuition_fee and scholarship in private fields if provided
+	private := in.Private
+	if private == nil {
+		private = make(map[string]json.RawMessage)
+	}
+	if len(in.TuitionFee) > 0 {
+		private["tuition_fee"] = in.TuitionFee
+	}
+	if len(in.Scholarship) > 0 {
+		private["scholarship"] = in.Scholarship
+	}
+
 	c := &domain.Course{
 		UniversityID:          in.UniversityID,
 		CreatedByEnterpriseID: in.Viewer.EnterpriseID,
@@ -75,9 +87,11 @@ func (s *Service) Create(ctx context.Context, in port.CreateInput) (*domain.Cour
 		Tags:                  in.Tags,
 		Pathway:               in.Pathway,
 		CourseMetadata:        in.CourseMetadata,
+		TuitionFee:            in.TuitionFee,
+		Scholarship:           in.Scholarship,
 	}
 
-	if err := s.repo.Insert(ctx, c, in.Private); err != nil {
+	if err := s.repo.Insert(ctx, c, private); err != nil {
 		return nil, err
 	}
 	return c, nil
@@ -217,6 +231,12 @@ func (s *Service) Update(ctx context.Context, in port.UpdateInput) (*domain.Cour
 	}
 	if in.CourseMetadata != nil {
 		cur.CourseMetadata = in.CourseMetadata
+	}
+	if in.TuitionFee != nil {
+		cur.TuitionFee = *in.TuitionFee
+	}
+	if in.Scholarship != nil {
+		cur.Scholarship = *in.Scholarship
 	}
 
 	if err := s.repo.Update(ctx, in.Viewer, cur); err != nil {

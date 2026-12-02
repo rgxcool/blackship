@@ -166,3 +166,4 @@ func toHumaError(err error) error {
 	slog.Error("course request failed", "error", err)
 	return huma.Error500InternalServerError("something went wrong")
 }
+
