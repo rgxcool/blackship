@@ -157,25 +157,12 @@ func (h *handler) filterOptions(ctx context.Context, in *GetCourseFilterOptionsI
 	return &GetCourseFilterOptionsOutput{Body: toFilterOptionsResponse(levels, streams)}, nil
 }
 
-// ---------- domain error -> HTTP status ----------
-
+//  mapping the domain error to HTTP status 
 func toHumaError(err error) error {
-	switch {
-	case errors.Is(err, domain.ErrNotFound):
-		return huma.Error404NotFound("course not found")
-	case errors.Is(err, domain.ErrUniversityNotFound):
-		return huma.Error404NotFound("university not found or not visible")
-	case errors.Is(err, domain.ErrForbidden):
-		return huma.Error403Forbidden("you are not allowed to change this course")
-	case errors.Is(err, domain.ErrSlugTaken):
-		return huma.Error409Conflict(err.Error())
-	case errors.Is(err, domain.ErrInvalid),
-		errors.Is(err, domain.ErrInvalidStatus),
-		errors.Is(err, domain.ErrUnknownField),
-		errors.Is(err, domain.ErrInvalidPrivateValue):
-		return huma.Error422UnprocessableEntity(err.Error())
-	default:
-		slog.Error("course request failed", "error", err)
-		return huma.Error500InternalServerError("something went wrong")
+	var apiErr *domain.APIError
+	if errors.As(err, &apiErr) {
+		return huma.NewError(apiErr.Code, apiErr.Message)
 	}
+	slog.Error("course request failed", "error", err)
+	return huma.Error500InternalServerError("something went wrong")
 }
