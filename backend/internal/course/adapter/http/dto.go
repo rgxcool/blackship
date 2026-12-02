@@ -46,28 +46,28 @@ type ListCoursesInput struct {
 
 // CourseResponse is the full representation of a single course.
 type CourseResponse struct {
-	ID             string `json:"id"`
-	UniversityID   string `json:"university_id"`
-	Name           string `json:"title"`
-	Code           string `json:"code,omitempty"`
-	Slug           string `json:"slug"`
-	Status         string `json:"status"`
-	IsOnline       bool   `json:"is_online"`
-	IsVerified     bool   `json:"verified"`
-	Level          string `json:"level,omitempty"`
-	LevelCode      string `json:"level_code,omitempty"`
-	Degree         string `json:"degree,omitempty"`
-	Stream         string `json:"stream,omitempty"`
-	Faculty        string `json:"faculty,omitempty"`
-	FacultyCode    string `json:"faculty_code,omitempty"`
-	Language       string `json:"language,omitempty"`
-	Duration       *int   `json:"duration,omitempty"`
-	DurationUnit   string `json:"duration_unit,omitempty"`
-	DurationMonths *int16 `json:"duration_months,omitempty"`
-	CoursePeriod   string `json:"course_period,omitempty"`
-	Interview      bool   `json:"interview_required"`
-	IntakeMonths   []string `json:"intakes"`
-	FeeCurrency    string `json:"fee_currency,omitempty"`
+	ID             string     `json:"id"`
+	UniversityID   string     `json:"university_id"`
+	Name           string     `json:"title"`
+	Code           string     `json:"code,omitempty"`
+	Slug           string     `json:"slug"`
+	Status         string     `json:"status"`
+	IsOnline       bool       `json:"is_online"`
+	IsVerified     bool       `json:"verified"`
+	Level          string     `json:"level,omitempty"`
+	LevelCode      string     `json:"level_code,omitempty"`
+	Degree         string     `json:"degree,omitempty"`
+	Stream         string     `json:"stream,omitempty"`
+	Faculty        string     `json:"faculty,omitempty"`
+	FacultyCode    string     `json:"faculty_code,omitempty"`
+	Language       string     `json:"language,omitempty"`
+	Duration       *int       `json:"duration,omitempty"`
+	DurationUnit   string     `json:"duration_unit,omitempty"`
+	DurationMonths *int16     `json:"duration_months,omitempty"`
+	CoursePeriod   string     `json:"course_period,omitempty"`
+	Interview      bool       `json:"interview_required"`
+	IntakeMonths   []string   `json:"intakes"`
+	FeeCurrency    string     `json:"fee_currency,omitempty"`
 	StartDate      *time.Time `json:"start_date,omitempty"`
 	NextStartDate  *time.Time `json:"next_start_date,omitempty"`
 	Deadline       *time.Time `json:"deadline,omitempty"`
@@ -82,8 +82,8 @@ type CourseResponse struct {
 
 	Private map[string]json.RawMessage `json:"private,omitempty"`
 
-	CreatedAt time.Time  `json:"created_at"`
-	UpdatedAt time.Time  `json:"updated_at"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // CourseDetailUniversity is the owning university reference embedded in the
@@ -142,10 +142,12 @@ type CourseListItem struct {
 
 // ListCoursesResponse is one page of filtered course results.
 type ListCoursesResponse struct {
-	Items []CourseListItem `json:"items"`
-	Total int64            `json:"total"`
-	Page  int              `json:"page"`
-	Limit int              `json:"limit"`
+	Items       []CourseListItem `json:"items"`
+	HasNext     bool             `json:"has_next"`
+	HasPrevious bool             `json:"has_previous"`
+	Total       int64            `json:"total"`
+	Page        int              `json:"page"`
+	Limit       int              `json:"limit"`
 }
 
 // ---------- filter option requests / responses ----------
@@ -175,26 +177,26 @@ type GetCourseFilterOptionsOutput struct {
 // ---------- create / update request bodies ----------
 
 type CreateCourseBody struct {
-	UniversityID     string  `json:"university_id" minLength:"1" maxLength:"16" doc:"Owning university"`
-	Name             string  `json:"title" minLength:"1" maxLength:"255" doc:"Course name"`
-	Code             string  `json:"code,omitempty" maxLength:"100"`
-	Slug             string  `json:"slug,omitempty" maxLength:"255" doc:"Defaults to a slug of the title"`
-	IsOnline         bool    `json:"is_online,omitempty"`
-	Level            string  `json:"level,omitempty"`
-	LevelCode        string  `json:"level_code,omitempty"`
-	Degree           string  `json:"degree,omitempty"`
-	Stream           string  `json:"stream,omitempty"`
-	Faculty          string  `json:"faculty,omitempty"`
-	FacultyCode      string  `json:"faculty_code,omitempty"`
-	Language         string  `json:"language,omitempty"`
-	Duration         *int    `json:"duration,omitempty"`
-	DurationUnit     string  `json:"duration_unit,omitempty"`
-	DurationMonths   *int16  `json:"duration_months,omitempty"`
-	CoursePeriod     string  `json:"course_period,omitempty"`
-	Interview        bool    `json:"interview_required,omitempty"`
+	UniversityID     string   `json:"university_id" minLength:"1" maxLength:"16" doc:"Owning university"`
+	Name             string   `json:"title" minLength:"1" maxLength:"255" doc:"Course name"`
+	Code             string   `json:"code,omitempty" maxLength:"100"`
+	Slug             string   `json:"slug,omitempty" maxLength:"255" doc:"Defaults to a slug of the title"`
+	IsOnline         bool     `json:"is_online,omitempty"`
+	Level            string   `json:"level,omitempty"`
+	LevelCode        string   `json:"level_code,omitempty"`
+	Degree           string   `json:"degree,omitempty"`
+	Stream           string   `json:"stream,omitempty"`
+	Faculty          string   `json:"faculty,omitempty"`
+	FacultyCode      string   `json:"faculty_code,omitempty"`
+	Language         string   `json:"language,omitempty"`
+	Duration         *int     `json:"duration,omitempty"`
+	DurationUnit     string   `json:"duration_unit,omitempty"`
+	DurationMonths   *int16   `json:"duration_months,omitempty"`
+	CoursePeriod     string   `json:"course_period,omitempty"`
+	Interview        bool     `json:"interview_required,omitempty"`
 	IntakeMonths     []string `json:"intakes,omitempty"`
-	FeeCurrency      string  `json:"fee_currency,omitempty"`
-	CountryServiceID string  `json:"country_service_id,omitempty"`
+	FeeCurrency      string   `json:"fee_currency,omitempty"`
+	CountryServiceID string   `json:"country_service_id,omitempty"`
 
 	BasicCourseDetails json.RawMessage `json:"basic_course_details,omitempty"`
 	Info               json.RawMessage `json:"info,omitempty"`
@@ -373,11 +375,17 @@ func toListResponse(items []domain.Course, total int64, page, limit int) ListCou
 	for _, c := range items {
 		out = append(out, toListItem(c))
 	}
+	totalPages := 0
+	if limit > 0 {
+		totalPages = int((total + int64(limit) - 1) / int64(limit))
+	}
 	return ListCoursesResponse{
-		Items: out,
-		Total: total,
-		Page:  page,
-		Limit: limit,
+		Items:       out,
+		Total:       total,
+		Page:        page,
+		Limit:       limit,
+		HasNext:     page < totalPages,
+		HasPrevious: page > 1,
 	}
 }
 
