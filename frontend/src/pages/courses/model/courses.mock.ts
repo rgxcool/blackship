@@ -1,4 +1,4 @@
-import type { Course } from "./course";
+import type { Course } from "@/pages/courses/model/course";
 
 export const courses: Course[] = [
   {

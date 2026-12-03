@@ -57,7 +57,7 @@ func RegisterRoutes(api huma.API, svc port.CourseService) {
 
 	huma.Register(api, huma.Operation{
 		OperationID: "filterCourses",
-		Method:      nethttp.MethodGet,
+		Method:      nethttp.MethodPost,
 		Path:        "/filter-courses",
 		Summary:     "Filter courses by fields and free text",
 		Tags:        tags,
@@ -122,8 +122,8 @@ func (h *handler) getByID(ctx context.Context, in *GetCourseInput) (*CourseDetai
 	return &CourseDetailOutput{Body: toDetailResponse(c)}, nil
 }
 
-func (h *handler) filter(ctx context.Context, in *ListCoursesInput) (*ListCoursesOutput, error) {
-	res, err := h.svc.Search(ctx, viewer(in.EnterpriseID), in.toFilter())
+func (h *handler) filter(ctx context.Context, in *FilterCoursesInput) (*ListCoursesOutput, error) {
+	res, err := h.svc.Search(ctx, viewer(in.EnterpriseID), in.Body.toFilter())
 	if err != nil {
 		return nil, toHumaError(err)
 	}

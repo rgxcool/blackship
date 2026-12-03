@@ -10,6 +10,36 @@ import (
 )
 
 // ---------- request bodies ----------
+type FilterCoursesBody struct {
+	Query          string `json:"query,omitempty" maxLength:"255" doc:"Free-text search over course name and code"`
+	Sort           string `json:"sort,omitempty" enum:"relevance,tuition-low,tuition-high" doc:"Result ordering"`
+
+	Country        string `json:"country,omitempty" maxLength:"3" doc:"ISO-3 country code, e.g. AUS"`
+	University     string `json:"university,omitempty" maxLength:"255" doc:"University name"`
+	Level          string `json:"level,omitempty" doc:"Course level, e.g. Undergraduate, Postgraduate"`
+	Stream         string `json:"stream,omitempty" doc:"Stream of study, e.g. Engineering, Business"`
+	Faculty        string `json:"faculty,omitempty" doc:"Faculty name"`
+	Specialization string `json:"specialization,omitempty" doc:"Specialization name"`
+	Duration       string `json:"duration,omitempty" enum:"Under 1 Year,1–2 Years,2–3 Years,3+ Years" doc:"Course duration band"`
+	Intake         string `json:"intake,omitempty" maxLength:"3" doc:"Three-letter intake month, e.g. JAN"`
+	Language       string `json:"language,omitempty" doc:"Teaching language"`
+	Partner        string `json:"partner,omitempty" doc:"Partner name"`
+
+	MinimumTuition string `json:"minimum_tuition,omitempty" doc:"Lower tuition bound"`
+	MaximumTuition string `json:"maximum_tuition,omitempty" doc:"Upper tuition bound"`
+
+	Scholarship        string `json:"scholarship,omitempty" enum:"available,unavailable" doc:"Filter by scholarship availability"`
+	ScholarshipMode    string `json:"scholarship_mode,omitempty" enum:"flat,percentage" default:"flat" doc:"Scholarship amount type"`
+	MinimumScholarship string `json:"minimum_scholarship,omitempty" doc:"Lower scholarship bound"`
+	MaximumScholarship string `json:"maximum_scholarship,omitempty" doc:"Upper scholarship bound"`
+
+	Verified        *bool `json:"verified,omitempty" doc:"Only verified courses"`
+	InterviewNeeded *bool `json:"interview_needed,omitempty" doc:"Only courses that require an interview"`
+
+	Page  int `json:"page,omitempty" default:"1" minimum:"1" doc:"Page number, 1-based"`
+	Limit int `json:"limit,omitempty" default:"20" minimum:"1" maximum:"100" doc:"Results per page"`
+}
+
 type ListCoursesInput struct {
 	EnterpriseID string `header:"X-Enterprise-ID" maxLength:"16" doc:"Calling company's ID"`
 
@@ -287,6 +317,11 @@ type DeleteCourseInput struct {
 	ID           string `path:"id" maxLength:"16"`
 }
 
+type FilterCoursesInput struct {
+	EnterpriseID string `header:"X-Enterprise-ID" maxLength:"16"`
+	Body         FilterCoursesBody
+}
+
 type CourseOutput struct {
 	Body CourseResponse
 }
@@ -339,6 +374,42 @@ func (in ListCoursesInput) toFilter() domain.Filter {
 	switch strings.ToLower(in.InterviewNeeded) {
 	case "true":
 		f.InterviewNeeded = true
+	}
+	return f
+}
+
+func (b FilterCoursesBody) toFilter() domain.Filter {
+	f := domain.Filter{
+		Query:      b.Query,
+		Sort:       b.Sort,
+		Country:    strings.ToUpper(strings.TrimSpace(b.Country)),
+		University: b.University,
+		Level:      b.Level,
+		Stream:     b.Stream,
+		Faculty:    b.Faculty,
+
+		Specialization: b.Specialization,
+		Duration:       b.Duration,
+		Intake:         strings.ToUpper(strings.TrimSpace(b.Intake)),
+		Language:       b.Language,
+		Partner:        b.Partner,
+
+		MinimumTuition: b.MinimumTuition,
+		MaximumTuition: b.MaximumTuition,
+
+		Scholarship:        b.Scholarship,
+		ScholarshipMode:    b.ScholarshipMode,
+		MinimumScholarship: b.MinimumScholarship,
+		MaximumScholarship: b.MaximumScholarship,
+
+		Page:  b.Page,
+		Limit: b.Limit,
+	}
+	if b.Verified != nil {
+		f.Verified = *b.Verified
+	}
+	if b.InterviewNeeded != nil {
+		f.InterviewNeeded = *b.InterviewNeeded
 	}
 	return f
 }

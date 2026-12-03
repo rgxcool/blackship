@@ -46,6 +46,22 @@ docker compose up -d        # Postgres and Redis
 go run ./cmd/api
 ```
 
+Seed some dummy universities and courses (safe to run more than once):
+
+```bash
+cd backend
+make seed                   # load seed/seed.sql into the docker Postgres
+# make seed-reset           # wipe the directory tables first, then reload
+
+# no make? run the script or psql directly:
+./seed/seed.sh
+docker exec -i centralize-directory-db psql -U postgres -d centralize_directory < seed/seed.sql
+```
+
+The seed uses fixed IDs. The main enterprise is
+`ent0000000000001` (Asterconsult); pass it as `X-Enterprise-ID` to see that
+company's private fields such as tuition and scholarships.
+
 Frontend:
 
 ```bash

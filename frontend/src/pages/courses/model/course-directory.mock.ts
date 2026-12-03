@@ -1,4 +1,4 @@
-import { courses } from "./courses.mock";
+import { courses } from "@/pages/courses/model/courses.mock";
 
 const directoryCounts = {
   universities: 5466,

@@ -1,4 +1,4 @@
-import { directoryStats } from "../model/course-directory.mock";
+import { directoryStats } from "@/pages/courses/model/course-directory.mock";
 
 export function StatsCards() {
   return (

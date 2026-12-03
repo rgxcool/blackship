@@ -270,3 +270,5 @@ func (s *Service) Delete(ctx context.Context, v domain.Viewer, id string) error 
 func (s *Service) FilterOptions(ctx context.Context, v domain.Viewer, university string) ([]string, []string, error) {
 	return s.repo.FilterOptions(ctx, v, strings.TrimSpace(university))
 }
+
+
