@@ -7,9 +7,10 @@ import (
 )
 
 type Config struct {
-	AppPort        string `mapstructure:"APP_PORT"`
-	DatabaseURL    string `mapstructure:"DATABASE_URL"`
-	FrontendOrigin string `mapstructure:"FRONTEND_ORIGIN"`
+	AppPort           string `mapstructure:"APP_PORT"`
+	DatabaseURL       string `mapstructure:"DATABASE_URL"`
+	FrontendOrigin    string `mapstructure:"FRONTEND_ORIGIN"`
+	CountryServiceURL string `mapstructure:"COUNTRY_SERVICE_URL"`
 
 	// CasdoorEndpoint     string `mapstructure:"CASDOOR_ENDPOINT"`
 	// CasdoorClientID     string `mapstructure:"CASDOOR_CLIENT_ID"`
@@ -33,9 +34,10 @@ func Load() (*Config, error) {
 	viper.AutomaticEnv()
 
 	cfg := &Config{
-		AppPort:        viper.GetString("APP_PORT"),
-		DatabaseURL:    viper.GetString("DATABASE_URL"),
-		FrontendOrigin: viper.GetString("FRONTEND_ORIGIN"),
+		AppPort:           viper.GetString("APP_PORT"),
+		DatabaseURL:       viper.GetString("DATABASE_URL"),
+		FrontendOrigin:    viper.GetString("FRONTEND_ORIGIN"),
+		CountryServiceURL: viper.GetString("COUNTRY_SERVICE_URL"),
 
 		// CasdoorEndpoint:     viper.GetString("CASDOOR_ENDPOINT"),
 		// CasdoorClientID:     viper.GetString("CASDOOR_CLIENT_ID"),
@@ -54,6 +56,9 @@ func Load() (*Config, error) {
 
 	if cfg.FrontendOrigin == "" {
 		cfg.FrontendOrigin = "http://localhost:5173"
+	}
+	if cfg.CountryServiceURL == "" {
+		cfg.CountryServiceURL = "https://country.dev.asterconsult.app"
 	}
 
 	// for _, key := range []string{
