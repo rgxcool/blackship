@@ -1,6 +1,8 @@
 package course
 
 import (
+	nethttp "net/http"
+
 	"github.com/danielgtaylor/huma/v2"
 	"go.uber.org/fx"
 
@@ -17,7 +19,7 @@ var Module = fx.Module("course",
 		fx.Annotate(pg.NewRepo, fx.As(new(port.Repository))),
 		fx.Annotate(app.NewService, fx.As(new(port.CourseService))),
 	),
-	fx.Invoke(func(api huma.API, svc port.CourseService) {
-		chttp.RegisterRoutes(api, svc)
+	fx.Invoke(func(api huma.API, mux *nethttp.ServeMux, svc port.CourseService) {
+		chttp.RegisterRoutes(api, mux, svc)
 	}),
 )
