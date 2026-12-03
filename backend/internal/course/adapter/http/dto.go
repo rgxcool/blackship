@@ -22,7 +22,7 @@ type ListCoursesBody struct {
 	Sort  string `json:"sort,omitempty" enum:"relevance,tuition-low,tuition-high" doc:"Result ordering"`
 
 	Country        string `json:"country,omitempty" maxLength:"3" doc:"ISO-3 country code, e.g. AUS"`
-	University     string `json:"university,omitempty" maxLength:"255" doc:"University name"`
+	University     string `json:"university,omitempty" maxLength:"255" doc:"Case-insensitive partial match on university name"`
 	Level          string `json:"level,omitempty" doc:"Course level, e.g. Undergraduate, Postgraduate"`
 	Stream         string `json:"stream,omitempty" doc:"Stream of study, e.g. Engineering, Business"`
 	Faculty        string `json:"faculty,omitempty" doc:"Faculty name"`
@@ -51,10 +51,13 @@ type ListCoursesBody struct {
 
 // CourseResponse is the full representation of a single course.
 type CourseResponse struct {
-	ID           string `json:"id"`
-	UniversityID string `json:"university_id"`
-	Name         string `json:"title"`
-	Code         string `json:"code,omitempty"`
+	ID                    string `json:"id"`
+	UniversityID          string `json:"university_id"`
+	CreatedByEnterpriseID string `json:"created_by_enterprise_id"`
+	IsAsterconsult        bool   `json:"is_asterconsult"`
+	UpdatedVersion        int64  `json:"updated_version"`
+	Name                  string `json:"title"`
+	Code                  string `json:"code,omitempty"`
 
 	Status         string     `json:"status"`
 	IsOnline       bool       `json:"is_online"`
@@ -112,10 +115,13 @@ type CourseDetailResponse struct {
 // CourseListItem is the shape delivered for each filtered course result.
 
 type CourseListItem struct {
-	ID           string `json:"id"`
-	UniversityID string `json:"university_id"`
-	Name         string `json:"title"`
-	Code         string `json:"code,omitempty"`
+	ID                    string `json:"id"`
+	UniversityID          string `json:"university_id"`
+	CreatedByEnterpriseID string `json:"created_by_enterprise_id"`
+	IsAsterconsult        bool   `json:"is_asterconsult"`
+	UpdatedVersion        int64  `json:"updated_version"`
+	Name                  string `json:"title"`
+	Code                  string `json:"code,omitempty"`
 
 	Status     string `json:"status"`
 	IsOnline   bool   `json:"is_online"`
@@ -339,7 +345,7 @@ func (in ListCoursesInput) toFilter() domain.Filter {
 		Query:      in.Body.Query,
 		Sort:       in.Body.Sort,
 		Country:    strings.ToUpper(strings.TrimSpace(in.Body.Country)),
-		University: in.Body.University,
+		University: strings.TrimSpace(in.Body.University),
 		Level:      in.Body.Level,
 		Stream:     in.Body.Stream,
 		Faculty:    in.Body.Faculty,
@@ -376,25 +382,28 @@ func (in ListCoursesInput) toFilter() domain.Filter {
 
 func toListItem(c domain.Course) CourseListItem {
 	return CourseListItem{
-		ID:             c.ID,
-		UniversityID:   c.UniversityID,
-		Name:           c.Name,
-		Code:           c.Code,
-		Status:         string(c.Status),
-		IsOnline:       c.IsOnline,
-		IsVerified:     c.IsVerified,
-		Level:          c.Level,
-		LevelCode:      c.LevelCode,
-		Degree:         c.Degree,
-		Stream:         c.Stream,
-		Faculty:        c.Faculty,
-		FacultyCode:    c.FacultyCode,
-		Language:       c.Language,
-		DurationMonths: c.DurationMonths,
-		DurationUnit:   c.DurationUnit,
-		CoursePeriod:   c.CoursePeriod,
-		Interview:      c.InterviewRequired,
-		IntakeMonths:   nonNilStrings(c.IntakeMonths),
+		ID:                    c.ID,
+		UniversityID:          c.UniversityID,
+		CreatedByEnterpriseID: c.CreatedByEnterpriseID,
+		IsAsterconsult:        c.IsAsterconsult,
+		UpdatedVersion:        c.UpdatedVersion,
+		Name:                  c.Name,
+		Code:                  c.Code,
+		Status:                string(c.Status),
+		IsOnline:              c.IsOnline,
+		IsVerified:            c.IsVerified,
+		Level:                 c.Level,
+		LevelCode:             c.LevelCode,
+		Degree:                c.Degree,
+		Stream:                c.Stream,
+		Faculty:               c.Faculty,
+		FacultyCode:           c.FacultyCode,
+		Language:              c.Language,
+		DurationMonths:        c.DurationMonths,
+		DurationUnit:          c.DurationUnit,
+		CoursePeriod:          c.CoursePeriod,
+		Interview:             c.InterviewRequired,
+		IntakeMonths:          nonNilStrings(c.IntakeMonths),
 
 		FeeCurrency:    c.FeeCurrency,
 		Info:           c.Info,
@@ -436,42 +445,45 @@ func toFilterOptionsResponse(levels, streams []string) CourseFilterOptionsRespon
 
 func toResponse(c *domain.Course) CourseResponse {
 	return CourseResponse{
-		ID:                 c.ID,
-		UniversityID:       c.UniversityID,
-		Name:               c.Name,
-		Code:               c.Code,
-		Status:             string(c.Status),
-		IsOnline:           c.IsOnline,
-		IsVerified:         c.IsVerified,
-		Level:              c.Level,
-		LevelCode:          c.LevelCode,
-		Degree:             c.Degree,
-		Stream:             c.Stream,
-		Faculty:            c.Faculty,
-		FacultyCode:        c.FacultyCode,
-		Language:           c.Language,
-		Duration:           c.Duration,
-		DurationUnit:       c.DurationUnit,
-		DurationMonths:     c.DurationMonths,
-		CoursePeriod:       c.CoursePeriod,
-		Interview:          c.InterviewRequired,
-		IntakeMonths:       nonNilStrings(c.IntakeMonths),
-		FeeCurrency:        c.FeeCurrency,
-		StartDate:          c.StartDate,
-		NextStartDate:      c.NextStartDate,
-		Deadline:           c.Deadline,
-		BasicCourseDetails: c.BasicCourseDetails,
-		Info:               c.Info,
-		Specialization:     c.Specialization,
-		CampusLocation:     c.CampusLocation,
-		Tags:               c.Tags,
-		Pathway:            c.Pathway,
-		CourseMetadata:     c.CourseMetadata,
-		TuitionFee:         c.TuitionFee,
-		Scholarship:        c.Scholarship,
-		Private:            c.Private,
-		CreatedAt:          c.CreatedAt,
-		UpdatedAt:          c.UpdatedAt,
+		ID:                    c.ID,
+		UniversityID:          c.UniversityID,
+		CreatedByEnterpriseID: c.CreatedByEnterpriseID,
+		IsAsterconsult:        c.IsAsterconsult,
+		UpdatedVersion:        c.UpdatedVersion,
+		Name:                  c.Name,
+		Code:                  c.Code,
+		Status:                string(c.Status),
+		IsOnline:              c.IsOnline,
+		IsVerified:            c.IsVerified,
+		Level:                 c.Level,
+		LevelCode:             c.LevelCode,
+		Degree:                c.Degree,
+		Stream:                c.Stream,
+		Faculty:               c.Faculty,
+		FacultyCode:           c.FacultyCode,
+		Language:              c.Language,
+		Duration:              c.Duration,
+		DurationUnit:          c.DurationUnit,
+		DurationMonths:        c.DurationMonths,
+		CoursePeriod:          c.CoursePeriod,
+		Interview:             c.InterviewRequired,
+		IntakeMonths:          nonNilStrings(c.IntakeMonths),
+		FeeCurrency:           c.FeeCurrency,
+		StartDate:             c.StartDate,
+		NextStartDate:         c.NextStartDate,
+		Deadline:              c.Deadline,
+		BasicCourseDetails:    c.BasicCourseDetails,
+		Info:                  c.Info,
+		Specialization:        c.Specialization,
+		CampusLocation:        c.CampusLocation,
+		Tags:                  c.Tags,
+		Pathway:               c.Pathway,
+		CourseMetadata:        c.CourseMetadata,
+		TuitionFee:            c.TuitionFee,
+		Scholarship:           c.Scholarship,
+		Private:               c.Private,
+		CreatedAt:             c.CreatedAt,
+		UpdatedAt:             c.UpdatedAt,
 	}
 }
 

@@ -55,6 +55,7 @@ CREATE TABLE course (
 
     created_at                 timestamptz NOT NULL DEFAULT now(),
     updated_at                 timestamptz NOT NULL DEFAULT now(),
+    updated_version            bigint NOT NULL DEFAULT 1,
     deleted_at                 timestamptz,
     CONSTRAINT course_owner_check CHECK (
         (is_asterconsult AND created_by_enterprise_id IS NULL)

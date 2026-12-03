@@ -24,6 +24,7 @@ const (
 	SortTuitionLow  = "tuition-low"
 	SortTuitionHigh = "tuition-high"
 )
+
 //false booleans mean "no filter".
 
 type Filter struct {
@@ -31,7 +32,7 @@ type Filter struct {
 	Sort  string
 
 	Country        string // ISO-3 code
-	University     string // university name
+	University     string // case-insensitive partial university name
 	Level          string
 	Stream         string
 	Faculty        string

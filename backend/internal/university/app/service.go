@@ -36,6 +36,10 @@ func validID(id string) bool {
 	return id != "" && len(id) <= 16
 }
 
+func validReadID(id string) bool {
+	return len(id) <= 16
+}
+
 // uniqueSlug tries: name, name-country, name-country-2 ... name-country-9.
 func (s *Service) uniqueSlug(ctx context.Context, name, countryISO string) (string, error) {
 	base := slugify(name)
@@ -87,6 +91,7 @@ func (s *Service) Create(ctx context.Context, in port.CreateInput) (*domain.Univ
 		return nil, err
 	}
 	u.Slug = slug
+	u.CreatedByEnterpriseName = strings.TrimSpace(in.CreatedByEnterpriseName)
 
 	u.LogoURL = in.LogoURL
 	u.Website = in.Website
@@ -107,21 +112,21 @@ func (s *Service) Create(ctx context.Context, in port.CreateInput) (*domain.Univ
 // ---------- read ----------
 
 func (s *Service) Get(ctx context.Context, enterpriseID, id string) (*domain.University, error) {
-	if !validID(enterpriseID) || id == "" {
+	if !validReadID(enterpriseID) || id == "" {
 		return nil, domain.ErrInvalidInput
 	}
 	return s.repo.GetByID(ctx, enterpriseID, id)
 }
 
 func (s *Service) GetBySlug(ctx context.Context, enterpriseID, slug string) (*domain.University, error) {
-	if !validID(enterpriseID) || slug == "" {
+	if !validReadID(enterpriseID) || slug == "" {
 		return nil, domain.ErrInvalidInput
 	}
 	return s.repo.GetBySlug(ctx, enterpriseID, strings.ToLower(slug))
 }
 
 func (s *Service) List(ctx context.Context, enterpriseID string, f port.ListFilter) (*port.ListResult, error) {
-	if !validID(enterpriseID) {
+	if !validReadID(enterpriseID) {
 		return nil, domain.ErrInvalidInput
 	}
 
@@ -166,7 +171,7 @@ func (s *Service) Update(ctx context.Context, in port.UpdateInput) (*domain.Univ
 	touchesShared := in.Name != nil || in.LogoURL != nil || in.Website != nil ||
 		in.BasicDescription != nil || in.Email != nil || in.Location != nil ||
 		in.State != nil || in.EducationLevels != nil || in.Campuses != nil ||
-		in.Status != nil
+		in.Status != nil || in.CreatedByEnterpriseName != nil
 	if touchesShared && !isCreator {
 		return nil, domain.ErrForbidden
 	}
@@ -191,6 +196,9 @@ func (s *Service) Update(ctx context.Context, in port.UpdateInput) (*domain.Univ
 		u.MatchText = domain.NormalizeName(name)
 		u.MatchKey = newKey
 		// the slug is never changed on rename
+	}
+	if in.CreatedByEnterpriseName != nil {
+		u.CreatedByEnterpriseName = strings.TrimSpace(*in.CreatedByEnterpriseName)
 	}
 
 	if in.LogoURL != nil {

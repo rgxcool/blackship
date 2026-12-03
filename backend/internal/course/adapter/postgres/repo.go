@@ -128,9 +128,9 @@ func buildSearch(v domain.Viewer, f domain.Filter) (string, []any, string, error
 		p := add(f.Country)
 		clauses = append(clauses, "u.country_iso = "+p)
 	}
-	if f.University != "" {
-		p := add(f.University)
-		clauses = append(clauses, "u.name = "+p)
+	if university := strings.TrimSpace(f.University); university != "" {
+		p := add("%" + university + "%")
+		clauses = append(clauses, "u.name ILIKE "+p)
 	}
 	if f.Level != "" {
 		p := add(f.Level)
@@ -444,9 +444,9 @@ func (r *Repo) Insert(ctx context.Context, c *domain.Course, slug string, provid
 		ph[i] = fmt.Sprintf("$%d", i+1)
 	}
 	sql := "INSERT INTO course (" + strings.Join(cols, ", ") + ") VALUES (" +
-		strings.Join(ph, ", ") + ") RETURNING course_id, created_at, updated_at"
+		strings.Join(ph, ", ") + ") RETURNING course_id, created_at, updated_at, updated_version"
 
-	return mapError(r.pool.QueryRow(ctx, sql, vals...).Scan(&c.ID, &c.CreatedAt, &c.UpdatedAt))
+	return mapError(r.pool.QueryRow(ctx, sql, vals...).Scan(&c.ID, &c.CreatedAt, &c.UpdatedAt, &c.UpdatedVersion))
 }
 
 func (r *Repo) Update(ctx context.Context, v domain.Viewer, c *domain.Course) error {
@@ -463,17 +463,9 @@ func (r *Repo) Update(ctx context.Context, v domain.Viewer, c *domain.Course) er
 	for i, col := range updateColumns {
 		set[i] = col + " = " + ph[i]
 	}
-	sql := "UPDATE course SET " + strings.Join(set, ", ") + ", updated_at = now()" +
-		fmt.Sprintf(" WHERE course_id = $%d AND (created_by_enterprise_id = $%d OR $%d)", idPos, ownerPos, ownerPos)
-
-	ct, err := r.pool.Exec(ctx, sql, args...)
-	if err != nil {
-		return mapError(err)
-	}
-	if ct.RowsAffected() == 0 {
-		return domain.ErrNotFound
-	}
-	return nil
+	sql := "UPDATE course SET " + strings.Join(set, ", ") + ", updated_version = updated_version + 1, updated_at = now()" +
+		fmt.Sprintf(" WHERE course_id = $%d AND (created_by_enterprise_id = $%d OR $%d) RETURNING updated_version", idPos, ownerPos, ownerPos)
+	return mapError(r.pool.QueryRow(ctx, sql, args...).Scan(&c.UpdatedVersion))
 }
 
 func (r *Repo) SetPrivate(ctx context.Context, v domain.Viewer, id, field string, value json.RawMessage) error {
@@ -484,7 +476,7 @@ func (r *Repo) SetPrivate(ctx context.Context, v domain.Viewer, id, field string
 		return domain.ErrInvalidPrivateValue
 	}
 	sql := fmt.Sprintf(
-		"UPDATE course SET %s = jsonb_set(%s, ARRAY[$1], $2::jsonb, true), updated_at = now() "+
+		"UPDATE course SET %s = jsonb_set(%s, ARRAY[$1], $2::jsonb, true), updated_version = updated_version + 1, updated_at = now() "+
 			"WHERE course_id = $3 AND (created_by_enterprise_id = $1 OR $4)",
 		field, field,
 	)
@@ -499,7 +491,7 @@ func (r *Repo) SetPrivate(ctx context.Context, v domain.Viewer, id, field string
 }
 
 func (r *Repo) Publish(ctx context.Context, v domain.Viewer, id string) error {
-	sql := "UPDATE course SET status = 'PUBLISHED', updated_at = now() " +
+	sql := "UPDATE course SET status = 'PUBLISHED', updated_version = updated_version + 1, updated_at = now() " +
 		"WHERE course_id = $1 AND deleted_at IS NULL AND (created_by_enterprise_id = $2 OR $3)"
 	ct, err := r.pool.Exec(ctx, sql, id, v.EnterpriseID, v.IsPlatform)
 	if err != nil {
@@ -512,7 +504,7 @@ func (r *Repo) Publish(ctx context.Context, v domain.Viewer, id string) error {
 }
 
 func (r *Repo) SoftDelete(ctx context.Context, v domain.Viewer, id string) error {
-	sql := "UPDATE course SET deleted_at = now(), updated_at = now() " +
+	sql := "UPDATE course SET deleted_at = now(), updated_version = updated_version + 1, updated_at = now() " +
 		"WHERE course_id = $1 AND created_by_enterprise_id = $2 AND deleted_at IS NULL"
 	ct, err := r.pool.Exec(ctx, sql, id, v.EnterpriseID)
 	if err != nil {

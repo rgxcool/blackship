@@ -1,4 +1,3 @@
-
 package http
 
 import (
@@ -8,22 +7,22 @@ import (
 	"centralize-directory/internal/university/port"
 )
 
-
 func (r *CreateUniversityRequest) ToInput() port.CreateInput {
 	b := r.Body
 
 	in := port.CreateInput{
-		EnterpriseID:     r.EnterpriseID,
-		Name:             b.Name,
-		CountryISO:       b.CountryISO,
-		LogoURL:          b.LogoURL,
-		Website:          b.Website,
-		BasicDescription: b.BasicDescription,
-		Email:            b.Email,
-		Location:         b.Location,
-		State:            b.State,
-		EducationLevels:  b.EducationLevels,
-		Campuses:         campusesToDomain(b.Campuses),
+		EnterpriseID:            r.EnterpriseID,
+		CreatedByEnterpriseName: b.CreatedByEnterpriseName,
+		Name:                    b.Name,
+		CountryISO:              b.CountryISO,
+		LogoURL:                 b.LogoURL,
+		Website:                 b.Website,
+		BasicDescription:        b.BasicDescription,
+		Email:                   b.Email,
+		Location:                b.Location,
+		State:                   b.State,
+		EducationLevels:         b.EducationLevels,
+		Campuses:                campusesToDomain(b.Campuses),
 	}
 
 	if b.Details != nil {
@@ -37,16 +36,17 @@ func (r *UpdateUniversityRequest) ToInput() port.UpdateInput {
 	b := r.Body
 
 	in := port.UpdateInput{
-		EnterpriseID:     r.EnterpriseID,
-		ID:               b.ID,
-		Name:             b.Name,
-		LogoURL:          b.LogoURL,
-		Website:          b.Website,
-		BasicDescription: b.BasicDescription,
-		Email:            b.Email,
-		Location:         b.Location,
-		State:            b.State,
-		EducationLevels:  b.EducationLevels,
+		EnterpriseID:            r.EnterpriseID,
+		ID:                      b.ID,
+		CreatedByEnterpriseName: b.CreatedByEnterpriseName,
+		Name:                    b.Name,
+		LogoURL:                 b.LogoURL,
+		Website:                 b.Website,
+		BasicDescription:        b.BasicDescription,
+		Email:                   b.Email,
+		Location:                b.Location,
+		State:                   b.State,
+		EducationLevels:         b.EducationLevels,
 	}
 
 	if b.Campuses != nil {
@@ -104,6 +104,7 @@ func (r *UniversityResponse) FromModel(u *domain.University) {
 		IsVerified:                  u.IsVerified,
 		IsAsterconsult:              u.IsAsterconsult,
 		CreatedByEnterpriseID:       u.CreatedByEnterpriseID,
+		CreatedByEnterpriseName:     u.CreatedByEnterpriseName,
 		LogoURL:                     u.LogoURL,
 		Website:                     u.Website,
 		BasicDescription:            u.BasicDescription,
@@ -121,23 +122,27 @@ func (r *UniversityResponse) FromModel(u *domain.University) {
 		Details:                     detailsToPayload(u.Details),
 		CreatedAt:                   u.CreatedAt,
 		UpdatedAt:                   u.UpdatedAt,
+		UpdatedVersion:              u.UpdatedVersion,
 	}
 }
 
 func (r *UniversitySummaryResponse) FromModel(u *domain.University) {
 	*r = UniversitySummaryResponse{
-		ID:              u.ID,
-		Slug:            u.Slug,
-		Name:            u.Name,
-		CountryISO:      u.CountryISO,
-		Status:          string(u.Status),
-		IsVerified:      u.IsVerified,
-		IsAsterconsult:  u.IsAsterconsult,
-		LogoURL:         u.LogoURL,
-		Website:         u.Website,
-		EducationLevels: nonNilStrings(u.EducationLevels),
-		OwnershipType:   u.Details.OwnershipType,
-		CreatedAt:       u.CreatedAt,
+		ID:                      u.ID,
+		Slug:                    u.Slug,
+		Name:                    u.Name,
+		CountryISO:              u.CountryISO,
+		CreatedByEnterpriseID:   u.CreatedByEnterpriseID,
+		CreatedByEnterpriseName: u.CreatedByEnterpriseName,
+		Status:                  string(u.Status),
+		IsVerified:              u.IsVerified,
+		IsAsterconsult:          u.IsAsterconsult,
+		LogoURL:                 u.LogoURL,
+		Website:                 u.Website,
+		EducationLevels:         nonNilStrings(u.EducationLevels),
+		OwnershipType:           u.Details.OwnershipType,
+		CreatedAt:               u.CreatedAt,
+		UpdatedVersion:          u.UpdatedVersion,
 	}
 }
 

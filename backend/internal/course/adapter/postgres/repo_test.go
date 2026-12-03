@@ -51,7 +51,7 @@ func TestBuildSearchFrontendFilters(t *testing.T) {
 		"c.status = 'PUBLISHED' OR c.created_by_enterprise_id =",
 		"c.course_name ILIKE",
 		"u.country_iso =",
-		"u.name =",
+		"u.name ILIKE",
 		"c.level LIKE",
 		"c.stream =",
 		"c.faculty =",
@@ -76,12 +76,27 @@ func TestBuildSearchFrontendFilters(t *testing.T) {
 	assertPlaceholders(t, len(args), where, orderBy)
 
 	for _, want := range []any{
-		"ENT1", "%comput%", "AUS", "ANU", "Master", "Technology", "Engineering",
+		"ENT1", "%comput%", "AUS", "%ANU%", "Master", "Technology", "Engineering",
 		"%AI%", "English", "Asterconsult", "1000", "90000", "10", "50", "January",
 	} {
 		if !containsArg(args, want) {
 			t.Errorf("args missing %v", want)
 		}
+	}
+}
+
+func TestBuildSearchUniversityUsesCaseInsensitivePartialMatch(t *testing.T) {
+	where, args, _, err := buildSearch(domain.Viewer{IsPlatform: true}, domain.Filter{
+		University: "  north coast  ",
+	})
+	if err != nil {
+		t.Fatalf("buildSearch: %v", err)
+	}
+	if !strings.Contains(where, "u.name ILIKE $1") {
+		t.Fatalf("expected case-insensitive university name filter, got %q", where)
+	}
+	if !reflect.DeepEqual(args, []any{"%north coast%"}) {
+		t.Fatalf("unexpected university filter args: %#v", args)
 	}
 }
 

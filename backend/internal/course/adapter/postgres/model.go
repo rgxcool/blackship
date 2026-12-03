@@ -19,7 +19,7 @@ const courseSelectColumns = "c.course_id, c.university_id, c.created_by_enterpri
 	"c.specialization, c.campus_location, c.tags, c.pathway, c.course_metadata, c.is_feature, " +
 	"c.is_publish_to_provider_hub, c.marquee, c.intakes, c.tuition_fee, c.application_fee_waiver, " +
 	"c.scholarship, c.requirement_overrides, c.proficiency_test_score, c.notes, c.commission, " +
-	"c.admission, c.contacts, c.document_checklist, c.created_at, c.updated_at, c.deleted_at"
+	"c.admission, c.contacts, c.document_checklist, c.updated_version, c.created_at, c.updated_at, c.deleted_at"
 
 // courseRow is the raw database row. jsonb columns are kept as bytes and
 // decoded per-viewer afterwards.
@@ -74,6 +74,7 @@ type courseRow struct {
 	Admission              []byte
 	Contacts               []byte
 	DocumentChecklist      []byte
+	UpdatedVersion         int64
 	CreatedAt              time.Time
 	UpdatedAt              time.Time
 	DeletedAt              *time.Time
@@ -91,7 +92,7 @@ func (r *courseRow) dest() []any {
 		&r.Specialization, &r.CampusLocation, &r.Tags, &r.Pathway, &r.CourseMetadata, &r.IsFeature,
 		&r.IsPublishToProviderHub, &r.Marquee, &r.Intakes, &r.TuitionFee, &r.ApplicationFeeWaiver,
 		&r.Scholarship, &r.RequirementOverrides, &r.ProficiencyTestScore, &r.Notes, &r.Commission,
-		&r.Admission, &r.Contacts, &r.DocumentChecklist, &r.CreatedAt, &r.UpdatedAt, &r.DeletedAt,
+		&r.Admission, &r.Contacts, &r.DocumentChecklist, &r.UpdatedVersion, &r.CreatedAt, &r.UpdatedAt, &r.DeletedAt,
 	}
 }
 
@@ -239,6 +240,7 @@ func (r courseRow) toDomain(v domain.Viewer) (domain.Course, error) {
 		ID:                    r.CourseID,
 		UniversityID:          r.UniversityID,
 		CreatedByEnterpriseID: r.CreatedByEnterpriseID,
+		UpdatedVersion:        r.UpdatedVersion,
 		IsAsterconsult:        r.IsAsterconsult,
 		Name:                  r.CourseName,
 		Code:                  deref(r.CourseCode),

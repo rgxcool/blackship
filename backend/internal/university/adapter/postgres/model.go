@@ -118,6 +118,7 @@ func deref(p *string) string {
 type universityModel struct {
 	ID                          string `gorm:"column:university_id;primaryKey;default:left(replace(gen_random_uuid()::text, '-', ''), 16)"`
 	CreatedByEnterpriseID       string
+	CreatedByEnterpriseName     string
 	CountryISO                  string
 	IsAsterconsult              bool
 	Name                        string
@@ -125,6 +126,7 @@ type universityModel struct {
 	MatchKey                    string
 	MatchText                   string
 	Slug                        string
+	UpdatedVersion              int64 `gorm:"column:updated_version;not null;default:1"`
 	Status                      string
 	IsVerified                  bool
 	LogoURL                     *string
@@ -177,6 +179,7 @@ func toDomain(m universityModel, eid string) domain.University {
 	u := domain.University{
 		ID:                          m.ID,
 		CreatedByEnterpriseID:       m.CreatedByEnterpriseID,
+		CreatedByEnterpriseName:     m.CreatedByEnterpriseName,
 		CountryISO:                  m.CountryISO,
 		IsAsterconsult:              m.IsAsterconsult,
 		Name:                        m.Name,
@@ -184,6 +187,7 @@ func toDomain(m universityModel, eid string) domain.University {
 		MatchKey:                    m.MatchKey,
 		MatchText:                   m.MatchText,
 		Slug:                        m.Slug,
+		UpdatedVersion:              m.UpdatedVersion,
 		Status:                      domain.Status(m.Status),
 		IsVerified:                  m.IsVerified,
 		LogoURL:                     deref(m.LogoURL),
@@ -237,9 +241,15 @@ func toDomain(m universityModel, eid string) domain.University {
 // base is the existing row when updating, or an empty model when creating.
 func toModel(u *domain.University, base universityModel, eid string) universityModel {
 	m := base
+	if base.UpdatedVersion < 1 {
+		m.UpdatedVersion = 1
+	} else {
+		m.UpdatedVersion = base.UpdatedVersion + 1
+	}
 
 	m.ID = u.ID
 	m.CreatedByEnterpriseID = u.CreatedByEnterpriseID
+	m.CreatedByEnterpriseName = u.CreatedByEnterpriseName
 	m.CountryISO = u.CountryISO
 	m.IsAsterconsult = u.IsAsterconsult
 	m.Name = u.Name
