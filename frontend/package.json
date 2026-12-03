@@ -7,6 +7,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "api:generate": "openapi-ts --file hey-api.config.ts",
+    "api:generate:university": "openapi-ts --file hey-api.university.config.ts",
     "e2e": "playwright test",
     "lint:fsd": "steiger ./src"
   },

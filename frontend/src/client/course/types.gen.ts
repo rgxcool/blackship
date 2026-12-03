@@ -15,6 +15,7 @@ export type CourseDetailResponse = {
     course_metadata?: unknown;
     course_period?: string;
     created_at: string;
+    created_by_enterprise_id: string;
     deadline?: string;
     degree?: string;
     duration?: number;
@@ -27,6 +28,7 @@ export type CourseDetailResponse = {
     info?: unknown;
     intakes: Array<string> | null;
     interview_required: boolean;
+    is_asterconsult: boolean;
     is_online: boolean;
     language?: string;
     level?: string;
@@ -47,6 +49,7 @@ export type CourseDetailResponse = {
     university: CourseDetailUniversity;
     university_id: string;
     updated_at: string;
+    updated_version: number;
     verified: boolean;
 };
 
@@ -69,6 +72,7 @@ export type CourseListItem = {
     course_metadata?: unknown;
     course_period?: string;
     created_at: string;
+    created_by_enterprise_id: string;
     degree?: string;
     duration_months?: number;
     duration_unit?: string;
@@ -79,6 +83,7 @@ export type CourseListItem = {
     info?: unknown;
     intakes: Array<string> | null;
     interview_required: boolean;
+    is_asterconsult: boolean;
     is_online: boolean;
     language?: string;
     level?: string;
@@ -91,6 +96,7 @@ export type CourseListItem = {
     title: string;
     university_id: string;
     updated_at: string;
+    updated_version: number;
     verified: boolean;
 };
 
@@ -160,6 +166,7 @@ export type CourseDetailResponseWritable = {
     course_metadata?: unknown;
     course_period?: string;
     created_at: string;
+    created_by_enterprise_id: string;
     deadline?: string;
     degree?: string;
     duration?: number;
@@ -172,6 +179,7 @@ export type CourseDetailResponseWritable = {
     info?: unknown;
     intakes: Array<string> | null;
     interview_required: boolean;
+    is_asterconsult: boolean;
     is_online: boolean;
     language?: string;
     level?: string;
@@ -192,6 +200,7 @@ export type CourseDetailResponseWritable = {
     university: CourseDetailUniversity;
     university_id: string;
     updated_at: string;
+    updated_version: number;
     verified: boolean;
 };
 

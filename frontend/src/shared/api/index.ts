@@ -1,4 +1,5 @@
 export { apiFetch } from './client';
+export { courseClient, countryClient, universityClient } from './hey-api-client';
 export {
   fetchCountries,
   getCountryByIso3,
@@ -21,3 +22,22 @@ export {
   type CourseSort,
   type CourseTuition,
 } from './courses';
+export {
+  fetchUniversities,
+  fetchUniversityById,
+  fetchCoursePage,
+  fetchCourseById,
+  fetchAllCoursesByCountry,
+  fetchAllCoursesByFilters,
+  fetchCoursesByUniversity,
+  getPartnerName,
+  formatDateTime,
+  statusVariant,
+  type UniversitySummary,
+  type UniversityRecord,
+  type UniversityListResponse,
+  type CourseRecord,
+  type CourseDetailRecord,
+  type CourseListResponse,
+  type CountryName,
+} from './management';

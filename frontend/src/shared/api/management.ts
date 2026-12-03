@@ -1,47 +1,14 @@
 import { apiFetch } from '@/shared/api/client';
 
-export interface UniversitySummary {
-  id: string;
-  slug: string;
-  name: string;
-  country_iso: string;
-  status: string;
-  is_verified: boolean;
-  is_asterconsult: boolean;
-  logo_url?: string;
-  website?: string;
-  education_levels: string[];
-  ownership_type?: string;
-  created_at: string;
-  updated_at?: string;
-}
-
-export interface UniversityRecord extends UniversitySummary {
-  created_by_enterprise_id: string;
-  basic_description?: string;
-  email?: string;
-  location?: string;
-  state?: string;
-  institution_service_country_id?: string;
-  institution_id?: string;
-  default_duration?: string;
-  default_stay_back_duration?: string;
-  campuses: Array<Record<string, unknown>>;
-  university_info?: Record<string, unknown>;
-  properties?: Record<string, unknown>;
-  details: Record<string, unknown>;
-}
-
-export interface UniversityListResponse {
-  items: UniversitySummary[];
-  total: number;
-  page: number;
-  page_size: number;
-}
+export { fetchUniversities, fetchUniversityById } from './universities';
+export type { UniversitySummary, UniversityRecord, UniversityListResponse } from './universities';
 
 export interface CourseRecord {
   id: string;
   university_id: string;
+  created_by_enterprise_id?: string;
+  is_asterconsult?: boolean;
+  updated_version?: number;
   title: string;
   code?: string;
   status: string;
@@ -96,37 +63,8 @@ export interface CountryName {
   iso3: string;
 }
 
-export async function fetchUniversities(
-  signal?: AbortSignal,
-): Promise<UniversitySummary[]> {
-  const pageSize = 100;
-  const items: UniversitySummary[] = [];
-  let page = 1;
-
-  while (true) {
-    const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
-    const response = await apiFetch<UniversityListResponse>(
-      `/filter-universities?${params.toString()}`,
-      { signal },
-    );
-    items.push(...(response.items ?? []));
-    if (items.length >= response.total || response.items.length < pageSize) break;
-    page += 1;
-  }
-
-  return items;
-}
-
-export async function fetchUniversityById(
-  id: string,
-  signal?: AbortSignal,
-): Promise<UniversityRecord> {
-  const params = new URLSearchParams({ id });
-  return apiFetch<UniversityRecord>(`/get-university-by-id?${params.toString()}`, { signal });
-}
-
 export async function fetchCoursePage(
-  options: { page?: number; limit?: number; country?: string; university?: string },
+  options: { page?: number; limit?: number; query?: string; country?: string; partner?: string; university?: string },
   signal?: AbortSignal,
 ): Promise<CourseListResponse> {
   return apiFetch<CourseListResponse>('/filter-courses', {
@@ -134,7 +72,9 @@ export async function fetchCoursePage(
     body: JSON.stringify({
       page: options.page ?? 1,
       limit: options.limit ?? 20,
+      query: options.query?.trim() || undefined,
       country: options.country || undefined,
+      partner: options.partner?.trim() ? `%${options.partner.trim()}%` : undefined,
       university: options.university || undefined,
     }),
     signal,
@@ -152,12 +92,19 @@ export async function fetchAllCoursesByCountry(
   countryISO: string,
   signal?: AbortSignal,
 ): Promise<CourseRecord[]> {
+  return fetchAllCoursesByFilters({ country: countryISO }, signal);
+}
+
+export async function fetchAllCoursesByFilters(
+  filters: { query?: string; country?: string; partner?: string; university?: string },
+  signal?: AbortSignal,
+): Promise<CourseRecord[]> {
   const courses: CourseRecord[] = [];
   let page = 1;
   let hasNext = true;
 
   while (hasNext) {
-    const response = await fetchCoursePage({ page, limit: 100, country: countryISO }, signal);
+    const response = await fetchCoursePage({ ...filters, page, limit: 100 }, signal);
     courses.push(...(response.items ?? []));
     hasNext = response.has_next;
     page += 1;
