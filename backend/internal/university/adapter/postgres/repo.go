@@ -25,6 +25,12 @@ var _ port.UniversityRepository = (*Repo)(nil)
 
 // visibleTo: published rows are visible to everyone; drafts only to their creator.
 func visibleTo(enterpriseID string) func(*gorm.DB) *gorm.DB {
+	if enterpriseID == "" {
+		return func(db *gorm.DB) *gorm.DB {
+			return db.Where("status = ?", string(domain.StatusPublished))
+		}
+	}
+
 	return func(db *gorm.DB) *gorm.DB {
 		return db.Where("(status = ? OR created_by_enterprise_id = ?)",
 			string(domain.StatusPublished), enterpriseID)

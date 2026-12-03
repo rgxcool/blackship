@@ -51,6 +51,7 @@ type EnterpriseDetails struct {
 type University struct {
 	ID                          string // empty until saved; the DB generates it
 	CreatedByEnterpriseID       string
+	CreatedByEnterpriseName     string
 	CountryISO                  string
 	IsAsterconsult              bool
 	Name                        string
@@ -58,6 +59,7 @@ type University struct {
 	MatchKey                    string
 	MatchText                   string
 	Slug                        string
+	UpdatedVersion              int64
 	Status                      Status
 	IsVerified                  bool
 	LogoURL                     string
@@ -91,7 +93,7 @@ func New(name, countryISO, createdBy string) (*University, error) {
 		return nil, ErrInvalidInput
 	}
 
-		return &University{
+	return &University{
 		Name:                  name,
 		CountryISO:            countryISO,
 		CreatedByEnterpriseID: createdBy,

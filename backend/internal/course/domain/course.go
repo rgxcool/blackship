@@ -21,6 +21,7 @@ type Course struct {
 	ID                    string
 	UniversityID          string
 	CreatedByEnterpriseID string
+	UpdatedVersion        int64
 	IsAsterconsult        bool
 	Name                  string
 	Code                  string

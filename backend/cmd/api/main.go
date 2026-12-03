@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
 
+	"centralize-directory/internal/country"
 	"centralize-directory/internal/course"
 	"centralize-directory/internal/infrastructure"
 	"centralize-directory/internal/university"
@@ -15,6 +16,7 @@ import (
 func main() {
 	fx.New(
 		infrastructure.Module,
+		country.Module,
 		university.Module,
 		course.Module,
 

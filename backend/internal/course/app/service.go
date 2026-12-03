@@ -29,8 +29,18 @@ func slugify(name string) string {
 func validID(id string) bool { return id != "" && len(id) <= 16 }
 
 func (s *Service) Create(ctx context.Context, in port.CreateInput) (*domain.Course, error) {
-	if !validID(in.Viewer.EnterpriseID) && !in.Viewer.IsPlatform {
-		return nil, domain.ErrInvalid
+	// Validate is_asterconsult / created_by_enterprise_id relationship
+	isAsterconsult := in.Viewer.IsPlatform
+	if isAsterconsult {
+		// Platform users (Asterconsult) must not have enterprise ID
+		if in.Viewer.EnterpriseID != "" {
+			return nil, domain.ErrForbidden
+		}
+	} else {
+		// Enterprise users must have valid enterprise ID
+		if !validID(in.Viewer.EnterpriseID) {
+			return nil, domain.ErrInvalid
+		}
 	}
 	if in.UniversityID == "" || strings.TrimSpace(in.Name) == "" {
 		return nil, domain.ErrInvalid
@@ -56,7 +66,7 @@ func (s *Service) Create(ctx context.Context, in port.CreateInput) (*domain.Cour
 	c := &domain.Course{
 		UniversityID:          in.UniversityID,
 		CreatedByEnterpriseID: in.Viewer.EnterpriseID,
-		IsAsterconsult:        in.Viewer.IsPlatform,
+		IsAsterconsult:        isAsterconsult,
 		Name:                  strings.TrimSpace(in.Name),
 		Code:                  in.Code,
 		Status:                domain.StatusDraft,
@@ -127,6 +137,11 @@ func (s *Service) Update(ctx context.Context, in port.UpdateInput) (*domain.Cour
 	cur, err := s.repo.Get(ctx, in.Viewer, in.ID)
 	if err != nil {
 		return nil, err
+	}
+
+	// Validate is_asterconsult / created_by_enterprise_id relationship is maintained
+	if cur.IsAsterconsult != in.Viewer.IsPlatform {
+		return nil, domain.ErrForbidden
 	}
 
 	isCreator := cur.CreatedByEnterpriseID == in.Viewer.EnterpriseID || in.Viewer.IsPlatform

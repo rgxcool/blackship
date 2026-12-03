@@ -8,35 +8,37 @@ import (
 
 // CreateInput is everything needed to create a university.
 type CreateInput struct {
-	EnterpriseID     string
-	Name             string
-	CountryISO       string
-	LogoURL          string
-	Website          string
-	BasicDescription string
-	Email            string
-	Location         string
-	State            string
-	EducationLevels  []string
-	Campuses         []domain.Campus
-	Details          domain.EnterpriseDetails
+	EnterpriseID            string
+	CreatedByEnterpriseName string
+	Name                    string
+	CountryISO              string
+	LogoURL                 string
+	Website                 string
+	BasicDescription        string
+	Email                   string
+	Location                string
+	State                   string
+	EducationLevels         []string
+	Campuses                []domain.Campus
+	Details                 domain.EnterpriseDetails
 }
 
 // UpdateInput uses pointers: nil means "not sent, leave it alone".
 type UpdateInput struct {
-	EnterpriseID     string
-	ID               string
-	Name             *string
-	LogoURL          *string
-	Website          *string
-	BasicDescription *string
-	Email            *string
-	Location         *string
-	State            *string
-	EducationLevels  *[]string
-	Campuses         *[]domain.Campus
-	Status           *domain.Status
-	Details          *domain.EnterpriseDetails
+	EnterpriseID            string
+	ID                      string
+	CreatedByEnterpriseName *string
+	Name                    *string
+	LogoURL                 *string
+	Website                 *string
+	BasicDescription        *string
+	Email                   *string
+	Location                *string
+	State                   *string
+	EducationLevels         *[]string
+	Campuses                *[]domain.Campus
+	Status                  *domain.Status
+	Details                 *domain.EnterpriseDetails
 }
 
 // ListResult is one page of universities plus paging info.
