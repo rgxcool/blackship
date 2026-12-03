@@ -287,6 +287,14 @@ ON CONFLICT (university_id) DO UPDATE SET
      EXCLUDED.marquee_status, EXCLUDED.is_publish_to_provider_hub,
      EXCLUDED.requirements, EXCLUDED.english_requirements, now());
 
+-- Keep the denormalized University partner label aligned with the enterprise
+-- that owns each seeded record, matching the enterprise IDs used by Courses.
+UPDATE university AS u
+SET created_by_enterprise_name = e.name
+FROM enterprise AS e
+WHERE u.created_by_enterprise_id = e.enterprise_id
+  AND u.university_id BETWEEN 'uni0000000000001' AND 'uni0000000000016';
+
 -- ---------------------------------------------------------------------------
 -- Courses
 --
