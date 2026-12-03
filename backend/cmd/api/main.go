@@ -8,6 +8,7 @@ import (
 	"go.uber.org/fx"
 
 	"centralize-directory/internal/course"
+	"centralize-directory/internal/enterprise"
 	"centralize-directory/internal/infrastructure"
 	"centralize-directory/internal/university"
 )
@@ -17,6 +18,7 @@ func main() {
 		infrastructure.Module,
 		university.Module,
 		course.Module,
+		enterprise.Module,
 
 		fx.Invoke(func(
 			db *pgxpool.Pool,

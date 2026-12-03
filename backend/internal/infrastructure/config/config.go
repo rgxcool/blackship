@@ -10,6 +10,7 @@ type Config struct {
 	AppPort        string `mapstructure:"APP_PORT"`
 	DatabaseURL    string `mapstructure:"DATABASE_URL"`
 	FrontendOrigin string `mapstructure:"FRONTEND_ORIGIN"`
+	GodURL         string `mapstructure:"GOD_URL"`
 
 	// CasdoorEndpoint     string `mapstructure:"CASDOOR_ENDPOINT"`
 	// CasdoorClientID     string `mapstructure:"CASDOOR_CLIENT_ID"`
@@ -36,6 +37,7 @@ func Load() (*Config, error) {
 		AppPort:        viper.GetString("APP_PORT"),
 		DatabaseURL:    viper.GetString("DATABASE_URL"),
 		FrontendOrigin: viper.GetString("FRONTEND_ORIGIN"),
+		GodURL:         viper.GetString("GOD_URL"),
 
 		// CasdoorEndpoint:     viper.GetString("CASDOOR_ENDPOINT"),
 		// CasdoorClientID:     viper.GetString("CASDOOR_CLIENT_ID"),
