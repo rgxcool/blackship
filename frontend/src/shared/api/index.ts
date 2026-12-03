@@ -1,4 +1,3 @@
-
 export { apiFetch } from './client';
 export {
   fetchCountries,
@@ -7,4 +6,18 @@ export {
   searchCountriesPage,
   type Country,
 } from './countries';
-export { fetchCourseFilterOptions, type CourseFilterOptions } from './courses';
+export {
+  COURSE_SORT_OPTIONS,
+  createEmptyCourseFilters,
+  fetchCourseDirectory,
+  fetchCourseFilterOptions,
+  fetchCourseFacets,
+  type CourseDirectoryCourse,
+  type CourseDirectoryQuery,
+  type CourseDirectoryResult,
+  type CourseFacets,
+  type CourseFilterOptions,
+  type CourseFiltersValue,
+  type CourseSort,
+  type CourseTuition,
+} from './courses';

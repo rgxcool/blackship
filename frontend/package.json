@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
+    "api:generate": "openapi-ts --file hey-api.config.ts",
     "e2e": "playwright test",
     "lint:fsd": "steiger ./src"
   },
@@ -13,6 +14,7 @@
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-router": "^1.170.46",
     "casdoor-js-sdk": "^0.19.0",
+    "lucide-react": "^1.86.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"
@@ -20,6 +22,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.2",
     "@feature-sliced/steiger-plugin": "^0.8.2",
+    "@hey-api/openapi-ts": "^0.99.0",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query-devtools": "^5.108.4",
@@ -38,6 +41,8 @@
     "vite-tsconfig-paths": "^6.1.1"
   },
   "overrides": {
-    "handlebars": "^4.7.10"
+    "handlebars": "^4.7.10",
+    "cross-spawn": "^7.1.2",
+    "js-yaml": "^4.3.2"
   }
 }

@@ -1,4 +1,16 @@
-import { courses } from "./courses.mock";
+/*
+ * Legacy mock used only by the retained (unrouted) course-directory widgets.
+ * The previous `courses.mock.ts` dataset is no longer present, so this module
+ * keeps its exported contract without depending on that removed file.
+ */
+const courses: Array<{
+  level: string;
+  partner: string;
+  university: string;
+  faculty: string;
+  specialization: string;
+  language: string;
+}> = [];
 
 const directoryCounts = {
   universities: 5466,

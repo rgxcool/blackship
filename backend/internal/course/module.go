@@ -12,8 +12,6 @@ import (
 	"centralize-directory/internal/course/port"
 )
 
-// Module wires the course feature into the FX container.
-// It expects the app to provide a *pgxpool.Pool and a huma.API.
 var Module = fx.Module("course",
 	fx.Provide(
 		fx.Annotate(pg.NewRepo, fx.As(new(port.Repository))),
