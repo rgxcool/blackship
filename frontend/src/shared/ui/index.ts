@@ -2,6 +2,7 @@ export { Badge } from './Badge';
 export type { BadgeProps, BadgeSize, BadgeVariant } from './Badge';
 export { Button } from './Button';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './Button';
+export { ClearableSearchInput } from './ClearableSearchInput';
 export { Input } from './Input';
 export type { InputProps } from './Input';
 export { Pagination } from './Pagination';

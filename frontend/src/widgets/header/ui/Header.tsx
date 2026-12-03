@@ -48,11 +48,18 @@ export function Header() {
                         </span>
                     </Link>
 
-                    <nav className="hidden items-center gap-1 sm:inline-flex">
+                    <nav className="flex items-center gap-0.5 sm:gap-1">
+                        <Link
+                            to="/universities"
+                            className="rounded-md px-2 py-1.5 text-xs font-medium text-slate-600 no-underline transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 [&.active]:bg-slate-100 [&.active]:text-slate-900 sm:px-3 sm:text-sm"
+                            activeOptions={{ exact: false }}
+                        >
+                            Universities
+                        </Link>
                         <Link
                             to="/courses"
-                            className="rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 no-underline transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 [&.active]:bg-slate-100 [&.active]:text-slate-900"
-                            activeOptions={{ exact: true }}
+                            className="rounded-md px-2 py-1.5 text-xs font-medium text-slate-600 no-underline transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 [&.active]:bg-slate-100 [&.active]:text-slate-900 sm:px-3 sm:text-sm"
+                            activeOptions={{ exact: false }}
                         >
                             Courses
                         </Link>

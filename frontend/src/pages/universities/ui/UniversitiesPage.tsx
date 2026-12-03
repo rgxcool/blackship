@@ -2,26 +2,22 @@ import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRight, GraduationCap, SearchX } from 'lucide-react';
-import { fetchCountries, type Country } from '@/shared/api/countries';
 import {
+  fetchCountries,
   fetchUniversities,
   fetchUniversityById,
   formatDateTime,
   statusVariant,
+  type Country,
   type UniversitySummary,
-} from '@/shared/api/management';
-import { Badge, Button, SearchBar } from '@/shared/ui';
+} from '@/shared/api';
+import { Badge, Button, ClearableSearchInput, SearchBar } from '@/shared/ui';
 
 const PAGE_SIZE = 20;
 
 function partnerName(university: UniversitySummary): string {
-  const record = university as UniversitySummary & Record<string, unknown>;
-  const direct = record.partner_name ?? record.partner;
-  if (typeof direct === 'string') return direct;
-  if (Array.isArray(direct)) {
-    return direct.filter((partner): partner is string => typeof partner === 'string').join(', ');
-  }
-  return university.is_asterconsult ? 'Asterconsult' : '';
+  return university.created_by_enterprise_name?.trim()
+    || (!university.created_by_enterprise_id && university.is_asterconsult ? 'Asterconsult' : '');
 }
 
 function updatedVersion(university: UniversitySummary): string {
@@ -32,6 +28,7 @@ function updatedVersion(university: UniversitySummary): string {
 
 export function UniversitiesPage() {
   const [query, setQuery] = useState('');
+  const [partnerQuery, setPartnerQuery] = useState('');
   const [page, setPage] = useState(1);
   const universitiesQuery = useQuery({
     queryKey: ['management-universities'],
@@ -58,18 +55,32 @@ export function UniversitiesPage() {
     return result;
   }, [countriesQuery.data]);
 
+  const partnerOptions = useMemo(
+    () => [...new Set([
+      ...(universitiesQuery.data ?? []).map((university) => university.created_by_enterprise_name?.trim() ?? '').filter(Boolean),
+      ...((universitiesQuery.data ?? []).some((university) => university.is_asterconsult) ? ['Asterconsult'] : []),
+    ])],
+    [universitiesQuery.data],
+  );
+
   const filtered = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
+    const normalizedPartner = partnerQuery.trim().toLocaleLowerCase();
     const items = universitiesQuery.data ?? [];
-    if (!normalized) return items;
+    if (!normalized && !normalizedPartner) return items;
 
     return items.filter((university) => {
       const partner = partnerName(university);
+      const partnerID = university.created_by_enterprise_id ?? '';
       const country = countryNames.get(university.country_iso.toUpperCase()) ?? university.country_iso;
-      return [university.name, university.slug, country, university.country_iso, partner]
+      const matchesSearch = !normalized || [university.name, university.slug, partnerID, country, university.country_iso, partner]
         .some((value) => value.toLocaleLowerCase().includes(normalized));
+      const matchesPartner = !normalizedPartner || partnerID.toLocaleLowerCase().includes(normalizedPartner)
+        || partner.toLocaleLowerCase().includes(normalizedPartner)
+        || (!partnerID && university.is_asterconsult && 'asterconsult'.includes(normalizedPartner));
+      return matchesSearch && matchesPartner;
     });
-  }, [countryNames, query, universitiesQuery.data]);
+  }, [countryNames, partnerQuery, query, universitiesQuery.data]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -118,6 +129,21 @@ export function UniversitiesPage() {
           placeholder="Search by university, slug, country, or partner"
           clearLabel="Clear university search"
         />
+        <div className="max-w-md text-xs font-medium text-slate-600">
+          <label htmlFor="university-partner-filter">Filter by partner</label>
+          <ClearableSearchInput
+            id="university-partner-filter"
+            list="management-partner-suggestions"
+            value={partnerQuery}
+            placeholder="Enter a partner name"
+            clearLabel="Clear partner search"
+            onChange={(value) => { setPartnerQuery(value); setPage(1); }}
+            onClear={() => { setPartnerQuery(''); setPage(1); }}
+          />
+          <datalist id="management-partner-suggestions">
+            {partnerOptions.map((partner) => <option key={partner} value={partner} />)}
+          </datalist>
+        </div>
 
         {universitiesQuery.isPending ? (
           <div className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center text-sm text-slate-500" role="status">Loading universities…</div>
@@ -163,6 +189,7 @@ export function UniversitiesPage() {
                         <td className="px-5 py-4">
                           <p className="m-0 font-semibold text-slate-900">{university.name || 'Unnamed university'}</p>
                           <p className="mb-0 mt-1 text-xs text-slate-500">{university.slug || university.id}</p>
+                          <p className="mb-0 mt-1 font-mono text-[11px] text-slate-400">Enterprise ID: {university.created_by_enterprise_id || '—'}</p>
                         </td>
                         <td className="px-4 py-4">
                           <span className="font-medium text-slate-700">{country || '—'}</span>

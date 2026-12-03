@@ -11,7 +11,11 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CallbackRouteImport } from './routes/callback'
+import { Route as CatalogIndexRouteImport } from './routes/catalog.index'
 import { Route as CoursesIndexRouteImport } from './routes/courses.index'
+import { Route as CoursesIdRouteImport } from './routes/courses.$id'
+import { Route as UniversitiesIndexRouteImport } from './routes/universities.index'
+import { Route as UniversitiesIdRouteImport } from './routes/universities.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -23,40 +27,98 @@ const CallbackRoute = CallbackRouteImport.update({
   path: '/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CatalogIndexRoute = CatalogIndexRouteImport.update({
+  id: '/catalog/',
+  path: '/catalog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CoursesIndexRoute = CoursesIndexRouteImport.update({
   id: '/courses/',
   path: '/courses/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CoursesIdRoute = CoursesIdRouteImport.update({
+  id: '/courses/$id',
+  path: '/courses/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UniversitiesIndexRoute = UniversitiesIndexRouteImport.update({
+  id: '/universities/',
+  path: '/universities/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UniversitiesIdRoute = UniversitiesIdRouteImport.update({
+  id: '/universities/$id',
+  path: '/universities/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/callback': typeof CallbackRoute
+  '/courses/$id': typeof CoursesIdRoute
+  '/universities/$id': typeof UniversitiesIdRoute
+  '/catalog/': typeof CatalogIndexRoute
   '/courses/': typeof CoursesIndexRoute
+  '/universities/': typeof UniversitiesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/callback': typeof CallbackRoute
+  '/courses/$id': typeof CoursesIdRoute
+  '/universities/$id': typeof UniversitiesIdRoute
+  '/catalog': typeof CatalogIndexRoute
   '/courses': typeof CoursesIndexRoute
+  '/universities': typeof UniversitiesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/callback': typeof CallbackRoute
+  '/courses/$id': typeof CoursesIdRoute
+  '/universities/$id': typeof UniversitiesIdRoute
+  '/catalog/': typeof CatalogIndexRoute
   '/courses/': typeof CoursesIndexRoute
+  '/universities/': typeof UniversitiesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/callback' | '/courses/'
+  fullPaths:
+    | '/'
+    | '/callback'
+    | '/courses/$id'
+    | '/universities/$id'
+    | '/catalog/'
+    | '/courses/'
+    | '/universities/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/callback' | '/courses'
-  id: '__root__' | '/' | '/callback' | '/courses/'
+  to:
+    | '/'
+    | '/callback'
+    | '/courses/$id'
+    | '/universities/$id'
+    | '/catalog'
+    | '/courses'
+    | '/universities'
+  id:
+    | '__root__'
+    | '/'
+    | '/callback'
+    | '/courses/$id'
+    | '/universities/$id'
+    | '/catalog/'
+    | '/courses/'
+    | '/universities/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CallbackRoute: typeof CallbackRoute
+  CoursesIdRoute: typeof CoursesIdRoute
+  UniversitiesIdRoute: typeof UniversitiesIdRoute
+  CatalogIndexRoute: typeof CatalogIndexRoute
   CoursesIndexRoute: typeof CoursesIndexRoute
+  UniversitiesIndexRoute: typeof UniversitiesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -75,11 +137,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/catalog/': {
+      id: '/catalog/'
+      path: '/catalog'
+      fullPath: '/catalog/'
+      preLoaderRoute: typeof CatalogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/courses/': {
       id: '/courses/'
       path: '/courses'
       fullPath: '/courses/'
       preLoaderRoute: typeof CoursesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/courses/$id': {
+      id: '/courses/$id'
+      path: '/courses/$id'
+      fullPath: '/courses/$id'
+      preLoaderRoute: typeof CoursesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/universities/': {
+      id: '/universities/'
+      path: '/universities'
+      fullPath: '/universities/'
+      preLoaderRoute: typeof UniversitiesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/universities/$id': {
+      id: '/universities/$id'
+      path: '/universities/$id'
+      fullPath: '/universities/$id'
+      preLoaderRoute: typeof UniversitiesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -88,7 +178,11 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CallbackRoute: CallbackRoute,
+  CoursesIdRoute: CoursesIdRoute,
+  UniversitiesIdRoute: UniversitiesIdRoute,
+  CatalogIndexRoute: CatalogIndexRoute,
   CoursesIndexRoute: CoursesIndexRoute,
+  UniversitiesIndexRoute: UniversitiesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
