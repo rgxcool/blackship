@@ -9,7 +9,7 @@ import (
 	"centralize-directory/packages/pkg/infrastructure"
 )
 
-var AppModule = fx.Options(
+var CommonModules = fx.Options(
 	infrastructure.Module,
 	service.Module,
 	interactor.Module,

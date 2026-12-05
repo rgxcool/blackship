@@ -1,7 +1,9 @@
 package main
 
-import "go.uber.org/fx"
+import "os"
 
 func main() {
-	fx.New(AppModule).Run()
+	if err := RootApp.Execute(); err != nil {
+		os.Exit(1)
+	}
 }

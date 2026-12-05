@@ -47,7 +47,8 @@ cd backend
 cp .env.example .env
 docker compose up -d        # Postgres and Redis
 # apply the schema with Atlas (see atlas.hcl)
-go run ./apps/app_directory/cmd
+make run                    # go run ./apps/app_directory/cmd app:serve
+# make seed / go run ./apps/app_directory/cmd seed:run
 ```
 
 Frontend:

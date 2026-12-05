@@ -7,7 +7,7 @@ import (
 )
 
 func TestDIGraphResolves(t *testing.T) {
-	if err := fx.ValidateApp(AppModule); err != nil {
+	if err := fx.ValidateApp(CommonModules); err != nil {
 		t.Fatal(err)
 	}
 }
