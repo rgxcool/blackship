@@ -1,14 +1,15 @@
 package privatecourse
 
 import (
+	"centralize-directory/packages/common"
 	"testing"
 
 	domain "centralize-directory/apps/app_directory/domain/course"
 )
 
 func TestListCoursesInputToFilterTrimsUniversity(t *testing.T) {
-	in := ListCoursesInput{Body: ListCoursesBody{University: "  North Coast University  "}}
-	filter := in.toFilter()
+	in := common.Request[ListCoursesBody]{Body: ListCoursesBody{University: "  North Coast University  "}}
+	filter := in.Body.toFilter()
 	if filter.University != "North Coast University" {
 		t.Fatalf("University = %q, want trimmed university name", filter.University)
 	}

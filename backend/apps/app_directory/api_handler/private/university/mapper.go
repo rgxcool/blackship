@@ -1,13 +1,14 @@
 package privateuniversity
 
 import (
+	"centralize-directory/packages/common"
 	"strings"
 
 	domain "centralize-directory/apps/app_directory/domain/university"
 	port "centralize-directory/apps/app_directory/port/university_port"
 )
 
-func (r *CreateUniversityRequest) ToInput() port.CreateInput {
+func toCreateInput(r *common.EnterpriseRequest[CreateUniversityPayload]) port.CreateInput {
 	b := r.Body
 
 	in := port.CreateInput{
@@ -32,7 +33,7 @@ func (r *CreateUniversityRequest) ToInput() port.CreateInput {
 	return in
 }
 
-func (r *UpdateUniversityRequest) ToInput() port.UpdateInput {
+func toUpdateInput(r *common.EnterpriseRequest[UpdateUniversityPayload]) port.UpdateInput {
 	b := r.Body
 
 	in := port.UpdateInput{
@@ -146,7 +147,7 @@ func (r *UniversitySummaryResponse) FromModel(u *domain.University) {
 	}
 }
 
-func (r *FilterUniversityResponse) FromModel(res *port.ListResult) {
+func toFilterResponse(r *FilterUniversityResponse, res *port.ListResult) {
 	items := make([]UniversitySummaryResponse, len(res.Items))
 
 	for i := range res.Items {

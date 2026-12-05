@@ -1,6 +1,7 @@
 package privatecourse
 
 import (
+	"centralize-directory/packages/common"
 	"context"
 	"encoding/json"
 	"errors"
@@ -127,35 +128,35 @@ func RegisterRoutes(api huma.API, deps ...any) {
 
 // ---------- handlers ----------
 
-func (h *handler) create(ctx context.Context, in *CreateCourseInput) (*CourseOutput, error) {
+func (h *handler) create(ctx context.Context, in *common.Request[CreateCourseBody]) (*common.Response[CourseResponse], error) {
 	c, err := h.svc.Create(ctx, in.Body.toInput(viewer(in.EnterpriseID)))
 	if err != nil {
 		return nil, toHumaError(err)
 	}
-	return &CourseOutput{Body: toResponse(c)}, nil
+	return &common.Response[CourseResponse]{Body: toResponse(c)}, nil
 }
 
-func (h *handler) update(ctx context.Context, in *UpdateCourseInput) (*CourseOutput, error) {
+func (h *handler) update(ctx context.Context, in *common.RequestWithIDPath[UpdateCourseBody]) (*common.Response[CourseResponse], error) {
 	c, err := h.svc.Update(ctx, in.Body.toInput(viewer(in.EnterpriseID), in.ID))
 	if err != nil {
 		return nil, toHumaError(err)
 	}
-	return &CourseOutput{Body: toResponse(c)}, nil
+	return &common.Response[CourseResponse]{Body: toResponse(c)}, nil
 }
 
-func (h *handler) delete(ctx context.Context, in *DeleteCourseInput) (*DeleteCourseOutput, error) {
+func (h *handler) delete(ctx context.Context, in *common.RequestWithIDPathOnly) (*common.EmptyResponse, error) {
 	if err := h.svc.Delete(ctx, viewer(in.EnterpriseID), in.ID); err != nil {
 		return nil, toHumaError(err)
 	}
-	return &DeleteCourseOutput{}, nil
+	return &common.EmptyResponse{}, nil
 }
 
-func (h *handler) getByID(ctx context.Context, in *GetCourseInput) (*CourseDetailOutput, error) {
+func (h *handler) getByID(ctx context.Context, in *common.RequestWithIDPathOnly) (*common.Response[CourseDetailResponse], error) {
 	c, err := h.svc.Get(ctx, viewer(in.EnterpriseID), in.ID)
 	if err != nil {
 		return nil, toHumaError(err)
 	}
-	return &CourseDetailOutput{Body: toDetailResponse(c)}, nil
+	return &common.Response[CourseDetailResponse]{Body: toDetailResponse(c)}, nil
 }
 
 func (h *handler) filterQuery(w nethttp.ResponseWriter, r *nethttp.Request) {
@@ -169,30 +170,30 @@ func (h *handler) filterQuery(w nethttp.ResponseWriter, r *nethttp.Request) {
 		return
 	}
 
-	in := ListCoursesInput{EnterpriseID: r.Header.Get("X-Enterprise-ID")}
+	in := common.Request[ListCoursesBody]{EnterpriseHeader: common.EnterpriseHeader{EnterpriseID: r.Header.Get("X-Enterprise-ID")}}
 	if err := json.Unmarshal(data, &in.Body); err != nil {
 		_ = huma.WriteErr(h.api, ctx, nethttp.StatusBadRequest, "invalid request body", err)
 		return
 	}
 	in.Body.applyDefaults()
 
-	res, err := h.svc.Search(r.Context(), viewer(in.EnterpriseID), in.toFilter())
+	res, err := h.svc.Search(r.Context(), viewer(in.EnterpriseID), in.Body.toFilter())
 	if err != nil {
 		writeHumaError(h.api, ctx, toHumaError(err))
 		return
 	}
-	out := &ListCoursesOutput{Body: toListResponse(res.Items, res.Total, res.Page, res.Limit)}
+	out := &common.Response[ListCoursesResponse]{Body: toListResponse(res.Items, res.Total, res.Page, res.Limit)}
 	writeJSON(w, nethttp.StatusOK, out.Body)
 }
 
-func (h *handler) setPrivate(ctx context.Context, in *SetPrivateInput) (*SetPrivateOutput, error) {
+func (h *handler) setPrivate(ctx context.Context, in *SetPrivateInput) (*common.EmptyResponse, error) {
 	if err := h.svc.SetPrivate(ctx, viewer(in.EnterpriseID), in.ID, in.Field, in.Body.Value); err != nil {
 		return nil, toHumaError(err)
 	}
-	return &SetPrivateOutput{}, nil
+	return &common.EmptyResponse{}, nil
 }
 
-func (h *handler) publish(ctx context.Context, in *PublishCourseInput) (*PublishCourseOutput, error) {
+func (h *handler) publish(ctx context.Context, in *common.RequestWithIDPathOnly) (*common.Response[CourseResponse], error) {
 	v := viewer(in.EnterpriseID)
 	if err := h.svc.Publish(ctx, v, in.ID); err != nil {
 		return nil, toHumaError(err)
@@ -201,7 +202,7 @@ func (h *handler) publish(ctx context.Context, in *PublishCourseInput) (*Publish
 	if err != nil {
 		return nil, toHumaError(err)
 	}
-	return &PublishCourseOutput{Body: toResponse(c)}, nil
+	return &common.Response[CourseResponse]{Body: toResponse(c)}, nil
 }
 
 func (h *handler) filterOptionsQuery(w nethttp.ResponseWriter, r *nethttp.Request) {
@@ -215,7 +216,7 @@ func (h *handler) filterOptionsQuery(w nethttp.ResponseWriter, r *nethttp.Reques
 		return
 	}
 
-	in := GetCourseFilterOptionsInput{EnterpriseID: r.Header.Get("X-Enterprise-ID")}
+	in := common.Request[GetCourseFilterOptionsBody]{EnterpriseHeader: common.EnterpriseHeader{EnterpriseID: r.Header.Get("X-Enterprise-ID")}}
 	if err := json.Unmarshal(data, &in.Body); err != nil {
 		_ = huma.WriteErr(h.api, ctx, nethttp.StatusBadRequest, "invalid request body", err)
 		return
@@ -226,7 +227,7 @@ func (h *handler) filterOptionsQuery(w nethttp.ResponseWriter, r *nethttp.Reques
 		writeHumaError(h.api, ctx, toHumaError(err))
 		return
 	}
-	out := &GetCourseFilterOptionsOutput{Body: toFilterOptionsResponse(levels, streams)}
+	out := &common.Response[CourseFilterOptionsResponse]{Body: toFilterOptionsResponse(levels, streams)}
 	writeJSON(w, nethttp.StatusOK, out.Body)
 }
 

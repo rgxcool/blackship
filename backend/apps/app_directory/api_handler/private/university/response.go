@@ -1,6 +1,10 @@
 package privateuniversity
 
-import "time"
+import (
+	"time"
+
+	"centralize-directory/packages/common"
+)
 
 // UniversityResponse represents the complete university response.
 type UniversityResponse struct {
@@ -52,24 +56,4 @@ type UniversitySummaryResponse struct {
 	UpdatedVersion          int64     `json:"updated_version"`
 }
 
-// FilterUniversityResponse is temporary until shared pagination types exist.
-type FilterUniversityResponse struct {
-	Items    []UniversitySummaryResponse `json:"items"`
-	Total    int                         `json:"total"`
-	Page     int                         `json:"page"`
-	PageSize int                         `json:"page_size"`
-}
-
-// ---------- Huma output wrappers ----------
-
-// These wrappers provide the Body field required by Huma.
-
-type UniversityOutput struct {
-	Body UniversityResponse
-}
-
-type FilterUniversityOutput struct {
-	Body FilterUniversityResponse
-}
-
-type DeleteUniversityOutput struct{}
+type FilterUniversityResponse = common.PaginatedResult[UniversitySummaryResponse]

@@ -1,6 +1,7 @@
 package privateuniversity
 
 import (
+	"centralize-directory/packages/common"
 	"context"
 	"errors"
 	"log/slog"
@@ -74,36 +75,36 @@ func RegisterRoutes(api huma.API, svc port.UniversityUsecase) {
 
 // ---------- handlers ----------
 
-func newUniversityOutput(u *domain.University) *UniversityOutput {
-	out := &UniversityOutput{}
+func newUniversityOutput(u *domain.University) *common.Response[UniversityResponse] {
+	out := &common.Response[UniversityResponse]{}
 	out.Body.FromModel(u)
 	return out
 }
 
-func (h *handler) create(ctx context.Context, in *CreateUniversityRequest) (*UniversityOutput, error) {
-	u, err := h.svc.Create(ctx, in.ToInput())
+func (h *handler) create(ctx context.Context, in *common.EnterpriseRequest[CreateUniversityPayload]) (*common.Response[UniversityResponse], error) {
+	u, err := h.svc.Create(ctx, toCreateInput(in))
 	if err != nil {
 		return nil, toHumaError(err)
 	}
 	return newUniversityOutput(u), nil
 }
 
-func (h *handler) update(ctx context.Context, in *UpdateUniversityRequest) (*UniversityOutput, error) {
-	u, err := h.svc.Update(ctx, in.ToInput())
+func (h *handler) update(ctx context.Context, in *common.EnterpriseRequest[UpdateUniversityPayload]) (*common.Response[UniversityResponse], error) {
+	u, err := h.svc.Update(ctx, toUpdateInput(in))
 	if err != nil {
 		return nil, toHumaError(err)
 	}
 	return newUniversityOutput(u), nil
 }
 
-func (h *handler) delete(ctx context.Context, in *DeleteUniversityByIDRequest) (*DeleteUniversityOutput, error) {
+func (h *handler) delete(ctx context.Context, in *common.EnterpriseRequest[DeleteUniversityByIDPayload]) (*common.EmptyResponse, error) {
 	if err := h.svc.Delete(ctx, in.EnterpriseID, in.Body.ID); err != nil {
 		return nil, toHumaError(err)
 	}
-	return &DeleteUniversityOutput{}, nil
+	return &common.EmptyResponse{}, nil
 }
 
-func (h *handler) getByID(ctx context.Context, in *GetUniversityByIDRequest) (*UniversityOutput, error) {
+func (h *handler) getByID(ctx context.Context, in *GetUniversityByIDRequest) (*common.Response[UniversityResponse], error) {
 	u, err := h.svc.Get(ctx, in.EnterpriseID, in.ID)
 	if err != nil {
 		return nil, toHumaError(err)
@@ -111,7 +112,7 @@ func (h *handler) getByID(ctx context.Context, in *GetUniversityByIDRequest) (*U
 	return newUniversityOutput(u), nil
 }
 
-func (h *handler) getBySlug(ctx context.Context, in *GetUniversityBySlugRequest) (*UniversityOutput, error) {
+func (h *handler) getBySlug(ctx context.Context, in *GetUniversityBySlugRequest) (*common.Response[UniversityResponse], error) {
 	u, err := h.svc.GetBySlug(ctx, in.EnterpriseID, in.Slug)
 	if err != nil {
 		return nil, toHumaError(err)
@@ -119,13 +120,13 @@ func (h *handler) getBySlug(ctx context.Context, in *GetUniversityBySlugRequest)
 	return newUniversityOutput(u), nil
 }
 
-func (h *handler) filter(ctx context.Context, in *FilterUniversityRequest) (*FilterUniversityOutput, error) {
+func (h *handler) filter(ctx context.Context, in *FilterUniversityRequest) (*common.Response[FilterUniversityResponse], error) {
 	res, err := h.svc.List(ctx, in.EnterpriseID, in.ToInput())
 	if err != nil {
 		return nil, toHumaError(err)
 	}
-	out := &FilterUniversityOutput{}
-	out.Body.FromModel(res)
+	out := &common.Response[FilterUniversityResponse]{}
+	toFilterResponse(&out.Body, res)
 	return out, nil
 }
 

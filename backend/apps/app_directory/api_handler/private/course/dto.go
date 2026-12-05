@@ -1,6 +1,7 @@
 package privatecourse
 
 import (
+	"centralize-directory/packages/common"
 	"encoding/json"
 	"strings"
 	"time"
@@ -8,13 +9,6 @@ import (
 	domain "centralize-directory/apps/app_directory/domain/course"
 	port "centralize-directory/apps/app_directory/port/course_port"
 )
-
-// ---------- request bodies ----------
-type ListCoursesInput struct {
-	EnterpriseID string `header:"X-Enterprise-ID" maxLength:"16" doc:"Calling company's ID"`
-
-	Body ListCoursesBody
-}
 
 // ListCoursesBody carries the fields used to filter courses.
 type ListCoursesBody struct {
@@ -165,12 +159,6 @@ type ListCoursesResponse struct {
 
 // ---------- filter option requests / responses ----------
 
-// GetCourseFilterOptionsInput asks for the level and stream options
-type GetCourseFilterOptionsInput struct {
-	EnterpriseID string `header:"X-Enterprise-ID" maxLength:"16" doc:"Calling company's ID"`
-	Body         GetCourseFilterOptionsBody
-}
-
 // GetCourseFilterOptionsBody scopes the filter options to one university.
 type GetCourseFilterOptionsBody struct {
 	University string `json:"university,omitempty" maxLength:"255" doc:"University name; empty means every university"`
@@ -189,14 +177,6 @@ type PreflightInput struct{}
 type PreflightOutput struct {
 	Allow       string `header:"Allow"`
 	AcceptQuery string `header:"Accept-Query"`
-}
-
-type ListCoursesOutput struct {
-	Body ListCoursesResponse
-}
-
-type GetCourseFilterOptionsOutput struct {
-	Body CourseFilterOptionsResponse
 }
 
 // ---------- create / update request bodies ----------
@@ -277,53 +257,11 @@ type SetPrivateBody struct {
 
 // ---------- huma operation inputs ----------
 
-type CreateCourseInput struct {
-	EnterpriseID string `header:"X-Enterprise-ID" maxLength:"16"`
-	Body         CreateCourseBody
-}
-
-type GetCourseInput struct {
-	EnterpriseID string `header:"X-Enterprise-ID" maxLength:"16"`
-	ID           string `path:"id" maxLength:"16"`
-}
-
-type UpdateCourseInput struct {
-	EnterpriseID string `header:"X-Enterprise-ID" maxLength:"16"`
-	ID           string `path:"id" maxLength:"16"`
-	Body         UpdateCourseBody
-}
-
 type SetPrivateInput struct {
-	EnterpriseID string `header:"X-Enterprise-ID" maxLength:"16"`
-	ID           string `path:"id" maxLength:"16"`
-	Field        string `path:"field" maxLength:"64"`
-	Body         SetPrivateBody
-}
-
-type PublishCourseInput struct {
-	EnterpriseID string `header:"X-Enterprise-ID" maxLength:"16"`
-	ID           string `path:"id" maxLength:"16"`
-}
-
-type DeleteCourseInput struct {
-	EnterpriseID string `header:"X-Enterprise-ID" maxLength:"16"`
-	ID           string `path:"id" maxLength:"16"`
-}
-
-type CourseOutput struct {
-	Body CourseResponse
-}
-
-type CourseDetailOutput struct {
-	Body CourseDetailResponse
-}
-
-type DeleteCourseOutput struct{}
-
-type SetPrivateOutput struct{}
-
-type PublishCourseOutput struct {
-	Body CourseResponse
+	common.EnterpriseHeader
+	ID    string `path:"id" maxLength:"16"`
+	Field string `path:"field" maxLength:"64"`
+	Body  SetPrivateBody
 }
 
 // ---------- DTO -> domain (requests) ----------
@@ -340,38 +278,38 @@ func (b *ListCoursesBody) applyDefaults() {
 	}
 }
 
-func (in ListCoursesInput) toFilter() domain.Filter {
+func (b ListCoursesBody) toFilter() domain.Filter {
 	f := domain.Filter{
-		Query:      in.Body.Query,
-		Sort:       in.Body.Sort,
-		Country:    strings.ToUpper(strings.TrimSpace(in.Body.Country)),
-		University: strings.TrimSpace(in.Body.University),
-		Level:      in.Body.Level,
-		Stream:     in.Body.Stream,
-		Faculty:    in.Body.Faculty,
+		Query:      b.Query,
+		Sort:       b.Sort,
+		Country:    strings.ToUpper(strings.TrimSpace(b.Country)),
+		University: strings.TrimSpace(b.University),
+		Level:      b.Level,
+		Stream:     b.Stream,
+		Faculty:    b.Faculty,
 
-		Specialization: in.Body.Specialization,
-		Duration:       in.Body.Duration,
-		Intake:         strings.ToUpper(strings.TrimSpace(in.Body.Intake)),
-		Language:       in.Body.Language,
-		Partner:        in.Body.Partner,
+		Specialization: b.Specialization,
+		Duration:       b.Duration,
+		Intake:         strings.ToUpper(strings.TrimSpace(b.Intake)),
+		Language:       b.Language,
+		Partner:        b.Partner,
 
-		MinimumTuition: in.Body.MinimumTuition,
-		MaximumTuition: in.Body.MaximumTuition,
+		MinimumTuition: b.MinimumTuition,
+		MaximumTuition: b.MaximumTuition,
 
-		Scholarship:        in.Body.Scholarship,
-		ScholarshipMode:    in.Body.ScholarshipMode,
-		MinimumScholarship: in.Body.MinimumScholarship,
-		MaximumScholarship: in.Body.MaximumScholarship,
+		Scholarship:        b.Scholarship,
+		ScholarshipMode:    b.ScholarshipMode,
+		MinimumScholarship: b.MinimumScholarship,
+		MaximumScholarship: b.MaximumScholarship,
 
-		Page:  in.Body.Page,
-		Limit: in.Body.Limit,
+		Page:  b.Page,
+		Limit: b.Limit,
 	}
-	switch strings.ToLower(in.Body.Verified) {
+	switch strings.ToLower(b.Verified) {
 	case "true":
 		f.Verified = true
 	}
-	switch strings.ToLower(in.Body.InterviewNeeded) {
+	switch strings.ToLower(b.InterviewNeeded) {
 	case "true":
 		f.InterviewNeeded = true
 	}

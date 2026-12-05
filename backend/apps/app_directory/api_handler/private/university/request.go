@@ -1,5 +1,7 @@
 package privateuniversity
 
+import "centralize-directory/packages/common"
+
 // ---------- create ----------
 
 type CreateUniversityPayload struct {
@@ -15,11 +17,6 @@ type CreateUniversityPayload struct {
 	EducationLevels         []string                  `json:"education_levels,omitempty"`
 	Campuses                []CampusPayload           `json:"campuses,omitempty"`
 	Details                 *EnterpriseDetailsPayload `json:"details,omitempty" doc:"Your company's private data for this university"`
-}
-
-type CreateUniversityRequest struct {
-	EnterpriseID string `header:"X-Enterprise-ID" required:"true" minLength:"1" maxLength:"16" doc:"Calling company's ID"`
-	Body         CreateUniversityPayload
 }
 
 // ---------- update ----------
@@ -41,38 +38,28 @@ type UpdateUniversityPayload struct {
 	Details                 *EnterpriseDetailsPayload `json:"details,omitempty" doc:"Replaces your company's private data for this university"`
 }
 
-type UpdateUniversityRequest struct {
-	EnterpriseID string `header:"X-Enterprise-ID" required:"true" minLength:"1" maxLength:"16"`
-	Body         UpdateUniversityPayload
-}
-
 // ---------- delete ----------
 
 type DeleteUniversityByIDPayload struct {
 	ID string `json:"id" minLength:"1" maxLength:"16"`
 }
 
-type DeleteUniversityByIDRequest struct {
-	EnterpriseID string `header:"X-Enterprise-ID" required:"true" minLength:"1" maxLength:"16"`
-	Body         DeleteUniversityByIDPayload
-}
-
 // ---------- get ----------
 
 type GetUniversityByIDRequest struct {
-	EnterpriseID string `header:"X-Enterprise-ID" maxLength:"16"`
-	ID           string `query:"id" required:"true" minLength:"1" maxLength:"16"`
+	common.EnterpriseHeader
+	ID string `query:"id" required:"true" minLength:"1" maxLength:"16"`
 }
 
 type GetUniversityBySlugRequest struct {
-	EnterpriseID string `header:"X-Enterprise-ID" maxLength:"16"`
-	Slug         string `query:"slug" required:"true" minLength:"1" maxLength:"255" doc:"Old slugs still work"`
+	common.EnterpriseHeader
+	Slug string `query:"slug" required:"true" minLength:"1" maxLength:"255" doc:"Old slugs still work"`
 }
 
 // ---------- filter ----------
 
 type FilterUniversityRequest struct {
-	EnterpriseID   string `header:"X-Enterprise-ID" maxLength:"16" doc:"Optional; without it, only published universities are visible"`
+	common.EnterpriseHeader
 	Search         string `query:"search" maxLength:"255" doc:"Matches part of the name"`
 	CountryISO     string `query:"country_iso" maxLength:"3"`
 	EducationLevel string `query:"education_level"`
