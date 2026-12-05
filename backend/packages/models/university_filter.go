@@ -1,0 +1,20 @@
+package models
+
+type UniversityListFilter struct {
+	Search         string
+	CountryISO     string
+	EducationLevel string
+	State          string
+	City           string
+	IsAsterconsult *bool
+	OwnershipType  string
+	Page           int
+	PageSize       int
+}
+
+type UniversityListResult struct {
+	Items    []University
+	Total    int
+	Page     int
+	PageSize int
+}

@@ -1,0 +1,239 @@
+package universityinteractor
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"strings"
+
+	"common/domainerror"
+	port "directory/port/university_port"
+	"models"
+)
+
+type Interactor struct {
+	repo port.UniversityStore
+}
+
+func NewInteractor(repo port.UniversityStore) *Interactor {
+	return &Interactor{repo: repo}
+}
+
+var nonSlugChars = regexp.MustCompile(`[^a-z0-9]+`)
+
+// slugify: "University of Melbourne" -> "university-of-melbourne"
+func slugify(name string) string {
+	s := nonSlugChars.ReplaceAllString(strings.ToLower(name), "-")
+	return strings.Trim(s, "-")
+}
+
+// validID checks an enterprise ID is present and fits varchar(16).
+func validID(id string) bool {
+	return id != "" && len(id) <= 16
+}
+
+func validReadID(id string) bool {
+	return len(id) <= 16
+}
+
+// uniqueSlug tries: name, name-country, name-country-2 ... name-country-9.
+func (s *Interactor) uniqueSlug(ctx context.Context, name, countryISO string) (string, error) {
+	base := slugify(name)
+	if base == "" {
+		return "", domainerror.ErrUniversityInvalidInput
+	}
+	cc := strings.ToLower(countryISO)
+
+	candidates := []string{base, base + "-" + cc}
+	for i := 2; i <= 9; i++ {
+		candidates = append(candidates, fmt.Sprintf("%s-%s-%d", base, cc, i))
+	}
+
+	for _, c := range candidates {
+		taken, err := s.repo.SlugExists(ctx, c)
+		if err != nil {
+			return "", err
+		}
+		if !taken {
+			return c, nil
+		}
+	}
+	return "", domainerror.ErrUniversitySlugTaken
+}
+
+func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*models.University, error) {
+	if !validID(in.EnterpriseID) {
+		return nil, domainerror.ErrUniversityInvalidInput
+	}
+
+	// New validates the basics and builds the match fields.
+	u, err := models.NewUniversity(in.Name, in.CountryISO, in.EnterpriseID)
+	if err != nil {
+		return nil, err
+	}
+
+	exists, err := s.repo.MatchKeyExists(ctx, u.MatchKey)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return nil, domainerror.ErrUniversityDuplicate
+	}
+
+	slug, err := s.uniqueSlug(ctx, u.Name, u.CountryISO)
+	if err != nil {
+		return nil, err
+	}
+	u.Slug = slug
+	u.CreatedByEnterpriseName = strings.TrimSpace(in.CreatedByEnterpriseName)
+
+	u.LogoURL = in.LogoURL
+	u.Website = in.Website
+	u.BasicDescription = in.BasicDescription
+	u.Email = in.Email
+	u.Location = in.Location
+	u.State = in.State
+	u.EducationLevels = in.EducationLevels
+	u.Campuses = in.Campuses
+	u.Details = in.Details
+
+	if err := s.repo.Create(ctx, u); err != nil {
+		return nil, err
+	}
+	return u, nil
+}
+
+func (s *Interactor) Get(ctx context.Context, enterpriseID, id string) (*models.University, error) {
+	if !validReadID(enterpriseID) || id == "" {
+		return nil, domainerror.ErrUniversityInvalidInput
+	}
+	return s.repo.GetByID(ctx, enterpriseID, id)
+}
+
+func (s *Interactor) GetBySlug(ctx context.Context, enterpriseID, slug string) (*models.University, error) {
+	if !validReadID(enterpriseID) || slug == "" {
+		return nil, domainerror.ErrUniversityInvalidInput
+	}
+	return s.repo.GetBySlug(ctx, enterpriseID, strings.ToLower(slug))
+}
+
+func (s *Interactor) List(ctx context.Context, enterpriseID string, f port.ListFilter) (*port.ListResult, error) {
+	if !validReadID(enterpriseID) {
+		return nil, domainerror.ErrUniversityInvalidInput
+	}
+
+	if f.Page < 1 {
+		f.Page = 1
+	}
+	if f.PageSize < 1 {
+		f.PageSize = 20
+	}
+	if f.PageSize > 100 {
+		f.PageSize = 100
+	}
+	f.Search = strings.TrimSpace(f.Search)
+
+	items, total, err := s.repo.List(ctx, enterpriseID, f)
+	if err != nil {
+		return nil, err
+	}
+	return &port.ListResult{
+		Items:    items,
+		Total:    total,
+		Page:     f.Page,
+		PageSize: f.PageSize,
+	}, nil
+}
+
+func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*models.University, error) {
+	if !validID(in.EnterpriseID) || in.ID == "" {
+		return nil, domainerror.ErrUniversityInvalidInput
+	}
+
+	// Load what this caller can see (published, or their own draft).
+	u, err := s.repo.GetByID(ctx, in.EnterpriseID, in.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	// Shared fields and status belong to the creator; Details belong to everyone.
+	isCreator := u.CreatedByEnterpriseID == in.EnterpriseID
+	touchesShared := in.Name != nil || in.LogoURL != nil || in.Website != nil ||
+		in.BasicDescription != nil || in.Email != nil || in.Location != nil ||
+		in.State != nil || in.EducationLevels != nil || in.Campuses != nil ||
+		in.Status != nil || in.CreatedByEnterpriseName != nil
+	if touchesShared && !isCreator {
+		return nil, domainerror.ErrUniversityForbidden
+	}
+
+	if in.Name != nil {
+		name := strings.TrimSpace(*in.Name)
+		if name == "" {
+			return nil, domainerror.ErrUniversityInvalidInput
+		}
+		newKey := models.BuildMatchKey(models.CurrentMatchVersion, name, u.CountryISO)
+		if newKey != u.MatchKey {
+			exists, err := s.repo.MatchKeyExists(ctx, newKey)
+			if err != nil {
+				return nil, err
+			}
+			if exists {
+				return nil, domainerror.ErrUniversityDuplicate
+			}
+		}
+		u.Name = name
+		u.MatchVersion = models.CurrentMatchVersion
+		u.MatchText = models.NormalizeName(name)
+		u.MatchKey = newKey
+		// the slug is never changed on rename
+	}
+	if in.CreatedByEnterpriseName != nil {
+		u.CreatedByEnterpriseName = strings.TrimSpace(*in.CreatedByEnterpriseName)
+	}
+
+	if in.LogoURL != nil {
+		u.LogoURL = *in.LogoURL
+	}
+	if in.Website != nil {
+		u.Website = *in.Website
+	}
+	if in.BasicDescription != nil {
+		u.BasicDescription = *in.BasicDescription
+	}
+	if in.Email != nil {
+		u.Email = *in.Email
+	}
+	if in.Location != nil {
+		u.Location = *in.Location
+	}
+	if in.State != nil {
+		u.State = *in.State
+	}
+	if in.EducationLevels != nil {
+		u.EducationLevels = *in.EducationLevels
+	}
+	if in.Campuses != nil {
+		u.Campuses = *in.Campuses
+	}
+	if in.Status != nil {
+		if !in.Status.IsValid() {
+			return nil, domainerror.ErrUniversityInvalidStatus
+		}
+		u.Status = *in.Status
+	}
+	if in.Details != nil {
+		u.Details = *in.Details
+	}
+
+	if err := s.repo.Update(ctx, in.EnterpriseID, u); err != nil {
+		return nil, err
+	}
+	return u, nil
+}
+
+func (s *Interactor) Delete(ctx context.Context, enterpriseID, id string) error {
+	if !validID(enterpriseID) || id == "" {
+		return domainerror.ErrUniversityInvalidInput
+	}
+	return s.repo.Delete(ctx, enterpriseID, id)
+}

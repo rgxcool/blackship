@@ -12,8 +12,7 @@ export interface Country {
 }
 
 interface CountriesResponse {
-  success: boolean;
-  data: Country[];
+  items: Country[];
   pagination: {
     page: number;
     limit: number;
@@ -58,11 +57,11 @@ export async function searchCountriesPage(
     ...(/^[A-Za-z]{3}$/.test(searchTerm) ? { iso3: searchTerm.toUpperCase() } : {}),
   };
   const json = await getCountries(query, signal);
-  if (!json.success || !Array.isArray(json.data)) {
+  if (!Array.isArray(json.items)) {
     throw new Error('Invalid country response');
   }
 
-  const items = json.data.filter((country) => country.name && country.iso3);
+  const items = json.items.filter((country) => country.name && country.iso3);
   return { items, hasNext: json.pagination?.hasNext ?? false, page };
 }
 
@@ -97,7 +96,7 @@ export async function getCountryByIso3(
   if (!/^[A-Z]{3}$/.test(code)) return null;
 
   const json = await getCountries({ iso3: code, page: 1, limit: 1 }, signal);
-  const country = json.data.find((item) => item.iso3.toUpperCase() === code);
+  const country = json.items.find((item) => item.iso3.toUpperCase() === code);
   return country?.name ? country : null;
 }
 

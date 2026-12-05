@@ -7,7 +7,24 @@ DB_CONTAINER ?= centralize-directory-db
 DB_USER      ?= postgres
 DB_NAME      ?= centralize_directory
 
-.PHONY: seed seed-reset psql
+MODULES := ./apps/app_directory/... ./packages/adapter/... ./packages/common/... ./packages/mapper/... ./packages/models/... ./packages/pkg/...
+
+.PHONY: run build test lint tidy seed seed-reset psql
+
+run:
+	go run ./apps/app_directory/cmd app:serve
+
+build:
+	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o server ./apps/app_directory/cmd
+
+test:
+	go test $(MODULES)
+
+lint:
+	go vet $(MODULES)
+
+tidy:
+	for d in apps/app_directory packages/*/; do (cd $$d && go mod tidy); done
 
 # Load the dummy universities and courses. Safe to run repeatedly.
 seed:
