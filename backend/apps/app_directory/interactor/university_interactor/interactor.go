@@ -6,8 +6,9 @@ import (
 	"regexp"
 	"strings"
 
-	domain "centralize-directory/apps/app_directory/domain/university"
-	port "centralize-directory/apps/app_directory/port/university_port"
+	"common/domainerror"
+	port "directory/port/university_port"
+	"models"
 )
 
 type Interactor struct {
@@ -17,8 +18,6 @@ type Interactor struct {
 func NewInteractor(repo port.UniversityStore) *Interactor {
 	return &Interactor{repo: repo}
 }
-
-// ---------- helpers ----------
 
 var nonSlugChars = regexp.MustCompile(`[^a-z0-9]+`)
 
@@ -41,7 +40,7 @@ func validReadID(id string) bool {
 func (s *Interactor) uniqueSlug(ctx context.Context, name, countryISO string) (string, error) {
 	base := slugify(name)
 	if base == "" {
-		return "", domain.ErrInvalidInput
+		return "", domainerror.ErrUniversityInvalidInput
 	}
 	cc := strings.ToLower(countryISO)
 
@@ -59,18 +58,16 @@ func (s *Interactor) uniqueSlug(ctx context.Context, name, countryISO string) (s
 			return c, nil
 		}
 	}
-	return "", domain.ErrSlugTaken
+	return "", domainerror.ErrUniversitySlugTaken
 }
 
-// ---------- create ----------
-
-func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*domain.University, error) {
+func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*models.University, error) {
 	if !validID(in.EnterpriseID) {
-		return nil, domain.ErrInvalidInput
+		return nil, domainerror.ErrUniversityInvalidInput
 	}
 
 	// New validates the basics and builds the match fields.
-	u, err := domain.New(in.Name, in.CountryISO, in.EnterpriseID)
+	u, err := models.NewUniversity(in.Name, in.CountryISO, in.EnterpriseID)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +77,7 @@ func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*domain.U
 		return nil, err
 	}
 	if exists {
-		return nil, domain.ErrDuplicateUniversity
+		return nil, domainerror.ErrUniversityDuplicate
 	}
 
 	slug, err := s.uniqueSlug(ctx, u.Name, u.CountryISO)
@@ -106,25 +103,23 @@ func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*domain.U
 	return u, nil
 }
 
-// ---------- read ----------
-
-func (s *Interactor) Get(ctx context.Context, enterpriseID, id string) (*domain.University, error) {
+func (s *Interactor) Get(ctx context.Context, enterpriseID, id string) (*models.University, error) {
 	if !validReadID(enterpriseID) || id == "" {
-		return nil, domain.ErrInvalidInput
+		return nil, domainerror.ErrUniversityInvalidInput
 	}
 	return s.repo.GetByID(ctx, enterpriseID, id)
 }
 
-func (s *Interactor) GetBySlug(ctx context.Context, enterpriseID, slug string) (*domain.University, error) {
+func (s *Interactor) GetBySlug(ctx context.Context, enterpriseID, slug string) (*models.University, error) {
 	if !validReadID(enterpriseID) || slug == "" {
-		return nil, domain.ErrInvalidInput
+		return nil, domainerror.ErrUniversityInvalidInput
 	}
 	return s.repo.GetBySlug(ctx, enterpriseID, strings.ToLower(slug))
 }
 
 func (s *Interactor) List(ctx context.Context, enterpriseID string, f port.ListFilter) (*port.ListResult, error) {
 	if !validReadID(enterpriseID) {
-		return nil, domain.ErrInvalidInput
+		return nil, domainerror.ErrUniversityInvalidInput
 	}
 
 	if f.Page < 1 {
@@ -150,11 +145,9 @@ func (s *Interactor) List(ctx context.Context, enterpriseID string, f port.ListF
 	}, nil
 }
 
-// ---------- update ----------
-
-func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*domain.University, error) {
+func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*models.University, error) {
 	if !validID(in.EnterpriseID) || in.ID == "" {
-		return nil, domain.ErrInvalidInput
+		return nil, domainerror.ErrUniversityInvalidInput
 	}
 
 	// Load what this caller can see (published, or their own draft).
@@ -170,27 +163,27 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*domain.U
 		in.State != nil || in.EducationLevels != nil || in.Campuses != nil ||
 		in.Status != nil || in.CreatedByEnterpriseName != nil
 	if touchesShared && !isCreator {
-		return nil, domain.ErrForbidden
+		return nil, domainerror.ErrUniversityForbidden
 	}
 
 	if in.Name != nil {
 		name := strings.TrimSpace(*in.Name)
 		if name == "" {
-			return nil, domain.ErrInvalidInput
+			return nil, domainerror.ErrUniversityInvalidInput
 		}
-		newKey := domain.BuildMatchKey(domain.CurrentMatchVersion, name, u.CountryISO)
+		newKey := models.BuildMatchKey(models.CurrentMatchVersion, name, u.CountryISO)
 		if newKey != u.MatchKey {
 			exists, err := s.repo.MatchKeyExists(ctx, newKey)
 			if err != nil {
 				return nil, err
 			}
 			if exists {
-				return nil, domain.ErrDuplicateUniversity
+				return nil, domainerror.ErrUniversityDuplicate
 			}
 		}
 		u.Name = name
-		u.MatchVersion = domain.CurrentMatchVersion
-		u.MatchText = domain.NormalizeName(name)
+		u.MatchVersion = models.CurrentMatchVersion
+		u.MatchText = models.NormalizeName(name)
 		u.MatchKey = newKey
 		// the slug is never changed on rename
 	}
@@ -224,7 +217,7 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*domain.U
 	}
 	if in.Status != nil {
 		if !in.Status.IsValid() {
-			return nil, domain.ErrInvalidStatus
+			return nil, domainerror.ErrUniversityInvalidStatus
 		}
 		u.Status = *in.Status
 	}
@@ -238,11 +231,9 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*domain.U
 	return u, nil
 }
 
-// ---------- delete ----------
-
 func (s *Interactor) Delete(ctx context.Context, enterpriseID, id string) error {
 	if !validID(enterpriseID) || id == "" {
-		return domain.ErrInvalidInput
+		return domainerror.ErrUniversityInvalidInput
 	}
 	return s.repo.Delete(ctx, enterpriseID, id)
 }

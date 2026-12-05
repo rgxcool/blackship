@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 
-	domain "centralize-directory/apps/app_directory/domain/course"
+	"models"
 )
 
 // CreateInput is everything needed to create a course.
 type CreateInput struct {
-	Viewer             domain.Viewer
+	Viewer             models.Viewer
 	UniversityID       string
 	Name               string
 	Code               string
@@ -43,7 +43,7 @@ type CreateInput struct {
 
 // UpdateInput uses pointers: nil means "not sent, leave it alone".
 type UpdateInput struct {
-	Viewer             domain.Viewer
+	Viewer             models.Viewer
 	ID                 string
 	Name               *string
 	Code               *string
@@ -62,7 +62,7 @@ type UpdateInput struct {
 	Interview          *bool
 	IntakeMonths       *[]string
 	FeeCurrency        *string
-	Status             *domain.Status
+	Status             *models.Status
 	BasicCourseDetails json.RawMessage
 	Info               json.RawMessage
 	Specialization     json.RawMessage
@@ -76,7 +76,7 @@ type UpdateInput struct {
 
 // ListResult is one page of courses plus paging info.
 type ListResult struct {
-	Items []domain.Course
+	Items []models.Course
 	Total int64
 	Page  int
 	Limit int
@@ -84,12 +84,12 @@ type ListResult struct {
 
 // CourseUsecase is what the HTTP layer can ask of the application.
 type CourseUsecase interface {
-	Create(ctx context.Context, in CreateInput) (*domain.Course, error)
-	Get(ctx context.Context, v domain.Viewer, id string) (*domain.Course, error)
-	Search(ctx context.Context, v domain.Viewer, f domain.Filter) (*ListResult, error)
-	Update(ctx context.Context, in UpdateInput) (*domain.Course, error)
-	SetPrivate(ctx context.Context, v domain.Viewer, id, field string, value json.RawMessage) error
-	Publish(ctx context.Context, v domain.Viewer, id string) error
-	Delete(ctx context.Context, v domain.Viewer, id string) error
-	FilterOptions(ctx context.Context, v domain.Viewer, university string) ([]string, []string, error)
+	Create(ctx context.Context, in CreateInput) (*models.Course, error)
+	Get(ctx context.Context, v models.Viewer, id string) (*models.Course, error)
+	Search(ctx context.Context, v models.Viewer, f models.CourseFilter) (*ListResult, error)
+	Update(ctx context.Context, in UpdateInput) (*models.Course, error)
+	SetPrivate(ctx context.Context, v models.Viewer, id, field string, value json.RawMessage) error
+	Publish(ctx context.Context, v models.Viewer, id string) error
+	Delete(ctx context.Context, v models.Viewer, id string) error
+	FilterOptions(ctx context.Context, v models.Viewer, university string) ([]string, []string, error)
 }

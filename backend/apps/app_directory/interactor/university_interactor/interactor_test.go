@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	domain "centralize-directory/apps/app_directory/domain/university"
-	port "centralize-directory/apps/app_directory/port/university_port"
+	port "directory/port/university_port"
+	"models"
 )
 
 type readRepositoryStub struct {
@@ -13,23 +13,23 @@ type readRepositoryStub struct {
 	getEnterpriseID  string
 }
 
-func (r *readRepositoryStub) Create(context.Context, *domain.University) error { return nil }
+func (r *readRepositoryStub) Create(context.Context, *models.University) error { return nil }
 
-func (r *readRepositoryStub) GetByID(_ context.Context, enterpriseID, _ string) (*domain.University, error) {
+func (r *readRepositoryStub) GetByID(_ context.Context, enterpriseID, _ string) (*models.University, error) {
 	r.getEnterpriseID = enterpriseID
-	return &domain.University{ID: "university-id"}, nil
+	return &models.University{ID: "university-id"}, nil
 }
 
-func (r *readRepositoryStub) GetBySlug(context.Context, string, string) (*domain.University, error) {
-	return &domain.University{ID: "university-id"}, nil
+func (r *readRepositoryStub) GetBySlug(context.Context, string, string) (*models.University, error) {
+	return &models.University{ID: "university-id"}, nil
 }
 
-func (r *readRepositoryStub) List(_ context.Context, enterpriseID string, _ port.ListFilter) ([]domain.University, int, error) {
+func (r *readRepositoryStub) List(_ context.Context, enterpriseID string, _ port.ListFilter) ([]models.University, int, error) {
 	r.listEnterpriseID = enterpriseID
-	return []domain.University{}, 0, nil
+	return []models.University{}, 0, nil
 }
 
-func (r *readRepositoryStub) Update(context.Context, string, *domain.University) error { return nil }
+func (r *readRepositoryStub) Update(context.Context, string, *models.University) error { return nil }
 func (r *readRepositoryStub) Delete(context.Context, string, string) error             { return nil }
 func (r *readRepositoryStub) SlugExists(context.Context, string) (bool, error)         { return false, nil }
 func (r *readRepositoryStub) MatchKeyExists(context.Context, string) (bool, error)     { return false, nil }

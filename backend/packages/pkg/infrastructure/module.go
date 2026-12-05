@@ -3,9 +3,9 @@ package infrastructure
 import (
 	"go.uber.org/fx"
 
-	"centralize-directory/packages/pkg/infrastructure/config"
-	"centralize-directory/packages/pkg/infrastructure/database"
-	"centralize-directory/packages/pkg/infrastructure/server"
+	"pkg/infrastructure/config"
+	"pkg/infrastructure/database"
+	"pkg/infrastructure/server"
 )
 
 var Module = fx.Module("infrastructure",

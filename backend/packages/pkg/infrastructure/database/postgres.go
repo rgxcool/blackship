@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"centralize-directory/packages/pkg/infrastructure/config"
+	"pkg/infrastructure/config"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"

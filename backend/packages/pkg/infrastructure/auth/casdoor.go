@@ -9,7 +9,7 @@ package auth
 // 	"slices"
 // 	"strings"
 //
-// 	"centralize-directory/packages/pkg/infrastructure/config"
+// 	"pkg/infrastructure/config"
 //
 // 	"github.com/casdoor/casdoor-go-sdk/casdoorsdk"
 // )

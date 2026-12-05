@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"models"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -12,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"centralize-directory/packages/pkg/infrastructure/config"
+	"pkg/infrastructure/config"
 )
 
 const (
@@ -22,24 +23,9 @@ const (
 	requestTimeout   = 20 * time.Second
 )
 
-// Country contains the country-service data needed by directory clients.
-type Country struct {
-	ID             int    `json:"id"`
-	Name           string `json:"name"`
-	ISO2           string `json:"iso2"`
-	ISO3           string `json:"iso3"`
-	PhoneCode      string `json:"phonecode"`
-	Currency       string `json:"currency"`
-	CurrencyName   string `json:"currency_name"`
-	CurrencySymbol string `json:"currency_symbol"`
-	Capital        string `json:"capital"`
-	Region         string `json:"region"`
-	Nationality    string `json:"nationality"`
-}
-
 type upstreamResponse struct {
-	Success    bool      `json:"success"`
-	Data       []Country `json:"data"`
+	Success    bool             `json:"success"`
+	Data       []models.Country `json:"data"`
 	Pagination struct {
 		HasNext bool `json:"hasNext"`
 	} `json:"pagination"`
@@ -51,7 +37,7 @@ type Service struct {
 	baseURL    string
 	client     *http.Client
 	mu         sync.Mutex
-	countries  []Country
+	countries  []models.Country
 	fetchedAt  time.Time
 	refreshing chan struct{}
 	refreshErr error
@@ -70,10 +56,10 @@ func newService(baseURL string, client *http.Client) *Service {
 
 // List returns a cached country catalog, refreshing it from the country
 // service when the cache is empty or has expired.
-func (s *Service) List(ctx context.Context) ([]Country, error) {
+func (s *Service) List(ctx context.Context) ([]models.Country, error) {
 	s.mu.Lock()
 	if len(s.countries) > 0 && time.Since(s.fetchedAt) < cacheDuration {
-		countries := append([]Country(nil), s.countries...)
+		countries := append([]models.Country(nil), s.countries...)
 		s.mu.Unlock()
 		return countries, nil
 	}
@@ -95,7 +81,7 @@ func (s *Service) List(ctx context.Context) ([]Country, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.countries) > 0 {
-		return append([]Country(nil), s.countries...), nil
+		return append([]models.Country(nil), s.countries...), nil
 	}
 	if s.refreshErr != nil {
 		return nil, s.refreshErr
@@ -119,13 +105,13 @@ func (s *Service) refresh(done chan struct{}) {
 	s.mu.Unlock()
 }
 
-func (s *Service) fetchAll(ctx context.Context) ([]Country, error) {
+func (s *Service) fetchAll(ctx context.Context) ([]models.Country, error) {
 	endpoint, err := url.JoinPath(s.baseURL, allCountriesPath)
 	if err != nil {
 		return nil, fmt.Errorf("build country-service URL: %w", err)
 	}
 
-	countries := make([]Country, 0, pageLimit)
+	countries := make([]models.Country, 0, pageLimit)
 	for page := 1; ; page++ {
 		requestURL, err := url.Parse(endpoint)
 		if err != nil {

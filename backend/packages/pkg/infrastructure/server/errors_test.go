@@ -9,7 +9,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"centralize-directory/packages/common/domainerror"
+	"common/domainerror"
 )
 
 func render(t *testing.T, se huma.StatusError) map[string]any {

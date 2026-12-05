@@ -19,15 +19,21 @@ BE/feature name
 ## Folders
 
 ```text
-backend/    Go API (same layout as asterconsult-backend)
-  apps/app_directory/
-    cmd/                         main.go, module.go (fx root), DI graph test
-    api_handler/private/<f>/     Huma routes + request/response DTOs
+backend/    Go workspace (go.work), same layout as asterconsult-backend
+  apps/app_directory/            module "directory" (deployable)
+    cmd/                         cobra root, fx composition (CommonModules)
+    console/commands/            app:serve, seed:run
+    api_handler/private/<f>/     <f>_rest_route.go, <f>_rest_controller.go, module.go
     port/<f>_port/               incoming.go (<F>Usecase), outgoing.go (<F>Store)
     interactor/<f>_interactor/   business rules
-    service/<f>_service/         DB / external I/O implementing outgoing ports
-    domain/<f>/                  entities + domain errors
-  packages/pkg/infrastructure/   config, database, auth, server
+    service/<f>_service/         implements outgoing ports over persistent repos
+    test/integration/
+  packages/
+    adapter/persistent/          repositories (table-level SQL/GORM)
+    common/                      Request/Response generics, envelope; domainerror/
+    mapper/rest_mapper/          REST DTOs + model<->DTO mapping
+    models/                      shared domain models
+    pkg/                         framework, infrastructure (config, db, server)
   schema/                        Atlas SQL files
 frontend/   React app
   src/features/university/

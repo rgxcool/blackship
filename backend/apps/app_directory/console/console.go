@@ -7,8 +7,8 @@ import (
 	"github.com/spf13/cobra"
 	"go.uber.org/fx"
 
-	"centralize-directory/apps/app_directory/console/commands"
-	"centralize-directory/packages/pkg/framework"
+	"directory/console/commands"
+	"pkg/framework"
 )
 
 var cmds = map[string]framework.Command{

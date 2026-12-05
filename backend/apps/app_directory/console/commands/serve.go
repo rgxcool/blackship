@@ -12,7 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"centralize-directory/packages/pkg/framework"
+	"pkg/framework"
 )
 
 type ServeCommand struct{}

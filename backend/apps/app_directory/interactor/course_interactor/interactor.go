@@ -6,8 +6,9 @@ import (
 	"regexp"
 	"strings"
 
-	domain "centralize-directory/apps/app_directory/domain/course"
-	port "centralize-directory/apps/app_directory/port/course_port"
+	"common/domainerror"
+	port "directory/port/course_port"
+	"models"
 )
 
 type Interactor struct {
@@ -25,27 +26,27 @@ func slugify(name string) string {
 
 func validID(id string) bool { return id != "" && len(id) <= 16 }
 
-func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*domain.Course, error) {
+func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*models.Course, error) {
 	// Validate is_asterconsult / created_by_enterprise_id relationship
 	isAsterconsult := in.Viewer.IsPlatform
 	if isAsterconsult {
 		// Platform users (Asterconsult) must not have enterprise ID
 		if in.Viewer.EnterpriseID != "" {
-			return nil, domain.ErrForbidden
+			return nil, domainerror.ErrCourseForbidden
 		}
 	} else {
 		// Enterprise users must have valid enterprise ID
 		if !validID(in.Viewer.EnterpriseID) {
-			return nil, domain.ErrInvalid
+			return nil, domainerror.ErrCourseInvalid
 		}
 	}
 	if in.UniversityID == "" || strings.TrimSpace(in.Name) == "" {
-		return nil, domain.ErrInvalid
+		return nil, domainerror.ErrCourseInvalid
 	}
 
 	slug := slugify(in.Name)
 	if slug == "" {
-		return nil, domain.ErrInvalid
+		return nil, domainerror.ErrCourseInvalid
 	}
 
 	// Include tuition_fee and scholarship in private fields if provided
@@ -60,13 +61,13 @@ func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*domain.C
 		private["scholarship"] = in.Scholarship
 	}
 
-	c := &domain.Course{
+	c := &models.Course{
 		UniversityID:          in.UniversityID,
 		CreatedByEnterpriseID: in.Viewer.EnterpriseID,
 		IsAsterconsult:        isAsterconsult,
 		Name:                  strings.TrimSpace(in.Name),
 		Code:                  in.Code,
-		Status:                domain.StatusDraft,
+		Status:                models.StatusDraft,
 		IsOnline:              in.IsOnline,
 		Level:                 in.Level,
 		LevelCode:             in.LevelCode,
@@ -100,14 +101,14 @@ func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*domain.C
 	return c, nil
 }
 
-func (s *Interactor) Get(ctx context.Context, v domain.Viewer, id string) (*domain.Course, error) {
+func (s *Interactor) Get(ctx context.Context, v models.Viewer, id string) (*models.Course, error) {
 	if id == "" {
-		return nil, domain.ErrInvalid
+		return nil, domainerror.ErrCourseInvalid
 	}
 	return s.repo.Get(ctx, v, id)
 }
 
-func (s *Interactor) Search(ctx context.Context, v domain.Viewer, f domain.Filter) (*port.ListResult, error) {
+func (s *Interactor) Search(ctx context.Context, v models.Viewer, f models.CourseFilter) (*port.ListResult, error) {
 	if f.Page < 1 {
 		f.Page = 1
 	}
@@ -126,9 +127,9 @@ func (s *Interactor) Search(ctx context.Context, v domain.Viewer, f domain.Filte
 	return &port.ListResult{Items: items, Total: total, Page: f.Page, Limit: f.Limit}, nil
 }
 
-func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*domain.Course, error) {
+func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*models.Course, error) {
 	if in.ID == "" {
-		return nil, domain.ErrInvalid
+		return nil, domainerror.ErrCourseInvalid
 	}
 
 	cur, err := s.repo.Get(ctx, in.Viewer, in.ID)
@@ -138,7 +139,7 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*domain.C
 
 	// Validate is_asterconsult / created_by_enterprise_id relationship is maintained
 	if cur.IsAsterconsult != in.Viewer.IsPlatform {
-		return nil, domain.ErrForbidden
+		return nil, domainerror.ErrCourseForbidden
 	}
 
 	isCreator := cur.CreatedByEnterpriseID == in.Viewer.EnterpriseID || in.Viewer.IsPlatform
@@ -148,13 +149,13 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*domain.C
 		in.DurationMonths != nil || in.CoursePeriod != nil || in.Interview != nil ||
 		in.IntakeMonths != nil || in.FeeCurrency != nil || in.Status != nil
 	if touchesShared && !isCreator {
-		return nil, domain.ErrForbidden
+		return nil, domainerror.ErrCourseForbidden
 	}
 
 	if in.Name != nil {
 		name := strings.TrimSpace(*in.Name)
 		if name == "" {
-			return nil, domain.ErrInvalid
+			return nil, domainerror.ErrCourseInvalid
 		}
 		cur.Name = name
 	}
@@ -207,8 +208,8 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*domain.C
 		cur.FeeCurrency = *in.FeeCurrency
 	}
 	if in.Status != nil {
-		if *in.Status != domain.StatusDraft && *in.Status != domain.StatusPublished {
-			return nil, domain.ErrInvalidStatus
+		if *in.Status != models.StatusDraft && *in.Status != models.StatusPublished {
+			return nil, domainerror.ErrCourseInvalidStatus
 		}
 		cur.Status = *in.Status
 	}
@@ -246,24 +247,24 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*domain.C
 	return cur, nil
 }
 
-func (s *Interactor) SetPrivate(ctx context.Context, v domain.Viewer, id, field string, value json.RawMessage) error {
+func (s *Interactor) SetPrivate(ctx context.Context, v models.Viewer, id, field string, value json.RawMessage) error {
 	return s.repo.SetPrivate(ctx, v, id, field, value)
 }
 
-func (s *Interactor) Publish(ctx context.Context, v domain.Viewer, id string) error {
+func (s *Interactor) Publish(ctx context.Context, v models.Viewer, id string) error {
 	if id == "" {
-		return domain.ErrInvalid
+		return domainerror.ErrCourseInvalid
 	}
 	return s.repo.Publish(ctx, v, id)
 }
 
-func (s *Interactor) Delete(ctx context.Context, v domain.Viewer, id string) error {
+func (s *Interactor) Delete(ctx context.Context, v models.Viewer, id string) error {
 	if id == "" {
-		return domain.ErrInvalid
+		return domainerror.ErrCourseInvalid
 	}
 	return s.repo.SoftDelete(ctx, v, id)
 }
 
-func (s *Interactor) FilterOptions(ctx context.Context, v domain.Viewer, university string) ([]string, []string, error) {
+func (s *Interactor) FilterOptions(ctx context.Context, v models.Viewer, university string) ([]string, []string, error) {
 	return s.repo.FilterOptions(ctx, v, strings.TrimSpace(university))
 }

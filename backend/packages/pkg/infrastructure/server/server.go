@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"centralize-directory/packages/pkg/infrastructure/config"
+	"pkg/infrastructure/config"
 )
 
 func NewServer(cfg *config.Config, mux *http.ServeMux) *http.Server {

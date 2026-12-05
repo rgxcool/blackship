@@ -3,7 +3,7 @@ package main
 import (
 	"github.com/spf13/cobra"
 
-	"centralize-directory/apps/app_directory/console"
+	"directory/console"
 )
 
 var rootCmd = &cobra.Command{

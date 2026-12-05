@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/cobra"
 
-	"centralize-directory/packages/pkg/framework"
+	"pkg/framework"
 )
 
 type SeedCommand struct {

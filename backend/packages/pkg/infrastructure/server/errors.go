@@ -8,8 +8,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"centralize-directory/packages/common"
-	"centralize-directory/packages/common/domainerror"
+	"common"
+	"common/domainerror"
 )
 
 func init() {

@@ -1,0 +1,18 @@
+package privatecountry
+
+import (
+	"mapper/rest_mapper"
+	"models"
+	"testing"
+)
+
+func TestFilterCountriesMatchesISOAndCountryName(t *testing.T) {
+	countries := []models.Country{
+		{ID: 1, Name: "Canada", ISO2: "CA", ISO3: "CAN"},
+		{ID: 2, Name: "Japan", ISO2: "JP", ISO3: "JPN"},
+	}
+	response := filterCountries(countries, &rest_mapper.CountryListRequest{Page: 1, Limit: 10, Query: "can", ISO3: "CAN"})
+	if response.Pagination.Total != 1 || len(response.Items) != 1 || response.Items[0].Name != "Canada" {
+		t.Fatalf("filtered response = %#v, want Canada", response)
+	}
+}
