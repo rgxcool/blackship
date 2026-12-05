@@ -9,9 +9,9 @@ import (
 	gormpg "gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
-	uhttp "centralize-directory/internal/university/adapter/http"
-	pg "centralize-directory/internal/university/adapter/postgres"
-	"centralize-directory/internal/university/app"
+	uhttp "centralize-directory/apps/app_directory/api_handler/private/university"
+	app "centralize-directory/apps/app_directory/interactor/university_interactor"
+	pg "centralize-directory/apps/app_directory/service/university_service"
 )
 
 func TestUniversitySmoke(t *testing.T) {
@@ -26,7 +26,7 @@ func TestUniversitySmoke(t *testing.T) {
 	}
 
 	_, api := humatest.New(t)
-	uhttp.RegisterRoutes(api, app.NewService(pg.NewRepo(db)))
+	uhttp.RegisterRoutes(api, app.NewInteractor(pg.NewStore(db)))
 
 	// 1. list works on any database and returns the paging wrapper
 	resp := api.Get("/universities", "X-Enterprise-ID: smoketest0000001")

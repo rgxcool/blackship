@@ -19,19 +19,23 @@ BE/feature name
 ## Folders
 
 ```text
-backend/    Go API (hexagonal: domain, port, app, adapter)
-  internal/university/   one module for universities
-  internal/course/       one module for courses
-  internal/enterprise/   companies and agent links
-  internal/platform/     config, database, redis, server
-  schema/                Atlas SQL files
+backend/    Go API (same layout as asterconsult-backend)
+  apps/app_directory/
+    cmd/                         main.go, module.go (fx root), DI graph test
+    api_handler/private/<f>/     Huma routes + request/response DTOs
+    port/<f>_port/               incoming.go (<F>Usecase), outgoing.go (<F>Store)
+    interactor/<f>_interactor/   business rules
+    service/<f>_service/         DB / external I/O implementing outgoing ports
+    domain/<f>/                  entities + domain errors
+  packages/pkg/infrastructure/   config, database, auth, server
+  schema/                        Atlas SQL files
 frontend/   React app
   src/features/university/
   src/features/course/
   e2e/                   Playwright tests
 ```
 
-The folder names match: `backend/internal/university` pairs with
+The folder names match: `backend/apps/app_directory/*/university` pairs with
 `frontend/src/features/university`.
 
 ## Run it
@@ -43,7 +47,7 @@ cd backend
 cp .env.example .env
 docker compose up -d        # Postgres and Redis
 # apply the schema with Atlas (see atlas.hcl)
-go run ./cmd/api
+go run ./apps/app_directory/cmd
 ```
 
 Frontend:
