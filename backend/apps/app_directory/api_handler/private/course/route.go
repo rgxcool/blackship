@@ -4,9 +4,7 @@ import (
 	"centralize-directory/packages/common"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
-	"log/slog"
 	"mime"
 	nethttp "net/http"
 	"reflect"
@@ -15,7 +13,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
-	domain "centralize-directory/apps/app_directory/domain/course"
 	port "centralize-directory/apps/app_directory/port/course_port"
 )
 
@@ -51,12 +48,11 @@ func RegisterRoutes(api huma.API, deps ...any) {
 	tags := []string{"Course"}
 
 	huma.Register(api, huma.Operation{
-		OperationID:   "createCourse",
-		Method:        nethttp.MethodPost,
-		Path:          "/create-course",
-		Summary:       "Create a course",
-		Tags:          tags,
-		DefaultStatus: nethttp.StatusCreated,
+		OperationID: "createCourse",
+		Method:      nethttp.MethodPost,
+		Path:        "/create-course",
+		Summary:     "Create a course",
+		Tags:        tags,
 	}, h.create)
 
 	huma.Register(api, huma.Operation{
@@ -68,12 +64,11 @@ func RegisterRoutes(api huma.API, deps ...any) {
 	}, h.update)
 
 	huma.Register(api, huma.Operation{
-		OperationID:   "deleteCourseById",
-		Method:        nethttp.MethodPost,
-		Path:          "/delete-course-by-id/{id}",
-		Summary:       "Delete a course by id (soft delete, creator only)",
-		Tags:          tags,
-		DefaultStatus: nethttp.StatusNoContent,
+		OperationID: "deleteCourseById",
+		Method:      nethttp.MethodPost,
+		Path:        "/delete-course-by-id/{id}",
+		Summary:     "Delete a course by id (soft delete, creator only)",
+		Tags:        tags,
 	}, h.delete)
 
 	huma.Register(api, huma.Operation{
@@ -85,12 +80,11 @@ func RegisterRoutes(api huma.API, deps ...any) {
 	}, h.getByID)
 
 	huma.Register(api, huma.Operation{
-		OperationID:   "setCoursePrivate",
-		Method:        nethttp.MethodPost,
-		Path:          "/set-course-private/{id}/{field}",
-		Summary:       "Set one of your company's private fields on a course",
-		Tags:          tags,
-		DefaultStatus: nethttp.StatusNoContent,
+		OperationID: "setCoursePrivate",
+		Method:      nethttp.MethodPost,
+		Path:        "/set-course-private/{id}/{field}",
+		Summary:     "Set one of your company's private fields on a course",
+		Tags:        tags,
 	}, h.setPrivate)
 
 	huma.Register(api, huma.Operation{
@@ -102,21 +96,19 @@ func RegisterRoutes(api huma.API, deps ...any) {
 	}, h.publish)
 
 	huma.Register(api, huma.Operation{
-		OperationID:   "filterCoursesPreflight",
-		Method:        nethttp.MethodOptions,
-		Path:          "/filter-courses",
-		Summary:       "Preflight for filtering courses via QUERY",
-		Tags:          tags,
-		DefaultStatus: nethttp.StatusNoContent,
+		OperationID: "filterCoursesPreflight",
+		Method:      nethttp.MethodOptions,
+		Path:        "/filter-courses",
+		Summary:     "Preflight for filtering courses via QUERY",
+		Tags:        tags,
 	}, h.preflight)
 
 	huma.Register(api, huma.Operation{
-		OperationID:   "getCourseFilterOptionsPreflight",
-		Method:        nethttp.MethodOptions,
-		Path:          "/get-course-filter-options",
-		Summary:       "Preflight for course filter options via QUERY",
-		Tags:          tags,
-		DefaultStatus: nethttp.StatusNoContent,
+		OperationID: "getCourseFilterOptionsPreflight",
+		Method:      nethttp.MethodOptions,
+		Path:        "/get-course-filter-options",
+		Summary:     "Preflight for course filter options via QUERY",
+		Tags:        tags,
 	}, h.preflight)
 
 	// Huma panics on Method: "QUERY", so the data routes go directly on mux.
@@ -131,32 +123,32 @@ func RegisterRoutes(api huma.API, deps ...any) {
 func (h *handler) create(ctx context.Context, in *common.Request[CreateCourseBody]) (*common.Response[CourseResponse], error) {
 	c, err := h.svc.Create(ctx, in.Body.toInput(viewer(in.EnterpriseID)))
 	if err != nil {
-		return nil, toHumaError(err)
+		return nil, err
 	}
-	return &common.Response[CourseResponse]{Body: toResponse(c)}, nil
+	return common.OK(toResponse(c)), nil
 }
 
 func (h *handler) update(ctx context.Context, in *common.RequestWithIDPath[UpdateCourseBody]) (*common.Response[CourseResponse], error) {
 	c, err := h.svc.Update(ctx, in.Body.toInput(viewer(in.EnterpriseID), in.ID))
 	if err != nil {
-		return nil, toHumaError(err)
+		return nil, err
 	}
-	return &common.Response[CourseResponse]{Body: toResponse(c)}, nil
+	return common.OK(toResponse(c)), nil
 }
 
-func (h *handler) delete(ctx context.Context, in *common.RequestWithIDPathOnly) (*common.EmptyResponse, error) {
+func (h *handler) delete(ctx context.Context, in *common.RequestWithIDPathOnly) (*common.Response[common.Empty], error) {
 	if err := h.svc.Delete(ctx, viewer(in.EnterpriseID), in.ID); err != nil {
-		return nil, toHumaError(err)
+		return nil, err
 	}
-	return &common.EmptyResponse{}, nil
+	return common.OK(common.Empty{}), nil
 }
 
 func (h *handler) getByID(ctx context.Context, in *common.RequestWithIDPathOnly) (*common.Response[CourseDetailResponse], error) {
 	c, err := h.svc.Get(ctx, viewer(in.EnterpriseID), in.ID)
 	if err != nil {
-		return nil, toHumaError(err)
+		return nil, err
 	}
-	return &common.Response[CourseDetailResponse]{Body: toDetailResponse(c)}, nil
+	return common.OK(toDetailResponse(c)), nil
 }
 
 func (h *handler) filterQuery(w nethttp.ResponseWriter, r *nethttp.Request) {
@@ -179,30 +171,30 @@ func (h *handler) filterQuery(w nethttp.ResponseWriter, r *nethttp.Request) {
 
 	res, err := h.svc.Search(r.Context(), viewer(in.EnterpriseID), in.Body.toFilter())
 	if err != nil {
-		writeHumaError(h.api, ctx, toHumaError(err))
+		_ = huma.WriteErr(h.api, ctx, nethttp.StatusInternalServerError, "unexpected error occurred", err)
 		return
 	}
-	out := &common.Response[ListCoursesResponse]{Body: toListResponse(res.Items, res.Total, res.Page, res.Limit)}
+	out := common.OK(toListResponse(res.Items, res.Total, res.Page, res.Limit))
 	writeJSON(w, nethttp.StatusOK, out.Body)
 }
 
-func (h *handler) setPrivate(ctx context.Context, in *SetPrivateInput) (*common.EmptyResponse, error) {
+func (h *handler) setPrivate(ctx context.Context, in *SetPrivateInput) (*common.Response[common.Empty], error) {
 	if err := h.svc.SetPrivate(ctx, viewer(in.EnterpriseID), in.ID, in.Field, in.Body.Value); err != nil {
-		return nil, toHumaError(err)
+		return nil, err
 	}
-	return &common.EmptyResponse{}, nil
+	return common.OK(common.Empty{}), nil
 }
 
 func (h *handler) publish(ctx context.Context, in *common.RequestWithIDPathOnly) (*common.Response[CourseResponse], error) {
 	v := viewer(in.EnterpriseID)
 	if err := h.svc.Publish(ctx, v, in.ID); err != nil {
-		return nil, toHumaError(err)
+		return nil, err
 	}
 	c, err := h.svc.Get(ctx, v, in.ID)
 	if err != nil {
-		return nil, toHumaError(err)
+		return nil, err
 	}
-	return &common.Response[CourseResponse]{Body: toResponse(c)}, nil
+	return common.OK(toResponse(c)), nil
 }
 
 func (h *handler) filterOptionsQuery(w nethttp.ResponseWriter, r *nethttp.Request) {
@@ -224,10 +216,10 @@ func (h *handler) filterOptionsQuery(w nethttp.ResponseWriter, r *nethttp.Reques
 
 	levels, streams, err := h.svc.FilterOptions(r.Context(), viewer(in.EnterpriseID), in.Body.University)
 	if err != nil {
-		writeHumaError(h.api, ctx, toHumaError(err))
+		_ = huma.WriteErr(h.api, ctx, nethttp.StatusInternalServerError, "unexpected error occurred", err)
 		return
 	}
-	out := &common.Response[CourseFilterOptionsResponse]{Body: toFilterOptionsResponse(levels, streams)}
+	out := common.OK(toFilterOptionsResponse(levels, streams))
 	writeJSON(w, nethttp.StatusOK, out.Body)
 }
 
@@ -266,27 +258,8 @@ func validateQueryBody(api huma.API, schema *huma.Schema, body any) []error {
 	return res.Errors
 }
 
-func writeHumaError(api huma.API, ctx huma.Context, err error) {
-	var statusErr huma.StatusError
-	if errors.As(err, &statusErr) {
-		_ = huma.WriteErr(api, ctx, statusErr.GetStatus(), statusErr.Error())
-		return
-	}
-	_ = huma.WriteErr(api, ctx, nethttp.StatusInternalServerError, "something went wrong")
-}
-
 func writeJSON(w nethttp.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(body)
-}
-
-// mapping the domain error to HTTP status
-func toHumaError(err error) error {
-	var apiErr *domain.APIError
-	if errors.As(err, &apiErr) {
-		return huma.NewError(apiErr.Code, apiErr.Message)
-	}
-	slog.Error("course request failed", "error", err)
-	return huma.Error500InternalServerError("something went wrong")
 }

@@ -1,12 +1,12 @@
 package university
 
-import "errors"
+import "centralize-directory/packages/common/domainerror"
 
 var (
-	ErrNotFound            = errors.New("university not found")
-	ErrSlugTaken           = errors.New("university slug already in use")
-	ErrDuplicateUniversity = errors.New("university already exists")
-	ErrInvalidStatus       = errors.New("invalid university status")
-	ErrInvalidInput        = errors.New("invalid university input")
-	ErrForbidden           = errors.New("not allowed to modify this university")
+	ErrNotFound            = domainerror.New(404, "UNIVERSITY_NOT_FOUND", "university not found")
+	ErrSlugTaken           = domainerror.New(409, "UNIVERSITY_SLUG_TAKEN", "university slug already in use")
+	ErrDuplicateUniversity = domainerror.New(409, "UNIVERSITY_DUPLICATE", "university already exists")
+	ErrInvalidStatus       = domainerror.New(422, "UNIVERSITY_INVALID_STATUS", "invalid university status")
+	ErrInvalidInput        = domainerror.New(422, "UNIVERSITY_INVALID_INPUT", "invalid university input")
+	ErrForbidden           = domainerror.New(403, "UNIVERSITY_FORBIDDEN", "you are not allowed to change this university")
 )

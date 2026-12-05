@@ -8,6 +8,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	countryservice "centralize-directory/apps/app_directory/service/country_service"
+	"centralize-directory/packages/common"
 )
 
 type listInput struct {
@@ -28,13 +29,8 @@ type countryPagination struct {
 }
 
 type listResponse struct {
-	Success    bool                     `json:"success"`
-	Data       []countryservice.Country `json:"data"`
+	Items      []countryservice.Country `json:"items"`
 	Pagination countryPagination        `json:"pagination"`
-}
-
-type listOutput struct {
-	Body listResponse
 }
 
 // RegisterRoutes exposes the cached country data through the application API.
@@ -45,12 +41,12 @@ func RegisterRoutes(api huma.API, service *countryservice.Service) {
 		Path:        "/countries",
 		Summary:     "Get countries from the country service",
 		Tags:        []string{"Country"},
-	}, func(ctx context.Context, input *listInput) (*listOutput, error) {
+	}, func(ctx context.Context, input *listInput) (*common.Response[listResponse], error) {
 		countries, err := service.List(ctx)
 		if err != nil {
 			return nil, huma.Error502BadGateway("country service is unavailable")
 		}
-		return &listOutput{Body: filterCountries(countries, input)}, nil
+		return common.OK(filterCountries(countries, input)), nil
 	})
 }
 
@@ -97,8 +93,7 @@ func filterCountries(countries []countryservice.Country, input *listInput) listR
 	}
 	items := append([]countryservice.Country(nil), filtered[start:end]...)
 	return listResponse{
-		Success: true,
-		Data:    items,
+		Items: items,
 		Pagination: countryPagination{
 			Page:       page,
 			Limit:      limit,

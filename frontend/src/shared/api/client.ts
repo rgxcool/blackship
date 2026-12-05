@@ -1,5 +1,7 @@
 /* import { getToken, login } from '@/shared/auth'; */
 
+import { unwrapEnvelopeResponse } from '@/shared/api/envelope';
+
 const BASE_URL = import.meta.env.VITE_API_URL ?? '';
 const ENTERPRISE_ID = import.meta.env.VITE_ENTERPRISE_ID?.trim();
 
@@ -17,7 +19,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   if (token) headers.set('Authorization', `Bearer ${token}`);
   */
 
-  const res = await fetch(`${BASE_URL}${path}`, { ...init, headers });
+  const res = await unwrapEnvelopeResponse(await fetch(`${BASE_URL}${path}`, { ...init, headers }));
   /* if (res.status === 401) login(); */
   if (!res.ok) {
     const responseText = await res.text();
@@ -25,11 +27,12 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     try {
       const payload: unknown = JSON.parse(responseText);
       if (payload && typeof payload === 'object') {
-        const error = payload as { detail?: unknown; message?: unknown; errors?: unknown };
+        const error = payload as { detail?: unknown; message?: unknown; errors?: unknown; details?: unknown };
         const messages = [error.detail, error.message]
           .filter((message): message is string => typeof message === 'string' && message.length > 0);
-        if (Array.isArray(error.errors)) {
-          for (const item of error.errors) {
+        for (const list of [error.errors, error.details]) {
+          if (!Array.isArray(list)) continue;
+          for (const item of list) {
             if (item && typeof item === 'object' && 'message' in item && typeof item.message === 'string') {
               messages.push(item.message);
             }
