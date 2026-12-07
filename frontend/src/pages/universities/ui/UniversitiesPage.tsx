@@ -17,7 +17,6 @@ import {
   ClearableSearchInput,
   DataTable,
   SearchBar,
-  TableCard,
   type DataTableColumn,
 } from "@/shared/ui";
 
