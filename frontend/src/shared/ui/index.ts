@@ -13,3 +13,5 @@ export { SearchableSelect } from './SearchableSelect';
 export { SearchBar } from './SearchBar';
 export type { SearchBarProps } from './SearchBar';
 export { RecordViewer } from './RecordViewer';
+export { DataTable, type DataTableColumn } from './DataTable';
+export { TableCard } from './TableCard';

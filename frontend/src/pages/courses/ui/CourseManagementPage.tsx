@@ -273,7 +273,7 @@ export function CourseManagementPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1120px] border-collapse text-left text-sm">
                 <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  <tr><th className="px-5 py-3">Course</th><th className="px-4 py-3">University</th><th className="px-4 py-3">Country</th><th className="px-4 py-3">Partner</th><th className="px-4 py-3">Version</th><th className="px-4 py-3">Updated at</th><th className="px-4 py-3">Type / category</th><th className="px-4 py-3">Status</th><th className="px-5 py-3 text-right">Action</th></tr>
+                  <tr><th className="px-5 py-3">Course</th><th className="px-4 py-3">University</th><th className="px-4 py-3">Country</th><th className="px-4 py-3">Partner</th>{/* <th className="px-4 py-3">Version</th> */}<th className="px-4 py-3">Updated at</th><th className="px-4 py-3">Type / category</th><th className="px-4 py-3">Status</th><th className="px-5 py-3 text-right">Action</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {visibleItems.map((course) => {
@@ -288,7 +288,7 @@ export function CourseManagementPage() {
                         <td className="px-4 py-4 font-medium text-slate-700">{university?.name || course.university_id}</td>
                         <td className="px-4 py-4 text-slate-600">{country}</td>
                         <td className="px-4 py-4">{partner ? <Badge variant="primary" dotColor="#6366f1">{partner}</Badge> : <span className="text-slate-400">—</span>}</td>
-                        <td className="px-4 py-4">{version ? <Badge variant="outline">v{version}</Badge> : <span className="text-slate-400">—</span>}</td>
+                        {/* <td className="px-4 py-4">{version ? <Badge variant="outline">v{version}</Badge> : <span className="text-slate-400">—</span>}</td> */}
                         <td className="px-4 py-4 text-slate-600">{formatDateTime(course.updated_at)}</td>
                         <td className="px-4 py-4 text-slate-600">{course.level || course.degree || course.stream || '—'}</td>
                         <td className="px-4 py-4"><Badge variant={statusVariant(course.status)}>{course.status || 'Unknown'}</Badge></td>
