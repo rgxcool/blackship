@@ -14,13 +14,13 @@ import {
 import {
   Badge,
   Button,
-  ClearableSearchInput,
+  Combobox,
   DataTable,
   SearchBar,
   type DataTableColumn,
 } from "@/shared/ui";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 8;
 
 function partnerName(university: UniversitySummary): string {
   return (
@@ -29,14 +29,6 @@ function partnerName(university: UniversitySummary): string {
       ? "Asterconsult"
       : "")
   );
-}
-
-function updatedVersion(university: UniversitySummary): string {
-  const record = university as UniversitySummary & Record<string, unknown>;
-  const version = record.updated_version ?? record.updatedVersion;
-  return version === undefined || version === null || version === ""
-    ? ""
-    : String(version);
 }
 
 export function UniversitiesPage() {
@@ -152,6 +144,7 @@ export function UniversitiesPage() {
     universitiesQuery.error instanceof Error
       ? universitiesQuery.error.message
       : "The university list could not be loaded.";
+
   const columns: DataTableColumn<UniversitySummary>[] = [
     {
       key: "university",
@@ -278,26 +271,17 @@ export function UniversitiesPage() {
         />
         <div className="max-w-md text-xs font-medium text-slate-600">
           <label htmlFor="university-partner-filter">Filter by partner</label>
-          <ClearableSearchInput
+          <Combobox
             id="university-partner-filter"
-            list="management-partner-suggestions"
             value={partnerQuery}
+            options={partnerOptions}
             placeholder="Enter a partner name"
-            clearLabel="Clear partner search"
+            clearLabel="Clear partner filter"
             onChange={(value) => {
               setPartnerQuery(value);
               setPage(1);
             }}
-            onClear={() => {
-              setPartnerQuery("");
-              setPage(1);
-            }}
           />
-          <datalist id="management-partner-suggestions">
-            {partnerOptions.map((partner) => (
-              <option key={partner} value={partner} />
-            ))}
-          </datalist>
         </div>
 
         {universitiesQuery.isPending ? (

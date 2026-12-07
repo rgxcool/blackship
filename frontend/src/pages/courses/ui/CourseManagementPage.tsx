@@ -17,27 +17,19 @@ import {
 import {
   Badge,
   Button,
-  ClearableSearchInput,
+  Combobox,
   DataTable,
   SearchBar,
   type DataTableColumn,
 } from "@/shared/ui";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 8;
 
 type CourseResults = {
   items: CourseRecord[];
   total: number;
   hasNext: boolean;
 };
-
-function versionFor(course: CourseRecord): string {
-  const record = course as CourseRecord & Record<string, unknown>;
-  const version = record.updated_version ?? record.updatedVersion;
-  return version === undefined || version === null || version === ""
-    ? ""
-    : String(version);
-}
 
 export function CourseManagementPage() {
   const [query, setQuery] = useState("");
@@ -117,6 +109,17 @@ export function CourseManagementPage() {
     ],
     [universitiesQuery.data],
   );
+  const universityOptions = useMemo(
+    () =>
+      [
+        ...new Set(
+          (universitiesQuery.data ?? [])
+            .map((university) => university.name.trim())
+            .filter(Boolean),
+        ),
+      ].sort((a, b) => a.localeCompare(b)),
+    [universitiesQuery.data],
+  );
 
   const coursesQuery = useQuery({
     queryKey: [
@@ -155,12 +158,7 @@ export function CourseManagementPage() {
 
       const courseGroups = await Promise.all(
         universityNames.map((university) =>
-          fetchAllCoursesByFilters(
-            {
-              university,
-            },
-            signal,
-          ),
+          fetchAllCoursesByFilters({ university }, signal),
         ),
       );
       const unique = new Map<string, CourseRecord>();
@@ -239,15 +237,12 @@ export function CourseManagementPage() {
   }, [countriesQuery.data]);
 
   const allItems = coursesQuery.data?.items ?? [];
-  const currentPageItems = hasActiveFilters
-    ? allItems.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-    : allItems;
   const total = coursesQuery.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const visibleItems = hasActiveFilters
     ? allItems.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
-    : currentPageItems;
+    : allItems;
   const errorMessage =
     coursesQuery.error instanceof Error
       ? coursesQuery.error.message
@@ -265,6 +260,7 @@ export function CourseManagementPage() {
     setUniversityQuery("");
     setPage(1);
   };
+
   const columns: DataTableColumn<CourseRecord>[] = [
     {
       key: "course",
@@ -400,40 +396,28 @@ export function CourseManagementPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
             <div className="block text-xs font-medium text-slate-600">
               <label htmlFor="course-partner-filter">Partner</label>
-              <ClearableSearchInput
+              <Combobox
                 id="course-partner-filter"
-                list="management-partner-suggestions"
                 value={partnerQuery}
+                options={partnerOptions}
                 placeholder="Search by partner"
-                clearLabel="Clear partner search"
+                clearLabel="Clear partner filter"
                 onChange={(value) => {
                   setPartnerQuery(value);
                   setPage(1);
                 }}
-                onClear={() => {
-                  setPartnerQuery("");
-                  setPage(1);
-                }}
               />
-              <datalist id="management-partner-suggestions">
-                {partnerOptions.map((partner) => (
-                  <option key={partner} value={partner} />
-                ))}
-              </datalist>
             </div>
             <div className="block text-xs font-medium text-slate-600">
               <label htmlFor="course-university-filter">University</label>
-              <ClearableSearchInput
+              <Combobox
                 id="course-university-filter"
                 value={universityQuery}
+                options={universityOptions}
                 placeholder="Search by university"
                 clearLabel="Clear university filter"
                 onChange={(value) => {
                   setUniversityQuery(value);
-                  setPage(1);
-                }}
-                onClear={() => {
-                  setUniversityQuery("");
                   setPage(1);
                 }}
               />
@@ -447,7 +431,7 @@ export function CourseManagementPage() {
               Clear filters
             </Button>
           </div>
-          {appliedSearch || appliedPartnerSearch || appliedUniversitySearch ? (
+          {hasActiveFilters ? (
             <p className="mb-0 mt-3 text-xs text-slate-500">
               Matching{" "}
               {[
