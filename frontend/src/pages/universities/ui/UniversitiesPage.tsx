@@ -21,7 +21,7 @@ import {
   type DataTableColumn,
 } from "@/shared/ui";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 function partnerName(university: UniversitySummary): string {
   return (
@@ -338,7 +338,11 @@ export function UniversitiesPage() {
             </p>
           </div>
         ) : (
-          <TableCard
+          <DataTable
+            columns={columns}
+            rows={pageItems}
+            getRowKey={(university) => university.id}
+            minWidth={980}
             ariaLabel="University results"
             summary={
               <>
@@ -352,14 +356,7 @@ export function UniversitiesPage() {
             page={currentPage}
             pageCount={pageCount}
             onPageChange={setPage}
-          >
-            <DataTable
-              columns={columns}
-              rows={pageItems}
-              getRowKey={(university) => university.id}
-              minWidth={980}
-            />
-          </TableCard>
+          />
         )}
       </div>
     </main>

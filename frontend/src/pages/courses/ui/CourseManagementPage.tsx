@@ -24,7 +24,7 @@ import {
   type DataTableColumn,
 } from "@/shared/ui";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 type CourseResults = {
   items: CourseRecord[];
@@ -383,7 +383,7 @@ export function CourseManagementPage() {
           </div>
         </div>
 
-                <SearchBar
+        <SearchBar
           query={query}
           onQueryChange={(value) => {
             setQuery(value);
@@ -511,7 +511,11 @@ export function CourseManagementPage() {
             </p>
           </div>
         ) : (
-          <TableCard
+          <DataTable
+            columns={columns}
+            rows={visibleItems}
+            getRowKey={(course) => course.id}
+            minWidth={1120}
             ariaLabel="Course results"
             summary={
               <>
@@ -523,17 +527,9 @@ export function CourseManagementPage() {
             page={currentPage}
             pageCount={pageCount}
             onPageChange={setPage}
-          >
-            <DataTable
-              columns={columns}
-              rows={visibleItems}
-              getRowKey={(course) => course.id}
-              minWidth={1120}
-            />
-          </TableCard>
+          />
         )}
       </div>
     </main>
   );
 }
-
