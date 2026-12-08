@@ -1,31 +1,8 @@
 -- Transform the staged legacy dumps into the current application schema.
---
--- Prerequisites:
---   1. `01_create_staging.sql` has been run (schema `legacy_import`).
---   2. `as__universities.sql` and `as__courses.sql` have been loaded into
---      `legacy_import.as__universities` / `legacy_import.as__courses`.
---
--- Safety properties:
---   * Everything runs in one transaction. Any guard failure rolls the whole
---     import back.
---   * Only `legacy_import.*` is written outside the application tables.
---   * Application tables are only ever INSERTed into. No UPDATE, DELETE,
---     TRUNCATE or DROP is issued against them.
---   * Inserts are idempotent: legacy IDs are preserved and `ON CONFLICT DO
---     NOTHING` makes a second run a no-op.
---   * Rows that already exist with the same ID but a different origin abort the
---     import instead of silently borrowing/overwriting the row.
---
--- The staging tables are intentionally left in place so `03_verify.sql` can
--- compare source and target. Run `04_cleanup.sql` when done inspecting.
+
 
 BEGIN;
 
--- ---------------------------------------------------------------------------
--- Helpers (session-local, removed automatically when the session ends)
--- ---------------------------------------------------------------------------
-
--- Accepts either an ISO-3 code or a country name found in the legacy dumps.
 CREATE OR REPLACE FUNCTION pg_temp.norm_country(v text) RETURNS text
 LANGUAGE sql IMMUTABLE AS $$
     SELECT CASE lower(btrim(coalesce(v, '')))
@@ -103,8 +80,6 @@ BEGIN
 END;
 $$;
 
--- Enterprise-keyed private JSON helpers. Empty source values do not create a
--- misleading map entry; booleans always do (false is a real value).
 CREATE OR REPLACE FUNCTION pg_temp.map_obj(inst text, j jsonb) RETURNS jsonb
 LANGUAGE sql IMMUTABLE AS $$
     SELECT CASE
@@ -450,11 +425,7 @@ WHERE institution_id IS NOT NULL
 ON CONFLICT (enterprise_id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
--- 5. Collision guards
---
--- Legacy IDs are preserved. If an application row already uses the same ID but
--- was not produced by this import, abort: skipping it would attach the legacy
--- courses to a completely different university/course.
+-- 5. Collision guard
 -- ---------------------------------------------------------------------------
 
 DO $$
@@ -558,8 +529,6 @@ SELECT
     )),
     COALESCE(u.properties_j, '{}'::jsonb),
     -- The application models ownership_type as direct/dependent. The legacy
-    -- institution ownership (Public/Private/Community) stays untouched inside
-    -- the profile map, while the agreement setup supplies the target value.
     pg_temp.map_text(u.institution_id,
         CASE lower(COALESCE(u.agreement_j->>'agreement_setup_id', ''))
             WHEN 'direct'   THEN 'direct'

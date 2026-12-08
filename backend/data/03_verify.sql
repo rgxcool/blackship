@@ -1,9 +1,5 @@
 -- Post-import verification and report.
 --
--- Run after `02_transform_courses.sql` committed. Reads the still-present
--- staging tables and the snapshot taken by the transform. It prints a report
--- and then fails (non-zero exit under `psql -v ON_ERROR_STOP=1`) if any
--- critical invariant is broken.
 
 \pset pager off
 \echo '=== 1. Source vs imported counts ==='

@@ -1,20 +1,4 @@
 -- Staging tables for the legacy dumps.
---
--- The dumps were produced with `INSERT INTO "as__..." (...) VALUES ...`, so
--- psql needs tables with those exact names and columns before the files can be
--- loaded.
---
--- The staging tables live in a separate schema, `legacy_import`, so this
--- import can never replace or alter a public application table, even if a
--- table with the same name already exists there.
---
--- Every column is text on purpose:
---   * the dumps mix quoted strings, bare numbers and NULL for the same column;
---   * PostgreSQL can coerce bare literals into a text column;
---   * the real types (timestamptz, integer, boolean, jsonb) are applied in
---     02_transform_courses.sql, where bad values can be handled explicitly.
---
--- Run this file, then load the dumps, then run 02_transform_courses.sql.
 
 CREATE SCHEMA IF NOT EXISTS legacy_import;
 

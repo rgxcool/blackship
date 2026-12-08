@@ -1,23 +1,4 @@
 #!/usr/bin/env bash
-# Import the legacy as__universities / as__courses dumps into the current schema.
-#
-# Usage:
-#   ./import_as_courses.sh [universities-dump] [courses-dump]
-#
-# Safety:
-#   * The dumps are loaded into the isolated `legacy_import` schema, never into
-#     `public`, so no application table is replaced.
-#   * Application tables are only INSERTed into (ON CONFLICT DO NOTHING).
-#   * The transform runs in a transaction and verifies the result before commit.
-#   * `03_verify.sql` checks source/target counts, associations, JSON shapes and
-#     that every pre-existing row is untouched.
-#
-# It uses psql when DATABASE_URL is set and psql is installed, otherwise it
-# falls back to the Postgres container from docker-compose.yml (the same
-# behaviour as seed/seed.sh).
-#
-# Staging stays in place after the run so the report can be inspected. Remove
-# it with: psql ... -f data/04_cleanup.sql
 set -euo pipefail
 
 cd "$(dirname "$0")"
