@@ -151,6 +151,9 @@ func (r *UniversityRepository) List(ctx context.Context, enterpriseID string, f 
 	if len(f.OwnerRegistryIDs) > 0 {
 		q = q.Where("created_by_enterprise_id IN (SELECT enterprise_id FROM enterprise WHERE god_registry_id IN ?)", f.OwnerRegistryIDs)
 	}
+	if len(f.ExcludeOwnerRegistryIDs) > 0 {
+		q = q.Where("(created_by_enterprise_id IS NULL OR created_by_enterprise_id NOT IN (SELECT enterprise_id FROM enterprise WHERE god_registry_id IN ?))", f.ExcludeOwnerRegistryIDs)
+	}
 	if f.Agreement != "" {
 		q = q.Where("EXISTS (SELECT 1 FROM jsonb_each_text(agreement_type) a WHERE a.value = ?)", f.Agreement)
 	}
