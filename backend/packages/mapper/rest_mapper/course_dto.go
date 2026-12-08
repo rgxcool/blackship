@@ -98,6 +98,12 @@ type CourseDetailUniversity struct {
 // CourseDetailResponse is the full details view of a single course: every
 // scalar column, all jsonb sections and the caller's private slice, plus the
 // owning university reference. It embeds CourseResponse so the JSON is flat.
+type GetCourseByIDRequest struct {
+	common.EnterpriseHeader
+	ID             string `path:"id" maxLength:"16"`
+	DetailsOfOwner bool   `query:"details_of_owner" doc:"Return the owner's private fields instead of the caller's"`
+}
+
 type CourseDetailResponse struct {
 	CourseResponse
 	University CourseDetailUniversity `json:"university"`

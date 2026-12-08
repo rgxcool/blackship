@@ -36,7 +36,7 @@ type EnterpriseDetailsPayload struct {
 	CounsellingTerritories []string         `json:"counselling_territories,omitempty"`
 	Contacts               []map[string]any `json:"contacts,omitempty"`
 	Admission              map[string]any   `json:"admission,omitempty"`
-	Intakes                map[string]any   `json:"intakes,omitempty"`
+	Intakes                any              `json:"intakes,omitempty"`
 	Profile                map[string]any   `json:"profile,omitempty"`
 	Contract               map[string]any   `json:"contract,omitempty"`
 	Documents              map[string]any   `json:"documents,omitempty"`
@@ -85,7 +85,8 @@ type GetUniversityByIDRequest struct {
 
 type GetUniversityBySlugRequest struct {
 	common.EnterpriseHeader
-	Slug string `query:"slug" required:"true" minLength:"1" maxLength:"255" doc:"Old slugs still work"`
+	Slug           string `query:"slug" required:"true" minLength:"1" maxLength:"255" doc:"Old slugs still work"`
+	DetailsOfOwner bool   `query:"details_of_owner" doc:"Return the owner's details instead of the caller's"`
 }
 
 type FilterUniversityRequest struct {

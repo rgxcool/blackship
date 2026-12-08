@@ -33,7 +33,7 @@ type EnterpriseDetails struct {
 	CounsellingTerritories []string
 	Contacts               []map[string]any
 	Admission              map[string]any
-	Intakes                map[string]any
+	Intakes                any
 	Profile                map[string]any
 	Contract               map[string]any
 	Documents              map[string]any
