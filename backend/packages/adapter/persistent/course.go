@@ -437,7 +437,12 @@ func (r *CourseRepository) Insert(ctx context.Context, c *models.Course, slug st
 	sql := "INSERT INTO course (" + strings.Join(cols, ", ") + ") VALUES (" +
 		strings.Join(ph, ", ") + ") RETURNING course_id, created_at, updated_at, updated_version"
 
-	return mapError(r.pool.QueryRow(ctx, sql, vals...).Scan(&c.ID, &c.CreatedAt, &c.UpdatedAt, &c.UpdatedVersion))
+	return mapError(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, sql, vals...).Scan(&c.ID, &c.CreatedAt, &c.UpdatedAt, &c.UpdatedVersion); err != nil {
+			return err
+		}
+		return pgxLog(ctx, tx, "course", c.ID, actionCreate, nil, c.CreatedByEnterpriseID, c.IsAsterconsult)
+	}))
 }
 
 func (r *CourseRepository) Update(ctx context.Context, v models.Viewer, c *models.Course) error {
@@ -455,8 +460,18 @@ func (r *CourseRepository) Update(ctx context.Context, v models.Viewer, c *model
 		set[i] = col + " = " + ph[i]
 	}
 	sql := "UPDATE course SET " + strings.Join(set, ", ") + ", updated_version = updated_version + 1, updated_at = now()" +
-		fmt.Sprintf(" WHERE course_id = $%d AND (created_by_enterprise_id = $%d OR $%d) RETURNING updated_version", idPos, ownerPos, ownerPos)
-	return mapError(r.pool.QueryRow(ctx, sql, args...).Scan(&c.UpdatedVersion))
+		fmt.Sprintf(" WHERE course_id = $%d AND (created_by_enterprise_id = $%d OR $%d) RETURNING updated_version", idPos, ownerPos, ownerPos+1)
+	return mapError(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		old, err := pgxSnapshot(ctx, tx, "course", c.ID)
+		if err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, sql, args...).Scan(&c.UpdatedVersion); err != nil {
+			return err
+		}
+		return pgxLog(ctx, tx, "course", c.ID, actionUpdate, old, v.EnterpriseID, v.IsPlatform)
+	}))
+
 }
 
 func (r *CourseRepository) SetPrivate(ctx context.Context, v models.Viewer, id, field string, value json.RawMessage) error {
@@ -471,38 +486,35 @@ func (r *CourseRepository) SetPrivate(ctx context.Context, v models.Viewer, id, 
 			"WHERE course_id = $3 AND (created_by_enterprise_id = $1 OR $4)",
 		field, field,
 	)
-	ct, err := r.pool.Exec(ctx, sql, v.EnterpriseID, []byte(value), id, v.IsPlatform)
-	if err != nil {
-		return mapError(err)
-	}
-	if ct.RowsAffected() == 0 {
-		return domainerror.ErrCourseNotFound
-	}
-	return nil
+	return r.execAndLog(ctx, v, id, actionUpdate, sql, v.EnterpriseID, []byte(value), id, v.IsPlatform)
+
 }
 
 func (r *CourseRepository) Publish(ctx context.Context, v models.Viewer, id string) error {
 	sql := "UPDATE course SET status = 'PUBLISHED', updated_version = updated_version + 1, updated_at = now() " +
 		"WHERE course_id = $1 AND deleted_at IS NULL AND (created_by_enterprise_id = $2 OR $3)"
-	ct, err := r.pool.Exec(ctx, sql, id, v.EnterpriseID, v.IsPlatform)
-	if err != nil {
-		return mapError(err)
-	}
-	if ct.RowsAffected() == 0 {
-		return domainerror.ErrCourseNotFound
-	}
-	return nil
+	return r.execAndLog(ctx, v, id, actionUpdate, sql, id, v.EnterpriseID, v.IsPlatform)
+
 }
 
 func (r *CourseRepository) SoftDelete(ctx context.Context, v models.Viewer, id string) error {
 	sql := "UPDATE course SET deleted_at = now(), updated_version = updated_version + 1, updated_at = now() " +
 		"WHERE course_id = $1 AND created_by_enterprise_id = $2 AND deleted_at IS NULL"
-	ct, err := r.pool.Exec(ctx, sql, id, v.EnterpriseID)
-	if err != nil {
-		return mapError(err)
-	}
-	if ct.RowsAffected() == 0 {
-		return domainerror.ErrCourseNotFound
-	}
-	return nil
+	return r.execAndLog(ctx, v, id, actionDelete, sql, id, v.EnterpriseID)
+}
+func (r *CourseRepository) execAndLog(ctx context.Context, v models.Viewer, id, action, query string, args ...any) error {
+	return mapError(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		old, err := pgxSnapshot(ctx, tx, "course", id)
+		if err != nil {
+			return err
+		}
+		ct, err := tx.Exec(ctx, query, args...)
+		if err != nil {
+			return err
+		}
+		if ct.RowsAffected() == 0 {
+			return domainerror.ErrCourseNotFound
+		}
+		return pgxLog(ctx, tx, "course", id, action, old, v.EnterpriseID, v.IsPlatform)
+	}))
 }
