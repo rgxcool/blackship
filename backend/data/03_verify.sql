@@ -5,7 +5,7 @@
 \echo '=== 1. Source vs imported counts ==='
 SELECT 'universities' AS entity,
        (SELECT count(*) FROM legacy_import.as__universities) AS source_rows,
-       (SELECT count(*) FROM university WHERE match_key LIKE 'legacy:%') AS imported_rows
+       (SELECT count(*) FROM university WHERE created_by_enterprise_id IN (SELECT enterprise_id FROM enterprise WHERE slug LIKE 'legacy-institution-%')) AS imported_rows
 UNION ALL
 SELECT 'courses',
        (SELECT count(*) FROM legacy_import.as__courses),
@@ -38,7 +38,7 @@ WHERE x.course_metadata->>'source_table' = 'as__courses'
 \echo '=== 5. Required fields and foreign keys ==='
 SELECT
     (SELECT count(*) FROM university x
-      WHERE x.match_key LIKE 'legacy:%'
+      WHERE x.created_by_enterprise_id IN (SELECT enterprise_id FROM enterprise WHERE slug LIKE 'legacy-institution-%')
         AND (NULLIF(btrim(x.name), '') IS NULL
              OR NULLIF(btrim(x.slug), '') IS NULL
              OR NULLIF(btrim(x.match_key), '') IS NULL
@@ -51,7 +51,7 @@ SELECT
              OR x.created_by_enterprise_id IS NULL)) AS bad_courses,
     (SELECT count(*) FROM university x
       LEFT JOIN country c ON c.country_iso = x.country_iso
-      WHERE x.match_key LIKE 'legacy:%' AND c.country_iso IS NULL) AS universities_without_country,
+      WHERE x.created_by_enterprise_id IN (SELECT enterprise_id FROM enterprise WHERE slug LIKE 'legacy-institution-%') AND c.country_iso IS NULL) AS universities_without_country,
     (SELECT count(*) FROM course x
       LEFT JOIN enterprise e ON e.enterprise_id = x.created_by_enterprise_id
       WHERE x.course_metadata->>'source_table' = 'as__courses'
@@ -90,7 +90,7 @@ WHERE x.course_metadata->>'source_table' = 'as__courses';
 \echo '=== 9. Status distribution (informational) ==='
 SELECT 'university' AS entity, x.status, count(*)
 FROM university x
-WHERE x.match_key LIKE 'legacy:%'
+WHERE x.created_by_enterprise_id IN (SELECT enterprise_id FROM enterprise WHERE slug LIKE 'legacy-institution-%')
 GROUP BY x.status
 UNION ALL
 SELECT 'course', x.status, count(*)
@@ -138,7 +138,7 @@ FROM country c
 WHERE c.country_iso IN (
     SELECT DISTINCT u.country_iso
     FROM university u
-    WHERE u.match_key LIKE 'legacy:%'
+    WHERE u.created_by_enterprise_id IN (SELECT enterprise_id FROM enterprise WHERE slug LIKE 'legacy-institution-%')
 )
 ORDER BY 1, 2;
 
@@ -184,7 +184,7 @@ BEGIN
 
     SELECT count(*) INTO empty_u
     FROM university x
-    WHERE x.match_key LIKE 'legacy:%'
+    WHERE x.created_by_enterprise_id IN (SELECT enterprise_id FROM enterprise WHERE slug LIKE 'legacy-institution-%')
       AND (NULLIF(btrim(x.name), '') IS NULL
            OR NULLIF(btrim(x.slug), '') IS NULL
            OR x.country_iso IS NULL);
@@ -200,7 +200,7 @@ BEGIN
     SELECT count(*) INTO orphan_country
     FROM university x
     LEFT JOIN country c ON c.country_iso = x.country_iso
-    WHERE x.match_key LIKE 'legacy:%' AND c.country_iso IS NULL;
+    WHERE x.created_by_enterprise_id IN (SELECT enterprise_id FROM enterprise WHERE slug LIKE 'legacy-institution-%') AND c.country_iso IS NULL;
 
     SELECT count(*) INTO orphan_enterprise
     FROM course x
