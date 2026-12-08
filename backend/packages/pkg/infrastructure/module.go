@@ -12,7 +12,7 @@ import (
 var Module = fx.Module("infrastructure",
 	fx.Provide(
 		config.Load,
-		logger.New,
+		logger.NewWithDB,
 		database.NewPostgres,
 		database.NewGorm,
 		server.NewMux,

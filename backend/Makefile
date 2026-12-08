@@ -45,8 +45,11 @@ seed-reset:
 psql:
 	docker exec -it $(DB_CONTAINER) psql -U $(DB_USER) -d $(DB_NAME)
 
-.PHONY: logs log-changes
+.PHONY: logs log-changes app-logs
 logs:
 	@sh logs.sh
 log-changes:
 	@sh logs.sh changes
+# Application logs by level. Example: make app-logs LEVEL=ERROR LIMIT=50
+app-logs:
+	@sh logs.sh app
