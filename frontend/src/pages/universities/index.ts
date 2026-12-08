@@ -1,1 +1,5 @@
-export { UniversitiesPage, UniversityDetailPage, UniversityAddEditPage } from "./ui";
+export {
+  UniversitiesPage,
+  UniversityDetailPage,
+  UniversityAddEditPage,
+} from "./ui";
