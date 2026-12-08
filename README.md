@@ -53,8 +53,18 @@ cd backend
 cp .env.example .env
 docker compose up -d        # Postgres and Redis
 # apply the schema with Atlas (see atlas.hcl)
+
 make run                    # go run ./apps/app_directory/cmd app:serve
-# make seed / go run ./apps/app_directory/cmd seed:run
+
+# make seed / go run ./apps/app_directory/cmd seed:runs 
+
+
+make import-legacy   #  Run the import  data migrate (safe to repeat).
+
+make logs     # for  the db operation log 
+make app-logs                          # latest 20  for the  system log 
+make app-logs LEVEL=ERROR LIMIT=50     # errors only
+make app-logs LEVEL=WARN MSG=course    # warn and above, message contains "course"
 ```
 
 Frontend:
