@@ -44,3 +44,9 @@ seed-reset:
 # Open a psql shell in the Postgres container.
 psql:
 	docker exec -it $(DB_CONTAINER) psql -U $(DB_USER) -d $(DB_NAME)
+
+.PHONY: logs log-changes
+logs:
+	@sh logs.sh
+log-changes:
+	@sh logs.sh changes
