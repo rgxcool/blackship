@@ -148,6 +148,9 @@ func (r *UniversityRepository) List(ctx context.Context, enterpriseID string, f 
 	if f.OwnershipType != "" {
 		q = q.Where("ownership_type ->> ? = ?", enterpriseID, f.OwnershipType)
 	}
+	if f.Agreement != "" {
+		q = q.Where("EXISTS (SELECT 1 FROM jsonb_each_text(agreement_type) a WHERE a.value = ?)", f.Agreement)
+	}
 
 	q = q.Session(&gorm.Session{}) // safe to reuse for both count and find
 

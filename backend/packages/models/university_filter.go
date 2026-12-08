@@ -8,6 +8,7 @@ type UniversityListFilter struct {
 	City           string
 	IsAsterconsult *bool
 	OwnershipType  string
+	Agreement      string
 	Page           int
 	PageSize       int
 }

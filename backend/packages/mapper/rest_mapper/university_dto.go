@@ -97,6 +97,7 @@ type FilterUniversityRequest struct {
 	City           string `query:"city" doc:"Campus city"`
 	IsAsterconsult string `query:"is_asterconsult" enum:"true,false"`
 	OwnershipType  string `query:"ownership_type" enum:"dependent,direct"`
+	Agreement      string `query:"agreement" enum:"direct,indirect" doc:"Only universities with this agreement type"`
 	Page           int    `query:"page" default:"1" minimum:"1"`
 	PageSize       int    `query:"page_size" default:"20" minimum:"1" maximum:"100"`
 }
@@ -161,6 +162,7 @@ func (r *FilterUniversityRequest) ToInput() models.UniversityListFilter {
 		State:          r.State,
 		City:           r.City,
 		OwnershipType:  r.OwnershipType,
+		Agreement:      r.Agreement,
 		Page:           r.Page,
 		PageSize:       r.PageSize,
 	}
