@@ -1,6 +1,7 @@
 CREATE TABLE university (
     university_id                  varchar(16) PRIMARY KEY DEFAULT left(replace(gen_random_uuid()::text, '-', ''), 16),
-    created_by_enterprise_id       varchar(16) NOT NULL REFERENCES enterprise (enterprise_id),
+    created_by_enterprise_id       varchar(16) REFERENCES enterprise (enterprise_id),
+    created_by_enterprise_name     text NOT NULL DEFAULT '',
     country_iso                    varchar(3) NOT NULL REFERENCES country (country_iso),
     is_asterconsult                boolean NOT NULL DEFAULT false,
     name                           text NOT NULL,
@@ -50,7 +51,12 @@ CREATE TABLE university (
 
     created_at                     timestamptz NOT NULL DEFAULT now(),
     updated_at                     timestamptz NOT NULL DEFAULT now(),
-    deleted_at                     timestamptz
+    updated_version                bigint NOT NULL DEFAULT 1,
+    deleted_at                     timestamptz,
+    CONSTRAINT university_owner_check CHECK (
+        (is_asterconsult AND created_by_enterprise_id IS NULL)
+        OR (NOT is_asterconsult AND created_by_enterprise_id IS NOT NULL)
+    )
 );
 
 CREATE UNIQUE INDEX university_slug_key
@@ -79,3 +85,4 @@ CREATE TABLE university_slug_alias (
 
 CREATE INDEX university_slug_alias_university_id_idx
     ON university_slug_alias (university_id);
+

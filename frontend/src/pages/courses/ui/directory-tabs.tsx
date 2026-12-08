@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { directoryTabs } from "../model/course-directory.mock";
+import { directoryTabs } from "@/pages/courses/model/course-directory.mock";
 
 export function DirectoryTabs() {
   const [activeTab, setActiveTab] = useState("Courses");

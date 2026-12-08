@@ -1,7 +1,7 @@
 CREATE TABLE course (
     course_id                  varchar(16) PRIMARY KEY DEFAULT left(replace(gen_random_uuid()::text, '-', ''), 16),
     university_id              varchar(16) NOT NULL REFERENCES university (university_id),
-    created_by_enterprise_id   varchar(16) NOT NULL REFERENCES enterprise (enterprise_id),
+    created_by_enterprise_id   varchar(16) NULL REFERENCES enterprise (enterprise_id),
     is_asterconsult            boolean NOT NULL DEFAULT false,
     course_name                text NOT NULL,
     course_code                text,
@@ -55,7 +55,12 @@ CREATE TABLE course (
 
     created_at                 timestamptz NOT NULL DEFAULT now(),
     updated_at                 timestamptz NOT NULL DEFAULT now(),
-    deleted_at                 timestamptz
+    updated_version            bigint NOT NULL DEFAULT 1,
+    deleted_at                 timestamptz,
+    CONSTRAINT course_owner_check CHECK (
+        (is_asterconsult AND created_by_enterprise_id IS NULL)
+        OR (NOT is_asterconsult AND created_by_enterprise_id IS NOT NULL)
+    )
 );
 
 CREATE UNIQUE INDEX course_university_slug_key

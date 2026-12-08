@@ -19,19 +19,29 @@ BE/feature name
 ## Folders
 
 ```text
-backend/    Go API (hexagonal: domain, port, app, adapter)
-  internal/university/   one module for universities
-  internal/course/       one module for courses
-  internal/enterprise/   companies and agent links
-  internal/platform/     config, database, redis, server
-  schema/                Atlas SQL files
+backend/    Go workspace (go.work), same layout as asterconsult-backend
+  apps/app_directory/            module "directory" (deployable)
+    cmd/                         cobra root, fx composition (CommonModules)
+    console/commands/            app:serve, seed:run
+    api_handler/private/<f>/     <f>_rest_route.go, <f>_rest_controller.go, module.go
+    port/<f>_port/               incoming.go (<F>Usecase), outgoing.go (<F>Store)
+    interactor/<f>_interactor/   business rules
+    service/<f>_service/         implements outgoing ports over persistent repos
+    test/integration/
+  packages/
+    adapter/persistent/          repositories (table-level SQL/GORM)
+    common/                      Request/Response generics, envelope; domainerror/
+    mapper/rest_mapper/          REST DTOs + model<->DTO mapping
+    models/                      shared domain models
+    pkg/                         framework, infrastructure (config, db, server)
+  schema/                        Atlas SQL files
 frontend/   React app
   src/features/university/
   src/features/course/
   e2e/                   Playwright tests
 ```
 
-The folder names match: `backend/internal/university` pairs with
+The folder names match: `backend/apps/app_directory/*/university` pairs with
 `frontend/src/features/university`.
 
 ## Run it
@@ -43,7 +53,8 @@ cd backend
 cp .env.example .env
 docker compose up -d        # Postgres and Redis
 # apply the schema with Atlas (see atlas.hcl)
-go run ./cmd/api
+make run                    # go run ./apps/app_directory/cmd app:serve
+# make seed / go run ./apps/app_directory/cmd seed:run
 ```
 
 Frontend:

@@ -1,0 +1,54 @@
+package universityport
+
+import (
+	"context"
+
+	"models"
+)
+
+// CreateInput is everything needed to create a university.
+type CreateInput struct {
+	EnterpriseID            string
+	CreatedByEnterpriseName string
+	Name                    string
+	CountryISO              string
+	LogoURL                 string
+	Website                 string
+	BasicDescription        string
+	Email                   string
+	Location                string
+	State                   string
+	EducationLevels         []string
+	Campuses                []models.Campus
+	Details                 models.EnterpriseDetails
+}
+
+// UpdateInput uses pointers: nil means "not sent, leave it alone".
+type UpdateInput struct {
+	EnterpriseID            string
+	ID                      string
+	CreatedByEnterpriseName *string
+	Name                    *string
+	LogoURL                 *string
+	Website                 *string
+	BasicDescription        *string
+	Email                   *string
+	Location                *string
+	State                   *string
+	EducationLevels         *[]string
+	Campuses                *[]models.Campus
+	Status                  *models.Status
+	Details                 *models.EnterpriseDetails
+}
+
+type ListResult = models.UniversityListResult
+
+// UniversityUsecase is what the HTTP layer can ask of the application.
+type UniversityUsecase interface {
+	Create(ctx context.Context, in CreateInput) (*models.University, error)
+	Get(ctx context.Context, enterpriseID, id string) (*models.University, error)
+	GetBySlug(ctx context.Context, enterpriseID, slug string) (*models.University, error)
+	List(ctx context.Context, enterpriseID string, f ListFilter) (*ListResult, error)
+	Update(ctx context.Context, in UpdateInput) (*models.University, error)
+	Delete(ctx context.Context, enterpriseID, id string) error
+}
