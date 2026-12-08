@@ -13,6 +13,7 @@ import (
 	uhttp "directory/api_handler/private/university"
 	app "directory/interactor/university_interactor"
 	pg "directory/service/university_service"
+	applogger "pkg/infrastructure/logger"
 )
 
 func TestUniversitySmoke(t *testing.T) {
@@ -27,7 +28,7 @@ func TestUniversitySmoke(t *testing.T) {
 	}
 
 	_, api := humatest.New(t)
-	uhttp.RegisterRoute(api, uhttp.NewController(app.NewInteractor(pg.NewStore(persistent.NewUniversityRepository(db)))))
+	uhttp.RegisterRoute(api, uhttp.NewController(app.NewInteractor(pg.NewStore(persistent.NewUniversityRepository(db)), applogger.NewNop())))
 
 	// 1. list works on any database and returns the paging wrapper
 	resp := api.Get("/universities", "X-Enterprise-ID: smoketest0000001")

@@ -5,12 +5,14 @@ import (
 
 	"pkg/infrastructure/config"
 	"pkg/infrastructure/database"
+	"pkg/infrastructure/logger"
 	"pkg/infrastructure/server"
 )
 
 var Module = fx.Module("infrastructure",
 	fx.Provide(
 		config.Load,
+		logger.New,
 		database.NewPostgres,
 		database.NewGorm,
 		server.NewMux,
