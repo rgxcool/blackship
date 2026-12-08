@@ -9,7 +9,7 @@ DB_NAME      ?= centralize_directory
 
 MODULES := ./apps/app_directory/... ./packages/adapter/... ./packages/common/... ./packages/mapper/... ./packages/models/... ./packages/pkg/...
 
-.PHONY: run build test lint tidy seed seed-reset psql
+.PHONY: run build test lint tidy seed seed-reset import-legacy psql
 
 run:
 	go run ./apps/app_directory/cmd app:serve
@@ -29,6 +29,11 @@ tidy:
 # Load the dummy universities and courses. Safe to run repeatedly.
 seed:
 	@DB_CONTAINER=$(DB_CONTAINER) DB_USER=$(DB_USER) DB_NAME=$(DB_NAME) ./seed/seed.sh
+
+# Import the legacy as__universities.sql and as__courses.sql dumps from data/.
+# Run the Atlas migrations first. Safe to run repeatedly (ON CONFLICT DO NOTHING).
+import-legacy:
+	@DB_CONTAINER=$(DB_CONTAINER) DB_USER=$(DB_USER) DB_NAME=$(DB_NAME) ./data/import_as_courses.sh
 
 # Wipe the directory tables, then load the dummy data again.
 seed-reset:
