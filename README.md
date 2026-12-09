@@ -61,12 +61,15 @@ the backend. To apply migrations without starting the app, run `make migrate`.
 ```bash
 make run                    # migrate, then start the backend
 
-# make seed / go run ./apps/app_directory/cmd seed:runs 
+# make seed / go run ./apps/app_directory/cmd seed:runs
+make seed-random   # add a random enterprise, university, and course; prints their IDs
 
 
 make import-legacy   #  Run the import  data migrate (safe to repeat).
 
-make logs                               # database CRUD audit log
+make logs                               # database activity: section, action, actor, and changed fields
+make logs TYPE=course ID=course-id      # filter DB activity by section and entity
+make log-changes TYPE=university       # focused view of field-level old/new values
 make app-logs                           # latest 20 application/system logs
 make app-logs LEVEL=ERROR LIMIT=50     # errors only
 make app-logs LEVEL=WARN MSG=course    # warn and above, message contains "course"
