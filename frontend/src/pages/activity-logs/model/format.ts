@@ -1,0 +1,72 @@
+import type { ActivityLog } from '@/shared/api';
+import type { BadgeVariant } from '@/shared/ui';
+
+const ACTIONS: Record<ActivityLog['action'], { past: string; variant: BadgeVariant }> = {
+  CREATE: { past: 'created', variant: 'success' },
+  UPDATE: { past: 'updated', variant: 'warning' },
+  DELETE: { past: 'deleted', variant: 'danger' },
+};
+
+export function entityLabel(type: ActivityLog['entity_type']): string {
+  return type === 'course' ? 'Course' : 'University';
+}
+
+/** "University created", "Course updated" … */
+export function actionLabel(log: ActivityLog): string {
+  return `${entityLabel(log.entity_type)} ${ACTIONS[log.action]?.past ?? log.action.toLowerCase()}`;
+}
+
+export function actionVariant(action: ActivityLog['action']): BadgeVariant {
+  return ACTIONS[action]?.variant ?? 'neutral';
+}
+
+export function pastTense(action: ActivityLog['action']): string {
+  return ACTIONS[action]?.past ?? action.toLowerCase();
+}
+
+function parse(value: string): Date | null {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function formatDate(value: string): string {
+  const date = parse(value);
+  return date ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date) : '—';
+}
+
+export function formatClock(value: string): string {
+  const date = parse(value);
+  return date
+    ? new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(date).toLowerCase()
+    : '—';
+}
+
+export function formatFull(value: string): string {
+  const date = parse(value);
+  return date
+    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'medium' }).format(date)
+    : '—';
+}
+
+export function fieldLabel(field: string): string {
+  const text = field.replaceAll('_', ' ').trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export function changedFields(log: ActivityLog): string[] {
+  return Object.keys(log.changes ?? {}).sort();
+}
+
+export function initials(name: string): string {
+  const letters = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+  return letters || '?';
+}
+
+export function isEmptyValue(value: unknown): boolean {
+  return value === null || value === undefined || value === '';
+}

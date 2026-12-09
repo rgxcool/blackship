@@ -1,0 +1,120 @@
+import { useState, type ReactNode } from 'react';
+import { Drawer, DrawerNav } from '@/shared/ui/Drawer';
+import { RecordFields } from '@/shared/ui/RecordViewer';
+
+export const drawerLinkClass = {
+  primary:
+    'inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#4F39F6] px-4 text-sm font-medium text-white no-underline shadow-sm transition-colors hover:bg-[#432EE0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6]/40 focus-visible:ring-offset-2',
+  secondary:
+    'inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-800 no-underline transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6]/40 focus-visible:ring-offset-2',
+};
+
+export type RecordHighlight = { label: string; value: ReactNode };
+
+type RecordDrawerProps = {
+  open: boolean;
+  onClose: () => void;
+  eyebrow?: ReactNode;
+  title: ReactNode;
+  description?: ReactNode;
+  /** Key facts shown above the full record. */
+  highlights?: RecordHighlight[];
+  /** Full record from the API; shown in Simple / JSON views once loaded. */
+  record?: unknown;
+  isLoading?: boolean;
+  error?: string | null;
+  recordLabel?: string;
+  onPrevious?: () => void;
+  onNext?: () => void;
+  footer?: ReactNode;
+};
+
+/**
+ * The details panel used by every directory table (activity, universities, courses),
+ * so a clicked row always opens the same kind of view.
+ */
+export function RecordDrawer({
+  open,
+  onClose,
+  eyebrow,
+  title,
+  description,
+  highlights = [],
+  record,
+  isLoading = false,
+  error = null,
+  recordLabel = 'record',
+  onPrevious,
+  onNext,
+  footer,
+}: RecordDrawerProps) {
+  const [view, setView] = useState<'simple' | 'json'>('simple');
+
+  return (
+    <Drawer
+      open={open}
+      onClose={onClose}
+      eyebrow={eyebrow}
+      title={title}
+      description={description}
+      headerActions={
+        <DrawerNav
+          onPrevious={onPrevious}
+          onNext={onNext}
+          previousLabel={`Previous ${recordLabel}`}
+          nextLabel={`Next ${recordLabel}`}
+        />
+      }
+      footer={footer}
+    >
+      <div className="flex flex-col gap-6">
+        {highlights.length > 0 ? (
+          <dl className="m-0 divide-y divide-slate-100 rounded-xl border border-slate-200">
+            {highlights.map((item) => (
+              <div key={item.label} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 px-3 py-2.5 text-sm">
+                <dt className="text-slate-500">{item.label}</dt>
+                <dd className="m-0 min-w-0 break-words text-slate-900">{item.value || '—'}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+
+        {isLoading ? (
+          <p className="m-0 rounded-lg border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500" role="status">
+            Loading full {recordLabel}…
+          </p>
+        ) : error ? (
+          <p className="m-0 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
+            The full {recordLabel} could not be loaded: {error}
+          </p>
+        ) : record !== undefined ? (
+          <>
+            <div className="inline-flex self-start rounded-lg bg-slate-100 p-1" role="tablist" aria-label="Details view">
+              {(['simple', 'json'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === option}
+                  onClick={() => setView(option)}
+                  className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                    view === option ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {option === 'simple' ? 'Simple view' : 'JSON view'}
+                </button>
+              ))}
+            </div>
+            {view === 'simple' ? (
+              <RecordFields record={record} columns={1} />
+            ) : (
+              <pre className="m-0 max-h-[70vh] overflow-auto rounded-xl bg-slate-950 p-4 text-xs leading-6 text-slate-100">
+                <code>{JSON.stringify(record, null, 2)}</code>
+              </pre>
+            )}
+          </>
+        ) : null}
+      </div>
+    </Drawer>
+  );
+}
