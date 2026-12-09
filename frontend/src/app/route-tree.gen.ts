@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CallbackRouteImport } from './routes/callback'
+import { Route as ActivityLogsIndexRouteImport } from './routes/activity-logs.index'
 import { Route as CatalogIndexRouteImport } from './routes/catalog.index'
 import { Route as CoursesIndexRouteImport } from './routes/courses.index'
 import { Route as CoursesIdRouteImport } from './routes/courses.$id'
@@ -25,6 +26,11 @@ const IndexRoute = IndexRouteImport.update({
 const CallbackRoute = CallbackRouteImport.update({
   id: '/callback',
   path: '/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ActivityLogsIndexRoute = ActivityLogsIndexRouteImport.update({
+  id: '/activity-logs/',
+  path: '/activity-logs/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CatalogIndexRoute = CatalogIndexRouteImport.update({
@@ -58,6 +64,7 @@ export interface FileRoutesByFullPath {
   '/callback': typeof CallbackRoute
   '/courses/$id': typeof CoursesIdRoute
   '/universities/$id': typeof UniversitiesIdRoute
+  '/activity-logs/': typeof ActivityLogsIndexRoute
   '/catalog/': typeof CatalogIndexRoute
   '/courses/': typeof CoursesIndexRoute
   '/universities/': typeof UniversitiesIndexRoute
@@ -67,6 +74,7 @@ export interface FileRoutesByTo {
   '/callback': typeof CallbackRoute
   '/courses/$id': typeof CoursesIdRoute
   '/universities/$id': typeof UniversitiesIdRoute
+  '/activity-logs': typeof ActivityLogsIndexRoute
   '/catalog': typeof CatalogIndexRoute
   '/courses': typeof CoursesIndexRoute
   '/universities': typeof UniversitiesIndexRoute
@@ -77,6 +85,7 @@ export interface FileRoutesById {
   '/callback': typeof CallbackRoute
   '/courses/$id': typeof CoursesIdRoute
   '/universities/$id': typeof UniversitiesIdRoute
+  '/activity-logs/': typeof ActivityLogsIndexRoute
   '/catalog/': typeof CatalogIndexRoute
   '/courses/': typeof CoursesIndexRoute
   '/universities/': typeof UniversitiesIndexRoute
@@ -88,6 +97,7 @@ export interface FileRouteTypes {
     | '/callback'
     | '/courses/$id'
     | '/universities/$id'
+    | '/activity-logs/'
     | '/catalog/'
     | '/courses/'
     | '/universities/'
@@ -97,6 +107,7 @@ export interface FileRouteTypes {
     | '/callback'
     | '/courses/$id'
     | '/universities/$id'
+    | '/activity-logs'
     | '/catalog'
     | '/courses'
     | '/universities'
@@ -106,6 +117,7 @@ export interface FileRouteTypes {
     | '/callback'
     | '/courses/$id'
     | '/universities/$id'
+    | '/activity-logs/'
     | '/catalog/'
     | '/courses/'
     | '/universities/'
@@ -116,6 +128,7 @@ export interface RootRouteChildren {
   CallbackRoute: typeof CallbackRoute
   CoursesIdRoute: typeof CoursesIdRoute
   UniversitiesIdRoute: typeof UniversitiesIdRoute
+  ActivityLogsIndexRoute: typeof ActivityLogsIndexRoute
   CatalogIndexRoute: typeof CatalogIndexRoute
   CoursesIndexRoute: typeof CoursesIndexRoute
   UniversitiesIndexRoute: typeof UniversitiesIndexRoute
@@ -135,6 +148,13 @@ declare module '@tanstack/react-router' {
       path: '/callback'
       fullPath: '/callback'
       preLoaderRoute: typeof CallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/activity-logs/': {
+      id: '/activity-logs/'
+      path: '/activity-logs'
+      fullPath: '/activity-logs/'
+      preLoaderRoute: typeof ActivityLogsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/catalog/': {
@@ -180,6 +200,7 @@ const rootRouteChildren: RootRouteChildren = {
   CallbackRoute: CallbackRoute,
   CoursesIdRoute: CoursesIdRoute,
   UniversitiesIdRoute: UniversitiesIdRoute,
+  ActivityLogsIndexRoute: ActivityLogsIndexRoute,
   CatalogIndexRoute: CatalogIndexRoute,
   CoursesIndexRoute: CoursesIndexRoute,
   UniversitiesIndexRoute: UniversitiesIndexRoute,
