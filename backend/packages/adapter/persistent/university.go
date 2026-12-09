@@ -60,7 +60,7 @@ func translate(err error) error {
 func (r *UniversityRepository) Create(ctx context.Context, u *models.University) error {
 	m := toModel(u, universityModel{}, u.CreatedByEnterpriseID)
 err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-	if err := r.db.WithContext(ctx).Create(&m).Error; err != nil {
+	if err := tx.Create(&m).Error; err != nil {
 		return translate(err)
 	}
 	return gormLog(tx, "university", m.ID, actionCreate, nil, u.CreatedByEnterpriseID, false)

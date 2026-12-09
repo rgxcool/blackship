@@ -1,5 +1,5 @@
 #!/bin/sh
-# make logs / make log-changes  -> create/update/delete history (directory_log)
+# make logs / make log-changes  -> entity activity and field changes (directory_log)
 # make app-logs                 -> application logs by level (app_log)
 #   LEVEL=ERROR   show this level and above (DEBUG, INFO, WARN, ERROR)
 #   MSG=text      message contains text
@@ -20,11 +20,12 @@ SQL
   exit 0
 fi
 
-COLS="log_id, entity_type, entity_id, action, version,
-  actor_enterprise_id, actor_enterprise_name, changed_at"
+COLS="log_id, entity_type AS section, entity_id, action, version,
+  actor_enterprise_id, actor_enterprise_name, changed_at,
+  jsonb_pretty(changes) AS changes"
 
 if [ "$1" = "changes" ]; then
-  COLS="log_id, entity_id, action, version,
+  COLS="log_id, entity_type AS section, entity_id, action, version,
   jsonb_pretty(changes) AS changes"
 fi
 
