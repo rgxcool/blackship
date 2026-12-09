@@ -1,0 +1,1013 @@
+diff --git a/frontend/src/app/styles/index.css b/frontend/src/app/styles/index.css
+index 1a94573..7ede5bc 100644
+--- a/frontend/src/app/styles/index.css
++++ b/frontend/src/app/styles/index.css
+@@ -11,3 +11,24 @@
+   --color-muted: #78808f;
+   --color-line: #e5e7eb;
+ }
++
++@keyframes drawer-in {
++  from {
++    transform: translateX(1.5rem);
++    opacity: 0;
++  }
++  to {
++    transform: none;
++    opacity: 1;
++  }
++}
++
++.drawer[open] {
++  animation: drawer-in 180ms ease-out;
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .drawer[open] {
++    animation: none;
++  }
++}
+diff --git a/frontend/src/pages/activity-logs/model/format.ts b/frontend/src/pages/activity-logs/model/format.ts
+new file mode 100644
+index 0000000..34149ad
+--- /dev/null
++++ b/frontend/src/pages/activity-logs/model/format.ts
+@@ -0,0 +1,72 @@
++import type { ActivityLog } from '@/shared/api';
++import type { BadgeVariant } from '@/shared/ui';
++
++const ACTIONS: Record<ActivityLog['action'], { past: string; variant: BadgeVariant }> = {
++  CREATE: { past: 'created', variant: 'success' },
++  UPDATE: { past: 'updated', variant: 'warning' },
++  DELETE: { past: 'deleted', variant: 'danger' },
++};
++
++export function entityLabel(type: ActivityLog['entity_type']): string {
++  return type === 'course' ? 'Course' : 'University';
++}
++
++/** "University created", "Course updated" … */
++export function actionLabel(log: ActivityLog): string {
++  return `${entityLabel(log.entity_type)} ${ACTIONS[log.action]?.past ?? log.action.toLowerCase()}`;
++}
++
++export function actionVariant(action: ActivityLog['action']): BadgeVariant {
++  return ACTIONS[action]?.variant ?? 'neutral';
++}
++
++export function pastTense(action: ActivityLog['action']): string {
++  return ACTIONS[action]?.past ?? action.toLowerCase();
++}
++
++function parse(value: string): Date | null {
++  const date = new Date(value);
++  return Number.isNaN(date.getTime()) ? null : date;
++}
++
++export function formatDate(value: string): string {
++  const date = parse(value);
++  return date ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date) : '—';
++}
++
++export function formatClock(value: string): string {
++  const date = parse(value);
++  return date
++    ? new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(date).toLowerCase()
++    : '—';
++}
++
++export function formatFull(value: string): string {
++  const date = parse(value);
++  return date
++    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeStyle: 'medium' }).format(date)
++    : '—';
++}
++
++export function fieldLabel(field: string): string {
++  const text = field.replaceAll('_', ' ').trim();
++  return text.charAt(0).toUpperCase() + text.slice(1);
++}
++
++export function changedFields(log: ActivityLog): string[] {
++  return Object.keys(log.changes ?? {}).sort();
++}
++
++export function initials(name: string): string {
++  const letters = name
++    .split(/\s+/)
++    .filter(Boolean)
++    .slice(0, 2)
++    .map((part) => part[0]?.toUpperCase() ?? '')
++    .join('');
++  return letters || '?';
++}
++
++export function isEmptyValue(value: unknown): boolean {
++  return value === null || value === undefined || value === '';
++}
+diff --git a/frontend/src/pages/activity-logs/ui/ActivityLogDetails.tsx b/frontend/src/pages/activity-logs/ui/ActivityLogDetails.tsx
+new file mode 100644
+index 0000000..a3f05c1
+--- /dev/null
++++ b/frontend/src/pages/activity-logs/ui/ActivityLogDetails.tsx
+@@ -0,0 +1,244 @@
++import { useState, type ReactNode } from 'react';
++import { Link } from '@tanstack/react-router';
++import { ArrowUpRight, ChevronDown, ChevronUp } from 'lucide-react';
++import type { ActivityLog } from '@/shared/api';
++import { Badge, Drawer } from '@/shared/ui';
++import {
++  actionLabel,
++  actionVariant,
++  changedFields,
++  entityLabel,
++  fieldLabel,
++  formatFull,
++  isEmptyValue,
++} from '@/pages/activity-logs/model/format';
++
++type ActivityLogDetailsProps = {
++  log: ActivityLog | null;
++  onClose: () => void;
++  onPrevious?: () => void;
++  onNext?: () => void;
++};
++
++function ValueBlock({ label, value, tone }: { label?: string; value: unknown; tone: 'old' | 'new' | 'plain' }) {
++  const empty = isEmptyValue(value);
++  const isObject = !empty && typeof value === 'object';
++  const toneClass =
++    tone === 'old'
++      ? 'border-rose-100 bg-rose-50/60 text-rose-900'
++      : tone === 'new'
++        ? 'border-emerald-100 bg-emerald-50/60 text-emerald-900'
++        : 'border-slate-200 bg-slate-50 text-slate-800';
++
++  return (
++    <div className="min-w-0">
++      {label ? <p className="m-0 mb-1 text-xs font-medium text-slate-500">{label}</p> : null}
++      <div className={`rounded-lg border px-3 py-2 text-sm ${toneClass}`}>
++        {empty ? (
++          <span className="italic text-slate-400">Empty</span>
++        ) : isObject ? (
++          <pre className="m-0 max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-5">
++            {JSON.stringify(value, null, 2)}
++          </pre>
++        ) : (
++          <span className="break-words">{String(value)}</span>
++        )}
++      </div>
++    </div>
++  );
++}
++
++function Changes({ log }: { log: ActivityLog }) {
++  const fields = changedFields(log);
++
++  if (fields.length === 0) {
++    return (
++      <p className="m-0 rounded-lg border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">
++        No field changes were recorded for this entry.
++      </p>
++    );
++  }
++
++  const heading =
++    log.action === 'CREATE' ? 'Initial values' : log.action === 'DELETE' ? 'Values before deletion' : 'What changed';
++
++  return (
++    <section aria-labelledby="log-changes">
++      <h3 id="log-changes" className="m-0 mb-3 text-sm font-semibold text-slate-900">
++        {heading}
++        <span className="ml-2 font-normal text-slate-400">{fields.length}</span>
++      </h3>
++      <ul className="m-0 list-none space-y-3 p-0">
++        {fields.map((field) => {
++          const change = log.changes[field] ?? {};
++          return (
++            <li key={field} className="rounded-xl border border-slate-200 p-3">
++              <p className="m-0 mb-2 text-sm font-medium text-slate-900">{fieldLabel(field)}</p>
++              {log.action === 'UPDATE' ? (
++                <div className="grid gap-2 sm:grid-cols-2">
++                  <ValueBlock label="Before" value={change.old} tone="old" />
++                  <ValueBlock label="After" value={change.new} tone="new" />
++                </div>
++              ) : log.action === 'CREATE' ? (
++                <ValueBlock value={change.new} tone="plain" />
++              ) : (
++                <ValueBlock value={change.old} tone="plain" />
++              )}
++            </li>
++          );
++        })}
++      </ul>
++    </section>
++  );
++}
++
++function Meta({ log }: { log: ActivityLog }) {
++  const rows: { label: string; value: ReactNode }[] = [
++    { label: 'Performed by', value: log.actor_name || 'Unknown user' },
++    { label: 'Account', value: log.actor_enterprise_id || (log.actor_is_platform ? 'Platform' : '—') },
++    { label: 'When', value: <time dateTime={log.changed_at}>{formatFull(log.changed_at)}</time> },
++    { label: 'Section', value: `${entityLabel(log.entity_type)} directory` },
++    { label: 'Record ID', value: <code className="break-all font-mono text-xs">{log.entity_id}</code> },
++  ];
++  if (log.university_name || (log.entity_type === 'course' && log.university_id)) {
++    rows.push({
++      label: 'University',
++      value:
++        log.university_id && log.entity_type === 'course' ? (
++          <Link
++            to="/universities/$id"
++            params={{ id: log.university_id }}
++            className="text-[#4F39F6] hover:underline"
++          >
++            {log.university_name || log.university_id}
++          </Link>
++        ) : (
++          log.university_name
++        ),
++    });
++  }
++
++  return (
++    <dl className="m-0 divide-y divide-slate-100 rounded-xl border border-slate-200">
++      {rows.map((row) => (
++        <div key={row.label} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 px-3 py-2.5 text-sm">
++          <dt className="text-slate-500">{row.label}</dt>
++          <dd className="m-0 min-w-0 break-words text-slate-900">{row.value}</dd>
++        </div>
++      ))}
++    </dl>
++  );
++}
++
++function OpenRecordLink({ log }: { log: ActivityLog }) {
++  const className =
++    'inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#4F39F6] px-4 text-sm font-medium text-white no-underline shadow-sm transition-colors hover:bg-[#432EE0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6]/40 focus-visible:ring-offset-2';
++
++  if (log.action === 'DELETE') {
++    return (
++      <p className="m-0 text-sm text-slate-500">
++        This {log.entity_type} was deleted, so there is no page to open.
++      </p>
++    );
++  }
++
++  const label = `Open ${log.entity_type}`;
++  const icon = <ArrowUpRight aria-hidden="true" className="h-4 w-4" />;
++  return log.entity_type === 'course' ? (
++    <Link to="/courses/$id" params={{ id: log.entity_id }} className={className}>
++      {label}
++      {icon}
++    </Link>
++  ) : (
++    <Link to="/universities/$id" params={{ id: log.entity_id }} className={className}>
++      {label}
++      {icon}
++    </Link>
++  );
++}
++
++function NavButton({
++  label,
++  onClick,
++  children,
++}: {
++  label: string;
++  onClick?: () => void;
++  children: ReactNode;
++}) {
++  return (
++    <button
++      type="button"
++      aria-label={label}
++      title={label}
++      disabled={!onClick}
++      onClick={onClick}
++      className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6]/40 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent"
++    >
++      {children}
++    </button>
++  );
++}
++
++export function ActivityLogDetails({ log, onClose, onPrevious, onNext }: ActivityLogDetailsProps) {
++  const [view, setView] = useState<'simple' | 'json'>('simple');
++
++  return (
++    <Drawer
++      open={log !== null}
++      onClose={onClose}
++      eyebrow={
++        log ? (
++          <>
++            <Badge variant={actionVariant(log.action)}>{actionLabel(log)}</Badge>
++            <span className="text-xs text-slate-400">Log #{log.id}</span>
++          </>
++        ) : null
++      }
++      title={log?.target_name || 'Activity details'}
++      headerActions={
++        <>
++          <NavButton label="Newer entry" onClick={onPrevious}>
++            <ChevronUp aria-hidden="true" className="h-4 w-4" />
++          </NavButton>
++          <NavButton label="Older entry" onClick={onNext}>
++            <ChevronDown aria-hidden="true" className="h-4 w-4" />
++          </NavButton>
++        </>
++      }
++      footer={log ? <OpenRecordLink log={log} /> : null}
++    >
++      {log ? (
++        <div className="flex flex-col gap-6">
++          <div className="inline-flex self-start rounded-lg bg-slate-100 p-1" role="tablist" aria-label="Details view">
++            {(['simple', 'json'] as const).map((option) => (
++              <button
++                key={option}
++                type="button"
++                role="tab"
++                aria-selected={view === option}
++                onClick={() => setView(option)}
++                className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition ${
++                  view === option ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
++                }`}
++              >
++                {option === 'simple' ? 'Simple view' : 'JSON view'}
++              </button>
++            ))}
++          </div>
++
++          {view === 'simple' ? (
++            <>
++              <Meta log={log} />
++              <Changes log={log} />
++            </>
++          ) : (
++            <pre className="m-0 max-h-[70vh] overflow-auto rounded-xl bg-slate-950 p-4 text-xs leading-6 text-slate-100">
++              <code>{JSON.stringify(log, null, 2)}</code>
++            </pre>
++          )}
++        </div>
++      ) : null}
++    </Drawer>
++  );
++}
+diff --git a/frontend/src/pages/activity-logs/ui/ActivityLogsPage.tsx b/frontend/src/pages/activity-logs/ui/ActivityLogsPage.tsx
+index c42126d..190a9aa 100644
+--- a/frontend/src/pages/activity-logs/ui/ActivityLogsPage.tsx
++++ b/frontend/src/pages/activity-logs/ui/ActivityLogsPage.tsx
+@@ -1,67 +1,79 @@
+ import { useState } from 'react';
+-import { useQuery } from '@tanstack/react-query';
+-import { Activity, ChevronDown, RefreshCw } from 'lucide-react';
+-import { fetchActivityLogs, type ActivityLog } from '@/shared/api/activity-logs';
++import { keepPreviousData, useQuery } from '@tanstack/react-query';
++import { Link } from '@tanstack/react-router';
++import { RefreshCw, Search, X } from 'lucide-react';
++import { fetchActivityLogs, type ActivityLog } from '@/shared/api';
+ import { Badge, Button, DataTable, type DataTableColumn } from '@/shared/ui';
++import {
++  actionLabel,
++  actionVariant,
++  changedFields,
++  fieldLabel,
++  formatClock,
++  formatDate,
++  initials,
++  pastTense,
++} from '@/pages/activity-logs/model/format';
++import { ActivityLogDetails } from '@/pages/activity-logs/ui/ActivityLogDetails';
+ 
+ const PAGE_SIZE = 20;
++const MAX_FIELDS_SHOWN = 3;
+ 
+-function displayValue(value: unknown): string {
+-  if (value === null || value === undefined || value === '') return '—';
+-  if (typeof value === 'string') return value;
+-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+-  return JSON.stringify(value);
+-}
++const controlClass =
++  'h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100';
+ 
+-function formatTime(value: string): string {
+-  const date = new Date(value);
+-  if (Number.isNaN(date.getTime())) return '—';
+-  return new Intl.DateTimeFormat(undefined, {
+-    dateStyle: 'medium',
+-    timeStyle: 'short',
+-  }).format(date);
++function stop(event: { stopPropagation: () => void }) {
++  event.stopPropagation();
+ }
+ 
+-function actionVariant(action: ActivityLog['action']) {
+-  if (action === 'CREATE') return 'success';
+-  if (action === 'DELETE') return 'danger';
+-  return 'primary';
++function PageLink({ row }: { row: ActivityLog }) {
++  if (row.action === 'DELETE') return <span className="text-xs text-slate-400">Page removed</span>;
++  const className = 'text-xs font-medium text-slate-500 underline-offset-2 hover:text-[#4F39F6] hover:underline';
++  return row.entity_type === 'course' ? (
++    <Link to="/courses/$id" params={{ id: row.entity_id }} onClick={stop} className={className}>
++      View page
++    </Link>
++  ) : (
++    <Link to="/universities/$id" params={{ id: row.entity_id }} onClick={stop} className={className}>
++      View page
++    </Link>
++  );
+ }
+ 
+-function ActivityLogMessage({ row }: { row: ActivityLog }) {
+-  const [detailsOpen, setDetailsOpen] = useState(false);
+-  const changes = Object.entries(row.changes ?? {});
++function Description({ row, onOpen }: { row: ActivityLog; onOpen: (row: ActivityLog) => void }) {
++  const fields = changedFields(row);
++  const shown = fields.slice(0, MAX_FIELDS_SHOWN).map(fieldLabel);
++  const extra = fields.length - shown.length;
+ 
+   return (
+-    <div className="min-w-56">
+-      <p className="m-0 text-slate-700">{row.message}</p>
+-      <button
+-        type="button"
+-        aria-expanded={detailsOpen}
+-        onClick={() => setDetailsOpen((open) => !open)}
+-        className="mt-2 inline-flex items-center gap-1 rounded text-xs font-medium text-indigo-600 hover:text-indigo-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+-      >
+-        {detailsOpen ? 'Hide details' : 'View details'}
+-        <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 transition-transform ${detailsOpen ? 'rotate-180' : ''}`} />
+-      </button>
+-      {detailsOpen ? (
+-        <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+-          {changes.length > 0 ? (
+-            <dl className="m-0 space-y-2">
+-              {changes.map(([field, change]) => (
+-                <div key={field}>
+-                  <dt className="text-xs font-medium capitalize text-slate-600">{field.replaceAll('_', ' ')}</dt>
+-                  <dd className="m-0 mt-1 break-words text-xs text-slate-700">
+-                    {displayValue(change.old)} <span aria-label="changed to">→</span> {displayValue(change.new)}
+-                  </dd>
+-                </div>
+-              ))}
+-            </dl>
+-          ) : (
+-            <p className="m-0 text-xs text-slate-500">No field changes were recorded for this entry.</p>
+-          )}
+-        </div>
+-      ) : null}
++    <div className="min-w-64 max-w-[30rem]">
++      <p className="m-0 text-slate-600">
++        <span className="font-semibold text-slate-900">{row.target_name}</span> was {pastTense(row.action)}
++        {row.action === 'UPDATE' && shown.length > 0 ? (
++          <>
++            {' '}
++            — changed {shown.join(', ')}
++            {extra > 0 ? ` and ${extra} more` : ''}
++          </>
++        ) : null}
++        {row.entity_type === 'course' && row.university_name ? (
++          <span className="text-slate-400"> · {row.university_name}</span>
++        ) : null}
++      </p>
++      <p className="m-0 mt-1 flex items-center gap-3">
++        <PageLink row={row} />
++        <button
++          type="button"
++          onClick={(event) => {
++            stop(event);
++            onOpen(row);
++          }}
++          aria-label={`View details of log ${row.id}`}
++          className="cursor-pointer rounded text-xs font-medium text-[#4F39F6] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6]/40"
++        >
++          View details
++        </button>
++      </p>
+     </div>
+   );
+ }
+@@ -73,165 +85,228 @@ export function ActivityLogsPage() {
+   const [enterprise, setEnterprise] = useState('');
+   const [startDate, setStartDate] = useState('');
+   const [endDate, setEndDate] = useState('');
++  const [selected, setSelected] = useState<ActivityLog | null>(null);
++
+   const logsQuery = useQuery({
+     queryKey: ['activity-logs', page, entityType, action, enterprise, startDate, endDate],
+-    queryFn: ({ signal }) => fetchActivityLogs({ page, limit: PAGE_SIZE, entityType, action, enterprise, startDate, endDate }, signal),
++    queryFn: ({ signal }) =>
++      fetchActivityLogs({ page, limit: PAGE_SIZE, entityType, action, enterprise, startDate, endDate }, signal),
++    placeholderData: keepPreviousData,
+   });
+ 
+   const items = logsQuery.data?.items ?? [];
+   const total = logsQuery.data?.total ?? 0;
+   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
++  const hasFilters = Boolean(entityType || action || enterprise || startDate || endDate);
++
++  const selectedIndex = selected ? items.findIndex((item) => item.id === selected.id) : -1;
++  const newer = selectedIndex > 0 ? items[selectedIndex - 1] : undefined;
++  const older = selectedIndex >= 0 && selectedIndex < items.length - 1 ? items[selectedIndex + 1] : undefined;
++
++  const changeFilter = (setter: (value: string) => void) => (value: string) => {
++    setter(value);
++    setPage(1);
++  };
++
++  const clearFilters = () => {
++    setEntityType('');
++    setAction('');
++    setEnterprise('');
++    setStartDate('');
++    setEndDate('');
++    setPage(1);
++  };
+ 
+   const columns: DataTableColumn<ActivityLog>[] = [
+     {
+-      key: 'executor',
+-      header: 'Executor',
+-      cell: (row) => (
+-        <div className="min-w-40">
+-          <p className="m-0 font-medium text-slate-900">{row.actor_name || 'Unknown user'}</p>
+-          <p className="m-0 mt-1 text-xs text-slate-500">{row.actor_enterprise_id || (row.actor_is_platform ? 'Platform' : '—')}</p>
+-        </div>
+-      ),
++      key: 'id',
++      header: 'ID',
++      className: 'w-20 tabular-nums text-slate-500',
++      cell: (row) => row.id,
+     },
+     {
+-      key: 'action',
+-      header: 'Action',
+-      cell: (row) => <Badge variant={actionVariant(row.action)}>{row.action.toLowerCase()}</Badge>,
++      key: 'user',
++      header: 'User',
++      cell: (row) => {
++        const name = row.actor_name || 'Unknown user';
++        return (
++          <div className="flex min-w-44 items-center gap-3">
++            <span
++              aria-hidden="true"
++              className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-900 text-xs font-semibold text-white"
++            >
++              {initials(name)}
++            </span>
++            <div className="min-w-0">
++              <p className="m-0 truncate font-semibold text-slate-900">{name}</p>
++              <Badge variant="primary" className="mt-0.5 max-w-40 truncate">
++                {row.actor_enterprise_id || (row.actor_is_platform ? 'Platform' : 'No account')}
++              </Badge>
++            </div>
++          </div>
++        );
++      },
++    },
++    {
++      key: 'date',
++      header: 'Date',
++      cell: (row) => <span className="whitespace-nowrap text-slate-700">{formatDate(row.changed_at)}</span>,
+     },
+     {
+-      key: 'target',
+-      header: 'Target',
++      key: 'time',
++      header: 'Time',
+       cell: (row) => (
+-        <div className="min-w-40">
+-          <p className="m-0 font-medium text-slate-900">{row.target_name}</p>
+-          <p className="m-0 mt-1 text-xs capitalize text-slate-500">{row.entity_type} · {row.entity_id}</p>
+-          {row.university_name ? <p className="m-0 mt-1 text-xs text-slate-500">{row.university_name}</p> : null}
+-        </div>
++        <time dateTime={row.changed_at} className="whitespace-nowrap text-slate-700">
++          {formatClock(row.changed_at)}
++        </time>
+       ),
+     },
+     {
+-      key: 'message',
+-      header: 'Message',
+-      className: 'max-w-[28rem]',
+-      cell: (row) => <ActivityLogMessage row={row} />,
++      key: 'action',
++      header: 'Action',
++      cell: (row) => (
++        <Badge variant={actionVariant(row.action)} className="whitespace-nowrap">
++          {actionLabel(row)}
++        </Badge>
++      ),
+     },
+     {
+-      key: 'time',
+-      header: 'Time',
+-      cell: (row) => <time dateTime={row.changed_at} className="whitespace-nowrap text-slate-600">{formatTime(row.changed_at)}</time>,
++      key: 'description',
++      header: 'Description',
++      cell: (row) => <Description row={row} onOpen={setSelected} />,
+     },
+   ];
+ 
+   return (
+     <main className="mx-auto w-full max-w-[72rem] px-4 py-8 sm:px-6 sm:py-10">
+-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+-        <div>
+-          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-indigo-600">
+-            <Activity aria-hidden="true" className="h-4 w-4" />
+-            Directory activity
+-          </div>
+-          <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Activity logs</h1>
+-          <p className="mb-0 mt-2 text-sm text-slate-500">Database changes across universities and courses.</p>
++      <div className="mb-6">
++        <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Activity</h1>
++        <p className="mb-0 mt-2 text-sm text-slate-500">
++          Every change made to universities and courses. Select a row to see exactly what changed.
++        </p>
++      </div>
++
++      <div className="mb-4 flex flex-wrap items-center gap-2" role="search" aria-label="Filter activity">
++        <div className="relative w-full sm:w-64">
++          <Search
++            aria-hidden="true"
++            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
++          />
++          <input
++            type="search"
++            aria-label="Search by enterprise name or ID"
++            value={enterprise}
++            onChange={(event) => changeFilter(setEnterprise)(event.target.value)}
++            placeholder="Search enterprise…"
++            className={`${controlClass} w-full pl-9 placeholder:text-slate-400`}
++          />
+         </div>
+-        <div className="flex flex-wrap items-end gap-3">
+-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+-            Enterprise
+-            <input
+-              type="search"
+-              value={enterprise}
+-              onChange={(event) => {
+-                setEnterprise(event.target.value);
+-                setPage(1);
+-              }}
+-              placeholder="Name or ID"
+-              className="h-10 w-44 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+-            />
+-          </label>
+-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+-            From date
+-            <input
+-              type="date"
+-              value={startDate}
+-              max={endDate || undefined}
+-              onChange={(event) => {
+-                setStartDate(event.target.value);
+-                setPage(1);
+-              }}
+-              className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+-            />
+-          </label>
+-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+-            To date
+-            <input
+-              type="date"
+-              value={endDate}
+-              min={startDate || undefined}
+-              onChange={(event) => {
+-                setEndDate(event.target.value);
+-                setPage(1);
+-              }}
+-              className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+-            />
+-          </label>
+-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+-            Action
+-            <select
+-              value={action}
+-              onChange={(event) => {
+-                setAction(event.target.value);
+-                setPage(1);
+-              }}
+-              className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+-            >
+-              <option value="">All actions</option>
+-              <option value="CREATE">Create</option>
+-              <option value="UPDATE">Update</option>
+-              <option value="DELETE">Delete</option>
+-            </select>
+-          </label>
+-          <label className="flex items-center gap-2 text-sm text-slate-600">
+-            Section
+-            <select
+-              value={entityType}
+-              onChange={(event) => {
+-                setEntityType(event.target.value);
+-                setPage(1);
+-              }}
+-              className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+-            >
+-              <option value="">All sections</option>
+-              <option value="university">Universities</option>
+-              <option value="course">Courses</option>
+-            </select>
+-          </label>
+-          <Button variant="outline" size="sm" onClick={() => void logsQuery.refetch()} disabled={logsQuery.isFetching}>
+-            <RefreshCw aria-hidden="true" className={`h-4 w-4 ${logsQuery.isFetching ? 'animate-spin' : ''}`} />
+-            Refresh
++        <select
++          aria-label="Section"
++          value={entityType}
++          onChange={(event) => changeFilter(setEntityType)(event.target.value)}
++          className={controlClass}
++        >
++          <option value="">All sections</option>
++          <option value="university">Universities</option>
++          <option value="course">Courses</option>
++        </select>
++        <select
++          aria-label="Action"
++          value={action}
++          onChange={(event) => changeFilter(setAction)(event.target.value)}
++          className={controlClass}
++        >
++          <option value="">All actions</option>
++          <option value="CREATE">Created</option>
++          <option value="UPDATE">Updated</option>
++          <option value="DELETE">Deleted</option>
++        </select>
++        <input
++          type="date"
++          aria-label="From date"
++          title="From date"
++          value={startDate}
++          max={endDate || undefined}
++          onChange={(event) => changeFilter(setStartDate)(event.target.value)}
++          className={controlClass}
++        />
++        <span aria-hidden="true" className="text-slate-300">
++          –
++        </span>
++        <input
++          type="date"
++          aria-label="To date"
++          title="To date"
++          value={endDate}
++          min={startDate || undefined}
++          onChange={(event) => changeFilter(setEndDate)(event.target.value)}
++          className={controlClass}
++        />
++        {hasFilters ? (
++          <Button variant="ghost" size="sm" onClick={clearFilters} leftIcon={<X className="h-3.5 w-3.5" />}>
++            Clear filters
+           </Button>
+-        </div>
++        ) : null}
++        <Button
++          variant="outline"
++          size="sm"
++          className="ml-auto"
++          onClick={() => void logsQuery.refetch()}
++          disabled={logsQuery.isFetching}
++          leftIcon={<RefreshCw className={`h-3.5 w-3.5 ${logsQuery.isFetching ? 'animate-spin' : ''}`} />}
++        >
++          Refresh
++        </Button>
+       </div>
+ 
+       {logsQuery.isPending ? (
+-        <div className="rounded-xl border border-slate-200 bg-white px-5 py-12 text-center text-sm text-slate-500">Loading activity logs…</div>
++        <div className="rounded-xl border border-slate-200 bg-white px-5 py-12 text-center text-sm text-slate-500">
++          Loading activity…
++        </div>
+       ) : logsQuery.isError ? (
+-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-6 text-sm text-rose-700" role="alert">
+-          Could not load activity logs: {logsQuery.error.message}
++        <div
++          className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-6 text-sm text-rose-700"
++          role="alert"
++        >
++          Could not load activity: {logsQuery.error.message}
+         </div>
+       ) : items.length === 0 ? (
+-        <div className="rounded-xl border border-slate-200 bg-white px-5 py-12 text-center text-sm text-slate-500">No activity logs match the selected filters.</div>
++        <div className="rounded-xl border border-slate-200 bg-white px-5 py-12 text-center text-sm text-slate-500">
++          {hasFilters ? 'No activity matches these filters.' : 'No activity has been recorded yet.'}
++          {hasFilters ? (
++            <div className="mt-3">
++              <Button variant="outline" size="sm" onClick={clearFilters}>
++                Clear filters
++              </Button>
++            </div>
++          ) : null}
++        </div>
+       ) : (
+-        <DataTable
+-          ariaLabel="Database activity logs"
+-          columns={columns}
+-          rows={items}
+-          getRowKey={(row) => String(row.id)}
+-          minWidth={1120}
+-          summary={`${total.toLocaleString()} activity ${total === 1 ? 'entry' : 'entries'}`}
+-          page={page}
+-          pageCount={pageCount}
+-          onPageChange={setPage}
+-        />
++        <div className={logsQuery.isPlaceholderData ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
++          <DataTable
++            ariaLabel="Activity log"
++            columns={columns}
++            rows={items}
++            getRowKey={(row) => String(row.id)}
++            minWidth={980}
++            summary={`${total.toLocaleString()} ${total === 1 ? 'entry' : 'entries'}`}
++            hint="Select a row for details"
++            page={page}
++            pageCount={pageCount}
++            onPageChange={setPage}
++            onRowClick={setSelected}
++            activeRowKey={selected ? String(selected.id) : null}
++          />
++        </div>
+       )}
++
++      <ActivityLogDetails
++        log={selected}
++        onClose={() => setSelected(null)}
++        onPrevious={newer ? () => setSelected(newer) : undefined}
++        onNext={older ? () => setSelected(older) : undefined}
++      />
+     </main>
+   );
+-}
+\ No newline at end of file
++}
+diff --git a/frontend/src/shared/ui/DataTable.tsx b/frontend/src/shared/ui/DataTable.tsx
+index 56eff06..052ac2c 100644
+--- a/frontend/src/shared/ui/DataTable.tsx
++++ b/frontend/src/shared/ui/DataTable.tsx
+@@ -22,6 +22,10 @@ type DataTableProps<T> = {
+   page?: number;
+   pageCount?: number;
+   onPageChange?: (page: number) => void;
++  /** Makes whole rows clickable. Keep a real button inside the row for keyboard users. */
++  onRowClick?: (row: T) => void;
++  /** Highlights the row whose key matches (e.g. the one open in a drawer). */
++  activeRowKey?: string | null;
+ };
+ 
+ export function DataTable<T>({
+@@ -35,6 +39,8 @@ export function DataTable<T>({
+   page = 1,
+   pageCount = 1,
+   onPageChange,
++  onRowClick,
++  activeRowKey,
+ }: DataTableProps<T>) {
+   const last = columns.length - 1;
+   const cellClass = (index: number, column: DataTableColumn<T>) =>
+@@ -72,15 +78,30 @@ export function DataTable<T>({
+             </tr>
+           </thead>
+           <tbody className="divide-y divide-slate-100">
+-            {rows.map((row) => (
+-              <tr key={getRowKey(row)} className="transition-colors hover:bg-slate-50/80">
++            {rows.map((row) => {
++              const key = getRowKey(row);
++              const active = activeRowKey === key;
++              return (
++              <tr
++                key={key}
++                aria-selected={onRowClick ? active : undefined}
++                onClick={onRowClick ? () => onRowClick(row) : undefined}
++                className={[
++                  'transition-colors',
++                  onRowClick ? 'cursor-pointer' : '',
++                  active ? 'bg-indigo-50/70' : 'hover:bg-slate-50/80',
++                ]
++                  .filter(Boolean)
++                  .join(' ')}
++              >
+                 {columns.map((column, index) => (
+                   <td key={column.key} className={`py-3 ${cellClass(index, column)}`}>
+                     {column.cell(row)}
+                   </td>
+                 ))}
+               </tr>
+-            ))}
++              );
++            })}
+           </tbody>
+         </table>
+       </div>
+diff --git a/frontend/src/shared/ui/Drawer.tsx b/frontend/src/shared/ui/Drawer.tsx
+new file mode 100644
+index 0000000..7e8b749
+--- /dev/null
++++ b/frontend/src/shared/ui/Drawer.tsx
+@@ -0,0 +1,90 @@
++import { useEffect, useId, useRef, type ReactNode } from 'react';
++import { X } from 'lucide-react';
++
++export interface DrawerProps {
++  open: boolean;
++  onClose: () => void;
++  title: ReactNode;
++  /** Small line under the title. */
++  description?: ReactNode;
++  /** Rendered in the header, before the close button (e.g. prev/next). */
++  headerActions?: ReactNode;
++  /** Rendered above the title (e.g. a status badge). */
++  eyebrow?: ReactNode;
++  children: ReactNode;
++  footer?: ReactNode;
++}
++
++/**
++ * Right-side slide-over built on the native <dialog> element, so Escape,
++ * focus trapping and inert background are handled by the browser.
++ */
++export function Drawer({
++  open,
++  onClose,
++  title,
++  description,
++  headerActions,
++  eyebrow,
++  children,
++  footer,
++}: DrawerProps) {
++  const ref = useRef<HTMLDialogElement>(null);
++  const titleId = useId();
++
++  useEffect(() => {
++    const dialog = ref.current;
++    if (!dialog) return;
++    if (open && !dialog.open) dialog.showModal();
++    if (!open && dialog.open) dialog.close();
++  }, [open]);
++
++  useEffect(() => {
++    if (!open) return;
++    const root = document.documentElement;
++    const previous = root.style.overflow;
++    root.style.overflow = 'hidden';
++    return () => {
++      root.style.overflow = previous;
++    };
++  }, [open]);
++
++  return (
++    <dialog
++      ref={ref}
++      aria-labelledby={titleId}
++      onClose={onClose}
++      onClick={(event) => {
++        // A click on the dialog box itself (not its children) is a backdrop click.
++        if (event.target === event.currentTarget) onClose();
++      }}
++      className="drawer fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-dvh w-full max-w-[34rem] flex-col border-0 border-l border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/35 open:flex"
++    >
++      <header className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
++        <div className="min-w-0">
++          {eyebrow ? <div className="mb-2 flex flex-wrap items-center gap-2">{eyebrow}</div> : null}
++          <h2 id={titleId} className="m-0 break-words text-lg font-semibold tracking-tight text-slate-900">
++            {title}
++          </h2>
++          {description ? <p className="m-0 mt-1 text-sm text-slate-500">{description}</p> : null}
++        </div>
++        <div className="flex shrink-0 items-center gap-1">
++          {headerActions}
++          <button
++            type="button"
++            onClick={onClose}
++            autoFocus
++            aria-label="Close details"
++            className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6]/40"
++          >
++            <X aria-hidden="true" className="h-4 w-4" />
++          </button>
++        </div>
++      </header>
++
++      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>
++
++      {footer ? <footer className="border-t border-slate-200 bg-slate-50 px-5 py-3">{footer}</footer> : null}
++    </dialog>
++  );
++}
+diff --git a/frontend/src/shared/ui/index.ts b/frontend/src/shared/ui/index.ts
+index ba5716e..3fa1281 100644
+--- a/frontend/src/shared/ui/index.ts
++++ b/frontend/src/shared/ui/index.ts
+@@ -14,4 +14,6 @@ export { SearchBar } from './SearchBar';
+ export type { SearchBarProps } from './SearchBar';
+ export { RecordViewer } from './RecordViewer';
+ export { DataTable, type DataTableColumn } from './DataTable';
++export { Drawer } from './Drawer';
++export type { DrawerProps } from './Drawer';
+ export { Combobox } from './Combobox';

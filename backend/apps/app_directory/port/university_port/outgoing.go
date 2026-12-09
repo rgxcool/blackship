@@ -13,8 +13,7 @@ type UniversityStore interface {
 	// Create inserts the row and fills in ID and timestamps.
 	Create(ctx context.Context, u *models.University) error
 
-	// GetByID returns the university with the caller's private slice.
-	// Drafts are only visible to their creator.
+	// GetByID returns any university in the centralized directory with its detail slices.
 	GetByID(ctx context.Context, enterpriseID, id string) (*models.University, error)
 
 	// GetBySlug also resolves old slugs through the alias table.
@@ -29,6 +28,6 @@ type UniversityStore interface {
 	// Delete soft-deletes by setting deleted_at.
 	Delete(ctx context.Context, enterpriseID, id string) error
 
-	SlugExists(ctx context.Context, slug string) (bool, error)
-	MatchKeyExists(ctx context.Context, matchKey string) (bool, error)
+	SlugExists(ctx context.Context, enterpriseID, slug string) (bool, error)
+	MatchKeyExists(ctx context.Context, enterpriseID, matchKey string) (bool, error)
 }

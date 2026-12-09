@@ -32,8 +32,12 @@ func (r *readRepositoryStub) List(_ context.Context, enterpriseID string, _ port
 
 func (r *readRepositoryStub) Update(context.Context, string, *models.University) error { return nil }
 func (r *readRepositoryStub) Delete(context.Context, string, string) error             { return nil }
-func (r *readRepositoryStub) SlugExists(context.Context, string) (bool, error)         { return false, nil }
-func (r *readRepositoryStub) MatchKeyExists(context.Context, string) (bool, error)     { return false, nil }
+func (r *readRepositoryStub) SlugExists(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+func (r *readRepositoryStub) MatchKeyExists(context.Context, string, string) (bool, error) {
+	return false, nil
+}
 
 func TestPublicUniversityReadsAllowMissingEnterpriseID(t *testing.T) {
 	repo := &readRepositoryStub{}

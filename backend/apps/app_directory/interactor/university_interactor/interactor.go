@@ -42,7 +42,7 @@ func validReadID(id string) bool {
 }
 
 // uniqueSlug tries: name, name-country, name-country-2 ... name-country-9.
-func (s *Interactor) uniqueSlug(ctx context.Context, name, countryISO string) (string, error) {
+func (s *Interactor) uniqueSlug(ctx context.Context, enterpriseID, name, countryISO string) (string, error) {
 	base := slugify(name)
 	if base == "" {
 		return "", domainerror.ErrUniversityInvalidInput
@@ -55,7 +55,7 @@ func (s *Interactor) uniqueSlug(ctx context.Context, name, countryISO string) (s
 	}
 
 	for _, c := range candidates {
-		taken, err := s.repo.SlugExists(ctx, c)
+		taken, err := s.repo.SlugExists(ctx, enterpriseID, c)
 		if err != nil {
 			return "", err
 		}
@@ -77,7 +77,7 @@ func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*models.U
 		return nil, err
 	}
 
-	exists, err := s.repo.MatchKeyExists(ctx, u.MatchKey)
+	exists, err := s.repo.MatchKeyExists(ctx, in.EnterpriseID, u.MatchKey)
 	if err != nil {
 		s.logger.Error("university create duplicate check failed", "error", err)
 		return nil, err
@@ -86,7 +86,7 @@ func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*models.U
 		return nil, domainerror.ErrUniversityDuplicate
 	}
 
-	slug, err := s.uniqueSlug(ctx, u.Name, u.CountryISO)
+	slug, err := s.uniqueSlug(ctx, in.EnterpriseID, u.Name, u.CountryISO)
 	if err != nil {
 		s.logger.Error("university create slug allocation failed", "error", err)
 		return nil, err
@@ -192,7 +192,7 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*models.U
 		}
 		newKey := models.BuildMatchKey(models.CurrentMatchVersion, name, u.CountryISO)
 		if newKey != u.MatchKey {
-			exists, err := s.repo.MatchKeyExists(ctx, newKey)
+			exists, err := s.repo.MatchKeyExists(ctx, in.EnterpriseID, newKey)
 			if err != nil {
 				s.logger.Error("university update duplicate check failed", "university_id", in.ID, "error", err)
 				return nil, err

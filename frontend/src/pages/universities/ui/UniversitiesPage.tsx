@@ -16,7 +16,9 @@ import {
   Button,
   Combobox,
   DataTable,
+  RecordDrawer,
   SearchBar,
+  drawerLinkClass,
   type DataTableColumn,
 } from "@/shared/ui";
 
@@ -35,6 +37,7 @@ export function UniversitiesPage() {
   const [query, setQuery] = useState("");
   const [partnerQuery, setPartnerQuery] = useState("");
   const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<UniversitySummary | null>(null);
   const universitiesQuery = useQuery({
     queryKey: ["management-universities"],
     queryFn: ({ signal }) => fetchUniversities(signal),
@@ -86,7 +89,6 @@ export function UniversitiesPage() {
 
     return items.filter((university) => {
       const partner = partnerName(university);
-      const partnerID = university.created_by_enterprise_id ?? "";
       const country =
         countryNames.get(university.country_iso.toUpperCase()) ??
         university.country_iso;
@@ -95,17 +97,14 @@ export function UniversitiesPage() {
         [
           university.name,
           university.slug,
-          partnerID,
           country,
           university.country_iso,
           partner,
         ].some((value) => value.toLocaleLowerCase().includes(normalized));
       const matchesPartner =
         !normalizedPartner ||
-        partnerID.toLocaleLowerCase().includes(normalizedPartner) ||
         partner.toLocaleLowerCase().includes(normalizedPartner) ||
-        (!partnerID &&
-          university.is_asterconsult &&
+        (university.is_asterconsult &&
           "asterconsult".includes(normalizedPartner));
       return matchesSearch && matchesPartner;
     });
@@ -139,6 +138,20 @@ export function UniversitiesPage() {
     enabled: pageItems.length > 0,
     staleTime: 60_000,
   });
+
+  const recordQuery = useQuery({
+    queryKey: ["management-university", selected?.id],
+    queryFn: ({ signal }) => fetchUniversityById(selected?.id ?? "", signal),
+    enabled: Boolean(selected),
+  });
+  const selectedIndex = selected
+    ? pageItems.findIndex((item) => item.id === selected.id)
+    : -1;
+  const previous = selectedIndex > 0 ? pageItems[selectedIndex - 1] : undefined;
+  const next =
+    selectedIndex >= 0 && selectedIndex < pageItems.length - 1
+      ? pageItems[selectedIndex + 1]
+      : undefined;
 
   const errorMessage =
     universitiesQuery.error instanceof Error
@@ -225,14 +238,29 @@ export function UniversitiesPage() {
       header: "Action",
       align: "right",
       cell: (university) => (
-        <Link
-          to="/universities/$id"
-          params={{ id: university.id }}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 no-underline transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
-        >
-          View details{" "}
-          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
+        <span className="inline-flex items-center gap-2">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              setSelected(university);
+            }}
+            aria-label={`View details of ${university.name || "university"}`}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+          >
+            View details
+          </button>
+          <Link
+            to="/universities/$id"
+            params={{ id: university.id }}
+            onClick={(event) => event.stopPropagation()}
+            aria-label={`Open ${university.name || "university"} page`}
+            title="Open full page"
+            className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 no-underline transition hover:bg-indigo-50 hover:text-indigo-700"
+          >
+            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </span>
       ),
     },
   ];
@@ -266,7 +294,7 @@ export function UniversitiesPage() {
             setPage(1);
           }}
           label="Search universities"
-          placeholder="Search by university, slug, country, or partner"
+          placeholder="Search by university, slug, country, or partner name"
           clearLabel="Clear university search"
         />
         <div className="max-w-md text-xs font-medium text-slate-600">
@@ -335,13 +363,87 @@ export function UniversitiesPage() {
                 matching universities
               </>
             }
-            hint="Select a record to view complete details"
+            hint="Select a row for details"
             page={currentPage}
             pageCount={pageCount}
             onPageChange={setPage}
+            onRowClick={setSelected}
+            activeRowKey={selected?.id ?? null}
           />
         )}
       </div>
+
+      <RecordDrawer
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        recordLabel="university"
+        eyebrow={
+          selected ? (
+            <>
+              <Badge variant={statusVariant(selected.status)}>
+                {selected.status || "Unknown"}
+              </Badge>
+              {partnerName(selected) ? (
+                <Badge variant="primary" dotColor="#6366f1">
+                  {partnerName(selected)}
+                </Badge>
+              ) : null}
+            </>
+          ) : null
+        }
+        title={selected?.name || "University"}
+        description={selected?.slug || selected?.id}
+        highlights={
+          selected
+            ? [
+                {
+                  label: "Country",
+                  value:
+                    countryNames.get(selected.country_iso.toUpperCase()) ??
+                    selected.country_iso,
+                },
+                { label: "Partner", value: partnerName(selected) },
+                {
+                  label: "Enterprise ID",
+                  value: selected.created_by_enterprise_id ? (
+                    <code className="break-all font-mono text-xs">
+                      {selected.created_by_enterprise_id}
+                    </code>
+                  ) : null,
+                },
+                {
+                  label: "Updated at",
+                  value: formatDateTime(
+                    recordQuery.data?.updated_at ?? selected.updated_at,
+                  ),
+                },
+              ]
+            : []
+        }
+        record={recordQuery.data}
+        isLoading={recordQuery.isPending && selected !== null}
+        error={
+          recordQuery.isError
+            ? recordQuery.error instanceof Error
+              ? recordQuery.error.message
+              : "Unknown error"
+            : null
+        }
+        onPrevious={previous ? () => setSelected(previous) : undefined}
+        onNext={next ? () => setSelected(next) : undefined}
+        footer={
+          selected ? (
+            <Link
+              to="/universities/$id"
+              params={{ id: selected.id }}
+              className={drawerLinkClass.primary}
+            >
+              Open full page
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          ) : null
+        }
+      />
     </main>
   );
 }

@@ -64,7 +64,7 @@ CREATE TABLE course (
 );
 
 CREATE UNIQUE INDEX course_university_slug_key
-    ON course (university_id, slug) WHERE deleted_at IS NULL;
+    ON course (COALESCE(created_by_enterprise_id, ''), university_id, slug) WHERE deleted_at IS NULL;
 
 CREATE INDEX course_university_id_idx
     ON course (university_id);

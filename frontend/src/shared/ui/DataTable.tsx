@@ -22,6 +22,10 @@ type DataTableProps<T> = {
   page?: number;
   pageCount?: number;
   onPageChange?: (page: number) => void;
+  /** Makes whole rows clickable. Keep a real button inside the row for keyboard users. */
+  onRowClick?: (row: T) => void;
+  /** Highlights the row whose key matches (e.g. the one open in a drawer). */
+  activeRowKey?: string | null;
 };
 
 export function DataTable<T>({
@@ -35,6 +39,8 @@ export function DataTable<T>({
   page = 1,
   pageCount = 1,
   onPageChange,
+  onRowClick,
+  activeRowKey,
 }: DataTableProps<T>) {
   const last = columns.length - 1;
   const cellClass = (index: number, column: DataTableColumn<T>) =>
@@ -72,15 +78,30 @@ export function DataTable<T>({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {rows.map((row) => (
-              <tr key={getRowKey(row)} className="transition-colors hover:bg-slate-50/80">
+            {rows.map((row) => {
+              const key = getRowKey(row);
+              const active = activeRowKey === key;
+              return (
+              <tr
+                key={key}
+                aria-selected={onRowClick ? active : undefined}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                className={[
+                  'transition-colors',
+                  onRowClick ? 'cursor-pointer' : '',
+                  active ? 'bg-indigo-50/70' : 'hover:bg-slate-50/80',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
                 {columns.map((column, index) => (
                   <td key={column.key} className={`py-3 ${cellClass(index, column)}`}>
                     {column.cell(row)}
                   </td>
                 ))}
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>

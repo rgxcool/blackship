@@ -1,4 +1,4 @@
-h1:6f6G/aQGCpVLuS9DJBiETsgGeNMKHRvHCGpbs9s32Oo=
+h1:0cjE2XrlkuIug4Q7Dlzlgs7PcStQ3D+n1SbZExOtHTQ=
 001_initial.sql h1:eVqMwXKYTNVOqY/qj49GDOjy20G4pEGmyRj2zKmHLV0=
 20261125094435_create_country.sql h1:vzShdWp/FOz5KbPwHgoIdaiPyl+IJnzoIc4JCtW9AmQ=
 20261126083910_create_enterprise.sql h1:qFA0qM6qgGBGf1rzO5up8DFN9+mTOJYsMaEJ4OQq/bA=
@@ -10,3 +10,4 @@ h1:6f6G/aQGCpVLuS9DJBiETsgGeNMKHRvHCGpbs9s32Oo=
 20261203171000_store_university_enterprise_name.sql h1:fQCAeuLQSOpkTYhPMoID8+6dTgr987T/VK1T3tIgNGk=
 20261208000000_add_directory_log.sql h1:ZoO1cqmq8RiNJVqk1L/qFbidN4JYX2TWklUHc3/LiPg=
 20261208120000_add_app_log.sql h1:ODUnUeKGY8JZt6O6RBxvBXiDIffR7gWJd9zevlByWwI=
+20261209143300_scope_slugs_by_enterprise.sql h1:jcggY6/UjtIPMRLVYVbi/CJiLxCdqtlDJ40XKoIChs4=

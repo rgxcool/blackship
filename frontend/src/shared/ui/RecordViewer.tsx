@@ -59,12 +59,28 @@ function ValueView({ value }: { value: unknown }) {
   return <span>{String(value)}</span>;
 }
 
-export function RecordViewer({ record, simpleContent }: RecordViewerProps) {
-  const [view, setView] = useState<'simple' | 'json'>('simple');
+export function RecordFields({ record, columns = 2 }: { record: unknown; columns?: 1 | 2 }) {
   const topLevel =
     record && typeof record === 'object' && !Array.isArray(record)
       ? Object.entries(record as Record<string, unknown>)
       : [['Response', record] as [string, unknown]];
+
+  return (
+    <dl className={`m-0 grid gap-3 ${columns === 2 ? 'md:grid-cols-2' : ''}`}>
+      {topLevel.map(([key, value]) => (
+        <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50/50 p-3" key={key}>
+          <dt className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{labelFor(key)}</dt>
+          <dd className="m-0 min-w-0 break-words text-sm leading-6 text-slate-800">
+            <ValueView value={value} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function RecordViewer({ record, simpleContent }: RecordViewerProps) {
+  const [view, setView] = useState<'simple' | 'json'>('simple');
 
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -97,16 +113,7 @@ export function RecordViewer({ record, simpleContent }: RecordViewerProps) {
 
       {view === 'simple' ? (
         <div className="space-y-4 p-4 sm:p-5">
-          <dl className="grid gap-3 md:grid-cols-2">
-            {topLevel.map(([key, value]) => (
-              <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50/50 p-3" key={key}>
-                <dt className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{labelFor(key)}</dt>
-                <dd className="m-0 min-w-0 break-words text-sm leading-6 text-slate-800">
-                  <ValueView value={value} />
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <RecordFields record={record} />
           {simpleContent}
         </div>
       ) : (
