@@ -1,4 +1,5 @@
 export { apiFetch } from './client';
+export { fetchActivityLogs, type ActivityLog, type ActivityLogPage } from './activity-logs';
 export { courseClient, countryClient, universityClient } from './hey-api-client';
 export {
   fetchCountries,

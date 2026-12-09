@@ -27,6 +27,17 @@ function versionFor(record: unknown): string {
   return version === undefined || version === null || version === '' ? '' : String(version);
 }
 
+function universityErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (!error || typeof error !== 'object') return 'The API returned no university record.';
+
+  const apiError = error as { code?: unknown; message?: unknown };
+  if (apiError.code === 'UNIVERSITY_NOT_FOUND') {
+    return 'University not found or no longer available in the directory.';
+  }
+  return typeof apiError.message === 'string' ? apiError.message : 'The API returned no university record.';
+}
+
 export function UniversityDetailPage({ id }: UniversityDetailPageProps) {
   const universityQuery = useQuery({
     queryKey: ['management-university', id],
@@ -68,7 +79,7 @@ export function UniversityDetailPage({ id }: UniversityDetailPageProps) {
         ) : universityQuery.isError || !university ? (
           <div className="rounded-xl border border-rose-200 bg-white px-6 py-12 text-center" role="alert">
             <h1 className="m-0 text-lg font-semibold text-slate-900">Unable to load university</h1>
-            <p className="mb-0 mt-2 text-sm text-slate-500">{universityQuery.error instanceof Error ? universityQuery.error.message : 'The API returned no university record.'}</p>
+            <p className="mb-0 mt-2 text-sm text-slate-500">{universityErrorMessage(universityQuery.error)}</p>
           </div>
         ) : (
           <>

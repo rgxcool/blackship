@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
@@ -58,8 +59,14 @@ func translate(err error) error {
 
 func (r *UniversityRepository) Create(ctx context.Context, u *models.University) error {
 	m := toModel(u, universityModel{}, u.CreatedByEnterpriseID)
-	if err := r.db.WithContext(ctx).Create(&m).Error; err != nil {
+err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	if err := tx.Create(&m).Error; err != nil {
 		return translate(err)
+	}
+	return gormLog(tx, "university", m.ID, actionCreate, nil, u.CreatedByEnterpriseID, false)
+	})
+	if err != nil {
+		return err
 	}
 	*u = toDomain(m, u.CreatedByEnterpriseID) // now has the DB-generated ID
 	return nil
@@ -187,11 +194,18 @@ func (r *UniversityRepository) Update(ctx context.Context, enterpriseID string, 
 		if err != nil {
 			return translate(err)
 		}
+		old, err := gormSnapshot(tx, "university", u.ID)
+		if err != nil {
+			return err
+		}
 
 		// merge: other enterprises' keys in the private maps stay untouched
 		m := toModel(u, cur, enterpriseID)
 		if err := tx.Save(&m).Error; err != nil {
 			return translate(err)
+		}
+		if err := gormLog(tx, "university", m.ID, actionUpdate, old, enterpriseID, false); err != nil {
+			return err
 		}
 		*u = toDomain(m, enterpriseID)
 		return nil
@@ -199,16 +213,25 @@ func (r *UniversityRepository) Update(ctx context.Context, enterpriseID string, 
 }
 
 func (r *UniversityRepository) Delete(ctx context.Context, enterpriseID, id string) error {
-	res := r.db.WithContext(ctx).
-		Where("university_id = ? AND created_by_enterprise_id = ?", id, enterpriseID).
-		Delete(&universityModel{}) // soft delete: sets deleted_at
-	if res.Error != nil {
-		return translate(res.Error)
-	}
-	if res.RowsAffected == 0 {
-		return domainerror.ErrUniversityNotFound
-	}
-	return nil
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		old, err := gormSnapshot(tx, "university", id)
+		if err != nil {
+			return err
+		}
+		res := tx.Model(&universityModel{}).
+			Where("university_id = ? AND created_by_enterprise_id = ?", id, enterpriseID).
+			Updates(map[string]any{
+				"deleted_at":      time.Now(),
+				"updated_version": gorm.Expr("updated_version + 1"),
+			})
+		if res.Error != nil {
+			return translate(res.Error)
+		}
+		if res.RowsAffected == 0 {
+			return domainerror.ErrUniversityNotFound
+		}
+		return gormLog(tx, "university", id, actionDelete, old, enterpriseID, false)
+	})
 }
 
 func (r *UniversityRepository) SlugExists(ctx context.Context, slug string) (bool, error) {

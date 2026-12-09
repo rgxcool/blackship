@@ -6,6 +6,7 @@ import (
 
 	port "directory/port/university_port"
 	"models"
+	applogger "pkg/infrastructure/logger"
 )
 
 type readRepositoryStub struct {
@@ -36,7 +37,7 @@ func (r *readRepositoryStub) MatchKeyExists(context.Context, string) (bool, erro
 
 func TestPublicUniversityReadsAllowMissingEnterpriseID(t *testing.T) {
 	repo := &readRepositoryStub{}
-	svc := NewInteractor(repo)
+	svc := NewInteractor(repo, applogger.NewNop())
 
 	if _, err := svc.List(context.Background(), "", port.ListFilter{Search: "Example"}); err != nil {
 		t.Fatalf("List without enterprise ID: %v", err)
@@ -54,7 +55,7 @@ func TestPublicUniversityReadsAllowMissingEnterpriseID(t *testing.T) {
 }
 
 func TestPublicUniversityReadsRejectOversizedEnterpriseID(t *testing.T) {
-	svc := NewInteractor(&readRepositoryStub{})
+	svc := NewInteractor(&readRepositoryStub{}, applogger.NewNop())
 	if _, err := svc.List(context.Background(), "enterprise-id-too-long", port.ListFilter{}); err == nil {
 		t.Fatal("List with an oversized enterprise ID succeeded")
 	}

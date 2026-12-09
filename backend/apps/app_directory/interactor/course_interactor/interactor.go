@@ -9,13 +9,20 @@ import (
 	"common/domainerror"
 	port "directory/port/course_port"
 	"models"
+	applogger "pkg/infrastructure/logger"
 )
 
 type Interactor struct {
-	repo port.CourseStore
+	repo   port.CourseStore
+	logger applogger.Logger
 }
 
-func NewInteractor(repo port.CourseStore) *Interactor { return &Interactor{repo: repo} }
+func NewInteractor(repo port.CourseStore, logger applogger.Logger) *Interactor {
+	if logger == nil {
+		logger = applogger.NewNop()
+	}
+	return &Interactor{repo: repo, logger: logger}
+}
 
 var nonSlugChars = regexp.MustCompile(`[^a-z0-9]+`)
 
@@ -96,8 +103,10 @@ func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*models.C
 	}
 
 	if err := s.repo.Insert(ctx, c, slug, private); err != nil {
+		s.logger.Error("course create failed", "error", err)
 		return nil, err
 	}
+	s.logger.Info("course created", "course_id", c.ID)
 	return c, nil
 }
 
@@ -105,7 +114,11 @@ func (s *Interactor) Get(ctx context.Context, v models.Viewer, id string) (*mode
 	if id == "" {
 		return nil, domainerror.ErrCourseInvalid
 	}
-	return s.repo.Get(ctx, v, id)
+	course, err := s.repo.Get(ctx, v, id)
+	if err != nil {
+		s.logger.Error("course get failed", "course_id", id, "error", err)
+	}
+	return course, err
 }
 
 func (s *Interactor) Search(ctx context.Context, v models.Viewer, f models.CourseFilter) (*port.ListResult, error) {
@@ -122,6 +135,7 @@ func (s *Interactor) Search(ctx context.Context, v models.Viewer, f models.Cours
 
 	items, total, err := s.repo.Search(ctx, v, f)
 	if err != nil {
+		s.logger.Error("course search failed", "error", err)
 		return nil, err
 	}
 	return &port.ListResult{Items: items, Total: total, Page: f.Page, Limit: f.Limit}, nil
@@ -134,6 +148,7 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*models.C
 
 	cur, err := s.repo.Get(ctx, in.Viewer, in.ID)
 	if err != nil {
+		s.logger.Error("course update lookup failed", "course_id", in.ID, "error", err)
 		return nil, err
 	}
 
@@ -242,29 +257,50 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*models.C
 	}
 
 	if err := s.repo.Update(ctx, in.Viewer, cur); err != nil {
+		s.logger.Error("course update failed", "course_id", cur.ID, "error", err)
 		return nil, err
 	}
+	s.logger.Info("course updated", "course_id", cur.ID)
 	return cur, nil
 }
 
 func (s *Interactor) SetPrivate(ctx context.Context, v models.Viewer, id, field string, value json.RawMessage) error {
-	return s.repo.SetPrivate(ctx, v, id, field, value)
+	if err := s.repo.SetPrivate(ctx, v, id, field, value); err != nil {
+		s.logger.Error("course private field update failed", "course_id", id, "error", err)
+		return err
+	}
+	s.logger.Info("course private field updated", "course_id", id)
+	return nil
 }
 
 func (s *Interactor) Publish(ctx context.Context, v models.Viewer, id string) error {
 	if id == "" {
 		return domainerror.ErrCourseInvalid
 	}
-	return s.repo.Publish(ctx, v, id)
+	if err := s.repo.Publish(ctx, v, id); err != nil {
+		s.logger.Error("course publish failed", "course_id", id, "error", err)
+		return err
+	}
+	s.logger.Info("course published", "course_id", id)
+	return nil
 }
 
 func (s *Interactor) Delete(ctx context.Context, v models.Viewer, id string) error {
 	if id == "" {
 		return domainerror.ErrCourseInvalid
 	}
-	return s.repo.SoftDelete(ctx, v, id)
+	if err := s.repo.SoftDelete(ctx, v, id); err != nil {
+		s.logger.Error("course delete failed", "course_id", id, "error", err)
+		return err
+	}
+	s.logger.Info("course deleted", "course_id", id)
+	return nil
 }
 
 func (s *Interactor) FilterOptions(ctx context.Context, v models.Viewer, university string) ([]string, []string, error) {
-	return s.repo.FilterOptions(ctx, v, strings.TrimSpace(university))
+	levels, faculties, err := s.repo.FilterOptions(ctx, v, strings.TrimSpace(university))
+	if err != nil {
+		s.logger.Error("course filter options lookup failed", "error", err)
+	}
+	return levels, faculties, err
 }

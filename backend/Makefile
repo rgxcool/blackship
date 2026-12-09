@@ -9,9 +9,9 @@ DB_NAME      ?= centralize_directory
 
 MODULES := ./apps/app_directory/... ./packages/adapter/... ./packages/common/... ./packages/mapper/... ./packages/models/... ./packages/pkg/...
 
-.PHONY: run build test lint tidy seed seed-reset import-legacy psql
+.PHONY: run build test lint tidy migrate seed seed-reset import-legacy psql
 
-run:
+run: migrate
 	go run ./apps/app_directory/cmd app:serve
 
 build:
@@ -25,6 +25,12 @@ lint:
 
 tidy:
 	for d in apps/app_directory packages/*/; do (cd $$d && go mod tidy); done
+
+# Apply pending Atlas migrations to the local database.
+migrate:
+	@if [ -z "$$DATABASE_URL" ] && [ -f .env ]; then set -a; . ./.env; set +a; fi; \
+	if [ -z "$$DATABASE_URL" ]; then echo "DATABASE_URL must be set in the environment or .env" >&2; exit 1; fi; \
+	atlas migrate apply --env local --var "database_url=$$DATABASE_URL"
 
 # Load the dummy universities and courses. Safe to run repeatedly.
 seed:
@@ -44,3 +50,12 @@ seed-reset:
 # Open a psql shell in the Postgres container.
 psql:
 	docker exec -it $(DB_CONTAINER) psql -U $(DB_USER) -d $(DB_NAME)
+
+.PHONY: logs log-changes app-logs
+logs:
+	@sh logs.sh
+log-changes:
+	@sh logs.sh changes
+# Application logs by level. Example: make app-logs LEVEL=ERROR LIMIT=50
+app-logs:
+	@sh logs.sh app

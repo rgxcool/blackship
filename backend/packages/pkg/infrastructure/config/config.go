@@ -12,6 +12,14 @@ type Config struct {
 	FrontendOrigin    string `mapstructure:"FRONTEND_ORIGIN"`
 	CountryServiceURL string `mapstructure:"COUNTRY_SERVICE_URL"`
 	GodURL            string `mapstructure:"GOD_URL"`
+	AppEnv            string `mapstructure:"APP_ENV"`
+	LogLevel          string `mapstructure:"LOG_LEVEL"`
+	LogDir            string `mapstructure:"LOG_DIR"`
+
+	// Application log records saved to the app_log table.
+	LogDBEnabled       bool   `mapstructure:"LOG_DB_ENABLED"`
+	LogDBLevel         string `mapstructure:"LOG_DB_LEVEL"`
+	LogDBRetentionDays int    `mapstructure:"LOG_DB_RETENTION_DAYS"`
 
 	// CasdoorEndpoint     string `mapstructure:"CASDOOR_ENDPOINT"`
 	// CasdoorClientID     string `mapstructure:"CASDOOR_CLIENT_ID"`
@@ -40,6 +48,13 @@ func Load() (*Config, error) {
 		FrontendOrigin:    viper.GetString("FRONTEND_ORIGIN"),
 		CountryServiceURL: viper.GetString("COUNTRY_SERVICE_URL"),
 		GodURL:            viper.GetString("GOD_URL"),
+		AppEnv:            viper.GetString("APP_ENV"),
+		LogLevel:          viper.GetString("LOG_LEVEL"),
+		LogDir:            viper.GetString("LOG_DIR"),
+
+		LogDBEnabled:       true, // on unless LOG_DB_ENABLED=false
+		LogDBLevel:         viper.GetString("LOG_DB_LEVEL"),
+		LogDBRetentionDays: 30,
 
 		// CasdoorEndpoint:     viper.GetString("CASDOOR_ENDPOINT"),
 		// CasdoorClientID:     viper.GetString("CASDOOR_CLIENT_ID"),
@@ -50,6 +65,24 @@ func Load() (*Config, error) {
 
 	if cfg.AppPort == "" {
 		cfg.AppPort = "8080"
+	}
+	if cfg.AppEnv == "" {
+		cfg.AppEnv = "development" // defult development
+	}
+	if cfg.LogLevel == "" {
+		cfg.LogLevel = "info"
+	}
+	if cfg.LogDir == "" {
+		cfg.LogDir = "logs"
+	}
+	if viper.IsSet("LOG_DB_ENABLED") {
+		cfg.LogDBEnabled = viper.GetBool("LOG_DB_ENABLED")
+	}
+	if cfg.LogDBLevel == "" {
+		cfg.LogDBLevel = "info"
+	}
+	if viper.IsSet("LOG_DB_RETENTION_DAYS") {
+		cfg.LogDBRetentionDays = viper.GetInt("LOG_DB_RETENTION_DAYS") // 0 keeps logs forever
 	}
 
 	if cfg.DatabaseURL == "" {
