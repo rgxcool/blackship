@@ -55,6 +55,11 @@ func (h *Controller) HandleGetUniversityBySlug(ctx context.Context, in *rest_map
 	if err != nil {
 		return nil, err
 	}
+	if in.DetailsOfOwner && u.CreatedByEnterpriseID != "" && u.CreatedByEnterpriseID != in.EnterpriseID {
+		if owned, err := h.svc.GetBySlug(ctx, u.CreatedByEnterpriseID, in.Slug); err == nil {
+			u.Details = owned.Details
+		}
+	}
 	return newUniversityOutput(u), nil
 }
 

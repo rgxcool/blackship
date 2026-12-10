@@ -155,6 +155,15 @@ func (r *UniversityRepository) List(ctx context.Context, enterpriseID string, f 
 	if f.OwnershipType != "" {
 		q = q.Where("ownership_type ->> ? = ?", enterpriseID, f.OwnershipType)
 	}
+	if len(f.OwnerRegistryIDs) > 0 {
+		q = q.Where(offeredByEnterprisesSQL, f.OwnerRegistryIDs, f.OwnerRegistryIDs)
+	}
+	if len(f.ExcludeOwnerRegistryIDs) > 0 {
+		q = q.Where("NOT "+offeredByEnterprisesSQL, f.ExcludeOwnerRegistryIDs, f.ExcludeOwnerRegistryIDs)
+	}
+	if f.Agreement != "" {
+		q = q.Where("EXISTS (SELECT 1 FROM jsonb_each_text(agreement_type) a WHERE a.value = ?)", f.Agreement)
+	}
 
 	q = q.Session(&gorm.Session{}) // safe to reuse for both count and find
 
@@ -248,3 +257,6 @@ func (r *UniversityRepository) MatchKeyExists(ctx context.Context, matchKey stri
 		Where("match_key = ?", matchKey).Count(&n).Error
 	return n > 0, err
 }
+
+const offeredByEnterprisesSQL = `(COALESCE(created_by_enterprise_id IN (SELECT enterprise_id FROM enterprise WHERE god_registry_id IN ?), false)
+	OR jsonb_exists_any(agreement_details, ARRAY(SELECT enterprise_id FROM enterprise WHERE god_registry_id IN ?)))`

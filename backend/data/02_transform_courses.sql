@@ -425,6 +425,40 @@ WHERE institution_id IS NOT NULL
 ON CONFLICT (enterprise_id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
+-- 5a. Match keys: the same rule as models.BuildMatchKey (sha256 of
+--     "1|<lowercased, space-collapsed name>|<COUNTRY>"), so the directory's
+--     duplicate check also covers imported rows. When the dump holds the same
+--     university twice, only the first (by id) gets the real key; the others
+--     keep a 'legacy:<id>' key so the import does not fail on the unique index.
+-- ---------------------------------------------------------------------------
+
+CREATE TEMP TABLE legacy_key ON COMMIT DROP AS
+SELECT
+    id,
+    match_text,
+    CASE WHEN row_number() OVER (PARTITION BY real_key ORDER BY id) = 1
+         THEN real_key ELSE 'legacy:' || id END                         AS match_key
+FROM (
+    SELECT
+        u.id,
+        array_to_string(regexp_split_to_array(lower(btrim(u.name)), '\s+'), ' ') AS match_text,
+        encode(sha256(convert_to('1|'
+            || array_to_string(regexp_split_to_array(lower(btrim(u.name)), '\s+'), ' ')
+            || '|' || upper(u.resolved_country), 'UTF8')), 'hex')       AS real_key
+    FROM legacy_u u
+) k;
+
+DO $$
+DECLARE
+    d text;
+BEGIN
+    SELECT string_agg(id, ', ') INTO d FROM legacy_key WHERE match_key LIKE 'legacy:%';
+    IF d IS NOT NULL THEN
+        RAISE NOTICE 'duplicate universities in the dump (kept with a legacy key): %', d;
+    END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------
 -- 5. Collision guard
 -- ---------------------------------------------------------------------------
 
@@ -435,7 +469,8 @@ BEGIN
     SELECT count(*) INTO n
     FROM legacy_u u
     JOIN university x ON x.university_id = u.id
-    WHERE x.match_key IS DISTINCT FROM 'legacy:' || u.id;
+    JOIN legacy_key k ON k.id = u.id
+    WHERE x.match_key NOT IN (k.match_key, 'legacy:' || u.id);
     IF n > 0 THEN
         RAISE EXCEPTION
             '% university id(s) already exist in the application table with a different origin; refusing to continue', n;
@@ -492,8 +527,8 @@ SELECT
     false,
     u.name,
     1,
-    'legacy:' || u.id,
-    lower(u.name),
+    k.match_key,
+    k.match_text,
     CASE
         -- Keep the source slug when it is unique both in the dump and in the
         -- application table; otherwise disambiguate with the preserved ID.
@@ -568,6 +603,7 @@ SELECT
     1,
     u.deleted_at
 FROM legacy_u u
+JOIN legacy_key k ON k.id = u.id
 ON CONFLICT (university_id) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
@@ -775,7 +811,7 @@ FROM legacy_import.as__courses
 UNION ALL
 SELECT 'imported universities', count(*)::text
 FROM university
-WHERE match_key LIKE 'legacy:%'
+WHERE created_by_enterprise_id IN (SELECT enterprise_id FROM enterprise WHERE slug LIKE 'legacy-institution-%')
 UNION ALL
 SELECT 'imported courses', count(*)::text
 FROM course
