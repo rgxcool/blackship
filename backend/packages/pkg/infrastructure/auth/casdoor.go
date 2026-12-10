@@ -26,10 +26,14 @@ func NewClient(cfg *config.Config) *casdoorsdk.Client {
 	)
 }
 
-func Handler(client *casdoorsdk.Client, group string, mux *http.ServeMux) http.Handler {
+func Handler(client *casdoorsdk.Client, group string, mux *http.ServeMux, god *GodVerifier) http.Handler {
 	mux.HandleFunc("POST "+signinPath, signin(client, group))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if god != nil && r.Header.Get(godTenantHeader) != "" {
+			god.serveGod(w, r, mux)
+			return
+		}
 		if r.URL.Path != signinPath {
 			token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 			if !ok || verify(client, group, token) != nil {
