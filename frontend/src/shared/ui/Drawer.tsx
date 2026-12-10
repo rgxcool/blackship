@@ -62,7 +62,7 @@ export function Drawer({
         // A click on the dialog box itself (not its children) is a backdrop click.
         if (event.target === event.currentTarget) onClose();
       }}
-      className="drawer fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-dvh w-full max-w-[34rem] flex-col border-0 border-l border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/35 open:flex"
+      className="drawer fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-dvh w-full max-w-[40vw] flex-col border-0 border-l border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/40 open:flex"
     >
       <header className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
         <div className="min-w-0">
