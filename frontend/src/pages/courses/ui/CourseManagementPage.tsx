@@ -5,6 +5,7 @@ import { ArrowUpRight, BookOpen, SearchX } from "lucide-react";
 import {
   fetchCountries,
   fetchAllCoursesByFilters,
+  fetchCourseById,
   fetchCoursePage,
   fetchUniversities,
   formatDateTime,
@@ -19,7 +20,9 @@ import {
   Button,
   Combobox,
   DataTable,
+  RecordDrawer,
   SearchBar,
+  drawerLinkClass,
   type DataTableColumn,
 } from "@/shared/ui";
 
@@ -37,6 +40,7 @@ export function CourseManagementPage() {
   const [partnerQuery, setPartnerQuery] = useState("");
   const [universityQuery, setUniversityQuery] = useState("");
   const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<CourseRecord | null>(null);
   const countriesQuery = useQuery({
     queryKey: ["management-country-names"],
     queryFn: async () => {
@@ -261,6 +265,40 @@ export function CourseManagementPage() {
     setPage(1);
   };
 
+  const partnerFor = (course: CourseRecord): string => {
+    const university = universityById.get(course.university_id);
+    return (
+      partnerEnterpriseById.get(course.created_by_enterprise_id ?? "") ??
+      (course.is_asterconsult
+        ? "Asterconsult"
+        : !course.created_by_enterprise_id
+          ? getPartnerName(course.course_metadata)
+          : (university?.created_by_enterprise_name ?? ""))
+    );
+  };
+  const countryFor = (course: CourseRecord): string => {
+    const university = universityById.get(course.university_id);
+    return university
+      ? (countryByISO.get(university.country_iso.toUpperCase()) ??
+          university.country_iso)
+      : "";
+  };
+
+  const recordQuery = useQuery({
+    queryKey: ["management-course", selected?.id],
+    queryFn: ({ signal }) => fetchCourseById(selected?.id ?? "", signal),
+    enabled: Boolean(selected),
+  });
+  const selectedIndex = selected
+    ? visibleItems.findIndex((item) => item.id === selected.id)
+    : -1;
+  const previous =
+    selectedIndex > 0 ? visibleItems[selectedIndex - 1] : undefined;
+  const next =
+    selectedIndex >= 0 && selectedIndex < visibleItems.length - 1
+      ? visibleItems[selectedIndex + 1]
+      : undefined;
+
   const columns: DataTableColumn<CourseRecord>[] = [
     {
       key: "course",
@@ -299,14 +337,7 @@ export function CourseManagementPage() {
       key: "partner",
       header: "Partner",
       cell: (course) => {
-        const university = universityById.get(course.university_id);
-        const partner =
-          partnerEnterpriseById.get(course.created_by_enterprise_id ?? "") ??
-          (course.is_asterconsult
-            ? "Asterconsult"
-            : !course.created_by_enterprise_id
-              ? getPartnerName(course.course_metadata)
-              : (university?.created_by_enterprise_name ?? ""));
+        const partner = partnerFor(course);
         return partner ? (
           <Badge variant="primary" dotColor="#6366f1">
             {partner}
@@ -342,14 +373,29 @@ export function CourseManagementPage() {
       header: "Action",
       align: "right",
       cell: (course) => (
-        <Link
-          to="/courses/$id"
-          params={{ id: course.id }}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 no-underline transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
-        >
-          View details{" "}
-          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
+        <span className="inline-flex items-center gap-2">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              setSelected(course);
+            }}
+            aria-label={`View details of ${course.title || "course"}`}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+          >
+            View details
+          </button>
+          <Link
+            to="/courses/$id"
+            params={{ id: course.id }}
+            onClick={(event) => event.stopPropagation()}
+            aria-label={`Open ${course.title || "course"} page`}
+            title="Open full page"
+            className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 no-underline transition hover:bg-indigo-50 hover:text-indigo-700"
+          >
+            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </span>
       ),
     },
   ];
@@ -506,13 +552,96 @@ export function CourseManagementPage() {
                 matching courses
               </>
             }
-            hint="Country is resolved from each course’s university"
+            hint="Select a row for details"
             page={currentPage}
             pageCount={pageCount}
             onPageChange={setPage}
+            onRowClick={setSelected}
+            activeRowKey={selected?.id ?? null}
           />
         )}
       </div>
+
+      <RecordDrawer
+        open={selected !== null}
+        onClose={() => setSelected(null)}
+        recordLabel="course"
+        eyebrow={
+          selected ? (
+            <>
+              <Badge variant={statusVariant(selected.status)}>
+                {selected.status || "Unknown"}
+              </Badge>
+              {partnerFor(selected) ? (
+                <Badge variant="primary" dotColor="#6366f1">
+                  {partnerFor(selected)}
+                </Badge>
+              ) : null}
+              {selected.updated_version ? (
+                <Badge variant="outline">v{selected.updated_version}</Badge>
+              ) : null}
+            </>
+          ) : null
+        }
+        title={selected?.title || "Course"}
+        description={selected?.code || selected?.id}
+        highlights={
+          selected
+            ? [
+                {
+                  label: "University",
+                  value:
+                    universityById.get(selected.university_id)?.name ||
+                    selected.university_id,
+                },
+                { label: "Country", value: countryFor(selected) },
+                { label: "Partner", value: partnerFor(selected) },
+                {
+                  label: "Type",
+                  value: selected.level || selected.degree || selected.stream,
+                },
+                {
+                  label: "Updated at",
+                  value: formatDateTime(
+                    recordQuery.data?.updated_at ?? selected.updated_at,
+                  ),
+                },
+              ]
+            : []
+        }
+        record={recordQuery.data}
+        isLoading={recordQuery.isPending && selected !== null}
+        error={
+          recordQuery.isError
+            ? recordQuery.error instanceof Error
+              ? recordQuery.error.message
+              : "Unknown error"
+            : null
+        }
+        onPrevious={previous ? () => setSelected(previous) : undefined}
+        onNext={next ? () => setSelected(next) : undefined}
+        footer={
+          selected ? (
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to="/courses/$id"
+                params={{ id: selected.id }}
+                className={drawerLinkClass.primary}
+              >
+                Open full page
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link
+                to="/universities/$id"
+                params={{ id: selected.university_id }}
+                className={drawerLinkClass.secondary}
+              >
+                View university
+              </Link>
+            </div>
+          ) : null
+        }
+      />
     </main>
   );
 }

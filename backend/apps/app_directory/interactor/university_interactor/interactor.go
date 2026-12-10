@@ -9,14 +9,19 @@ import (
 	"common/domainerror"
 	port "directory/port/university_port"
 	"models"
+	applogger "pkg/infrastructure/logger"
 )
 
 type Interactor struct {
-	repo port.UniversityStore
+	repo   port.UniversityStore
+	logger applogger.Logger
 }
 
-func NewInteractor(repo port.UniversityStore) *Interactor {
-	return &Interactor{repo: repo}
+func NewInteractor(repo port.UniversityStore, logger applogger.Logger) *Interactor {
+	if logger == nil {
+		logger = applogger.NewNop()
+	}
+	return &Interactor{repo: repo, logger: logger}
 }
 
 var nonSlugChars = regexp.MustCompile(`[^a-z0-9]+`)
@@ -74,6 +79,7 @@ func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*models.U
 
 	exists, err := s.repo.MatchKeyExists(ctx, u.MatchKey)
 	if err != nil {
+		s.logger.Error("university create duplicate check failed", "error", err)
 		return nil, err
 	}
 	if exists {
@@ -82,6 +88,7 @@ func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*models.U
 
 	slug, err := s.uniqueSlug(ctx, u.Name, u.CountryISO)
 	if err != nil {
+		s.logger.Error("university create slug allocation failed", "error", err)
 		return nil, err
 	}
 	u.Slug = slug
@@ -98,8 +105,10 @@ func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*models.U
 	u.Details = in.Details
 
 	if err := s.repo.Create(ctx, u); err != nil {
+		s.logger.Error("university create failed", "error", err)
 		return nil, err
 	}
+	s.logger.Info("university created", "university_id", u.ID, "slug", u.Slug)
 	return u, nil
 }
 
@@ -107,14 +116,22 @@ func (s *Interactor) Get(ctx context.Context, enterpriseID, id string) (*models.
 	if !validReadID(enterpriseID) || id == "" {
 		return nil, domainerror.ErrUniversityInvalidInput
 	}
-	return s.repo.GetByID(ctx, enterpriseID, id)
+	university, err := s.repo.GetByID(ctx, enterpriseID, id)
+	if err != nil {
+		s.logger.Error("university get failed", "university_id", id, "error", err)
+	}
+	return university, err
 }
 
 func (s *Interactor) GetBySlug(ctx context.Context, enterpriseID, slug string) (*models.University, error) {
 	if !validReadID(enterpriseID) || slug == "" {
 		return nil, domainerror.ErrUniversityInvalidInput
 	}
-	return s.repo.GetBySlug(ctx, enterpriseID, strings.ToLower(slug))
+	university, err := s.repo.GetBySlug(ctx, enterpriseID, strings.ToLower(slug))
+	if err != nil {
+		s.logger.Error("university slug lookup failed", "error", err)
+	}
+	return university, err
 }
 
 func (s *Interactor) List(ctx context.Context, enterpriseID string, f port.ListFilter) (*port.ListResult, error) {
@@ -135,6 +152,7 @@ func (s *Interactor) List(ctx context.Context, enterpriseID string, f port.ListF
 
 	items, total, err := s.repo.List(ctx, enterpriseID, f)
 	if err != nil {
+		s.logger.Error("university list failed", "error", err)
 		return nil, err
 	}
 	return &port.ListResult{
@@ -153,6 +171,7 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*models.U
 	// Load what this caller can see (published, or their own draft).
 	u, err := s.repo.GetByID(ctx, in.EnterpriseID, in.ID)
 	if err != nil {
+		s.logger.Error("university update lookup failed", "university_id", in.ID, "error", err)
 		return nil, err
 	}
 
@@ -175,6 +194,7 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*models.U
 		if newKey != u.MatchKey {
 			exists, err := s.repo.MatchKeyExists(ctx, newKey)
 			if err != nil {
+				s.logger.Error("university update duplicate check failed", "university_id", in.ID, "error", err)
 				return nil, err
 			}
 			if exists {
@@ -226,8 +246,10 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*models.U
 	}
 
 	if err := s.repo.Update(ctx, in.EnterpriseID, u); err != nil {
+		s.logger.Error("university update failed", "university_id", u.ID, "error", err)
 		return nil, err
 	}
+	s.logger.Info("university updated", "university_id", u.ID)
 	return u, nil
 }
 
@@ -235,5 +257,10 @@ func (s *Interactor) Delete(ctx context.Context, enterpriseID, id string) error 
 	if !validID(enterpriseID) || id == "" {
 		return domainerror.ErrUniversityInvalidInput
 	}
-	return s.repo.Delete(ctx, enterpriseID, id)
+	if err := s.repo.Delete(ctx, enterpriseID, id); err != nil {
+		s.logger.Error("university delete failed", "university_id", id, "error", err)
+		return err
+	}
+	s.logger.Info("university deleted", "university_id", id)
+	return nil
 }

@@ -14,7 +14,7 @@ func NewMux() *http.ServeMux {
 }
 
 // NewHumaAPI puts Huma on the shared mux. Everything is served under /api,
-// which matches the existing /api/signin route.
+// alongside the /api/v1/signin auth route.
 func NewHumaAPI(mux *http.ServeMux) huma.API {
 	cfg := huma.DefaultConfig("Centralize Directory API", "1.0.0")
 	return humago.NewWithPrefix(mux, "/api/v1", cfg)

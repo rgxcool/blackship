@@ -201,7 +201,7 @@ func toDomain(m universityModel, eid string) models.University {
 			CounsellingTerritories: pick[[]string](m.CounsellingTerritories, eid),
 			Contacts:               pick[[]map[string]any](m.Contacts, eid),
 			Admission:              pick[map[string]any](m.Admission, eid),
-			Intakes:                pick[map[string]any](m.Intakes, eid),
+			Intakes:                pick[any](m.Intakes, eid),
 			Profile:                pick[map[string]any](m.Profile, eid),
 			Contract:               pick[map[string]any](m.Contract, eid),
 			Documents:              pick[map[string]any](m.Documents, eid),

@@ -15,6 +15,7 @@ interface SearchableSelectProps {
   onLoadMore?: () => void;
   emptyMessage?: string;
   disabled?: boolean;
+  clearable?: boolean;
 }
 
 interface SearchableSelectOption {
@@ -38,6 +39,7 @@ export function SearchableSelect({
   onLoadMore,
   emptyMessage,
   disabled = false,
+  clearable = true,
 }: SearchableSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -186,7 +188,7 @@ export function SearchableSelect({
             </svg>
           </span>
         </button>
-        {value && (
+        {clearable && value && (
           <button
             aria-label={`Clear ${label}`}
             className="absolute top-1/2 right-[27px] grid h-5 w-5 -translate-y-1/2 cursor-pointer place-items-center rounded border-0 bg-transparent p-0 text-slate-500 hover:bg-[#f0f3ff] hover:text-brand"

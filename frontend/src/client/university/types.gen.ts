@@ -139,6 +139,9 @@ export type UniversityResponse = {
     default_duration?: string;
     default_stay_back_duration?: string;
     details: EnterpriseDetailsPayload;
+    details_by_enterprise?: {
+        [key: string]: EnterpriseDetailsPayload;
+    };
     education_levels: Array<string> | null;
     email?: string;
     id: string;

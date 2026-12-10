@@ -1,10 +1,10 @@
-/* import { useState, useRef, useEffect } from 'react'; */
+import { useState, useRef, useEffect } from 'react';
 import { Link } from '@tanstack/react-router';
-/* import { getProfile, logout } from '@/shared/auth'; */
+import { getProfile, logout } from '@/shared/auth';
 
 export function Header() {
-    /*
     const [open, setOpen] = useState(false);
+    const [avatarFailed, setAvatarFailed] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
     const profile = getProfile();
     const displayName = profile?.displayName || profile?.name || profile?.email || 'Account';
@@ -30,7 +30,6 @@ export function Header() {
         setOpen(false);
         void logout();
     };
-    */
 
     return (
         <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/92 backdrop-blur-[12px]">
@@ -41,10 +40,10 @@ export function Header() {
                         className="inline-flex items-center gap-2 font-semibold tracking-[-0.01em] text-slate-900 no-underline hover:text-slate-700"
                     >
                         <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-sm font-bold text-white">
-                            A
+                            CD
                         </span>
                         <span className="hidden items-baseline gap-[0.4rem] sm:inline-flex">
-                            Asterconsult
+                         Centralized Directory
                         </span>
                     </Link>
 
@@ -63,10 +62,16 @@ export function Header() {
                         >
                             Courses
                         </Link>
+                        <Link
+                            to="/activity-logs"
+                            className="rounded-md px-2 py-1.5 text-xs font-medium text-slate-600 no-underline transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 [&.active]:bg-slate-100 [&.active]:text-slate-900 sm:px-3 sm:text-sm"
+                            activeOptions={{ exact: false }}
+                        >
+                            Activity logs
+                        </Link>
                     </nav>
                 </div>
 
-                {/*
                 <div className="relative" ref={menuRef}>
                     <button
                         type="button"
@@ -77,10 +82,12 @@ export function Header() {
                         aria-haspopup="true"
                         title={displayName}
                     >
-                        {profile?.avatar ? (
+                        {profile?.avatar && !avatarFailed ? (
                             <img
                                 src={profile.avatar}
                                 alt=""
+                                referrerPolicy="no-referrer"
+                                onError={() => setAvatarFailed(true)}
                                 className="h-full w-full object-cover"
                             />
                         ) : (
@@ -131,7 +138,6 @@ export function Header() {
                         </div>
                     )}
                 </div>
-                */}
             </div>
         </header>
     );

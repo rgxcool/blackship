@@ -1,6 +1,5 @@
-import { ChevronDown } from 'lucide-react';
 import { COURSE_SORT_OPTIONS, type CourseSort } from '@/shared/api';
-import { Select } from '@/shared/ui';
+import { SearchableSelect } from '@/shared/ui';
 
 export type CourseSortOption = CourseSort;
 
@@ -46,22 +45,18 @@ export function ResultsHeader({
         ) : null}
       </div>
 
-      <label className="flex shrink-0 items-center gap-2 text-xs font-medium text-slate-500">
+      <div className="flex shrink-0 items-center gap-2 text-xs font-medium text-slate-500">
         <span>Sort:</span>
-        <span className="relative">
-          <Select
-            aria-label="Sort courses"
-            value={sortBy}
-            options={COURSE_SORT_OPTIONS}
-            onChange={(value) => onSortChange(value as CourseSort)}
-            className="h-9 min-w-[158px] cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-8 text-xs font-medium text-slate-700 outline-none transition-colors hover:border-slate-300 focus:border-[#4F39F6] focus:ring-2 focus:ring-[#4F39F6]/10"
-          />
-          <ChevronDown
-            aria-hidden="true"
-            className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-          />
-        </span>
-      </label>
+        <SearchableSelect
+          label="Sort courses"
+          value={sortBy}
+          options={COURSE_SORT_OPTIONS}
+          placeholder="Relevance"
+          searchPlaceholder="Search sort options"
+          onChange={(value) => onSortChange(value as CourseSort)}
+          clearable={false}
+        />
+      </div>
     </div>
   );
 }

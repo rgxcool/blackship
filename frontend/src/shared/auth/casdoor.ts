@@ -1,4 +1,3 @@
-/*
 import Sdk from 'casdoor-js-sdk';
 
 const API_URL = import.meta.env.VITE_API_URL ?? '';
@@ -6,6 +5,7 @@ const SERVER_URL = import.meta.env.VITE_CASDOOR_SERVER_URL;
 const TOKEN_KEY = 'access_token';
 const REDIRECT_KEY = 'redirect';
 const STATE_KEY = 'casdoor-state';
+const REJECTED_KEY = 'casdoor-rejected-token';
 
 export interface CasdoorProfile {
   name?: string;
@@ -70,6 +70,7 @@ export function login(): void {
     console.error('Casdoor auth is not configured. Set VITE_CASDOOR_* env vars.');
     return;
   }
+  localStorage.removeItem(TOKEN_KEY);
   const { pathname, search } = window.location;
   if (pathname !== '/callback') sessionStorage.setItem(REDIRECT_KEY, pathname + search);
   const signinUrl = sdk.getSigninUrl();
@@ -89,9 +90,14 @@ export async function completeLogin(search: string): Promise<string> {
     throw new Error('Login link is invalid or expired.');
   }
 
-  const res = await fetch(`${API_URL}/api/signin?${new URLSearchParams({ code, state })}`, {
+  const res = await fetch(`${API_URL}/signin?${new URLSearchParams({ code, state })}`, {
     method: 'POST',
   });
+  if (res.status === 403) {
+    const { logout_token } = (await res.json()) as { logout_token?: string };
+    if (logout_token) sessionStorage.setItem(REJECTED_KEY, logout_token);
+    throw new Error('This account does not have access.');
+  }
   if (!res.ok) throw new Error('Could not sign you in.');
   const { access_token } = (await res.json()) as { access_token: string };
   localStorage.setItem(TOKEN_KEY, access_token);
@@ -101,8 +107,7 @@ export async function completeLogin(search: string): Promise<string> {
   return redirect;
 }
 
-export async function logout(): Promise<void> {
-  const token = localStorage.getItem(TOKEN_KEY);
+async function ssoLogout(token: string | null): Promise<void> {
   try {
     const res = await fetch(`${SERVER_URL}/api/sso-logout?logoutAll=true`, {
       method: 'POST',
@@ -112,9 +117,20 @@ export async function logout(): Promise<void> {
     if (body.status !== 'ok') console.error('SSO logout failed:', body.msg);
   } catch (err) {
     console.error('SSO logout failed:', err);
-  } finally {
-    localStorage.removeItem(TOKEN_KEY);
-    window.location.href = '/';
   }
 }
-*/
+
+export async function logout(): Promise<void> {
+  await ssoLogout(localStorage.getItem(TOKEN_KEY));
+  localStorage.removeItem(TOKEN_KEY);
+  window.location.href = '/';
+}
+
+// Ends the rejected account's Casdoor session, so the login page asks again
+// instead of signing the same account straight back in.
+export async function switchAccount(): Promise<void> {
+  const token = sessionStorage.getItem(REJECTED_KEY);
+  sessionStorage.removeItem(REJECTED_KEY);
+  if (token) await ssoLogout(token);
+  login();
+}

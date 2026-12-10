@@ -31,8 +31,9 @@ WITH cur AS (
     SELECT n, coalesce((
         SELECT jsonb_object_agg(k, jsonb_build_object('old', $3::jsonb->k, 'new', n->k))
         FROM jsonb_object_keys(n) AS k
-        WHERE $3::jsonb IS NOT NULL AND k NOT IN ('updated_at', 'updated_version')
-          AND ($3::jsonb->k) IS DISTINCT FROM (n->k)), '{}') AS diff
+        WHERE k NOT IN ('created_at', 'updated_at', 'updated_version')
+          AND (($2::text = 'CREATE' AND $3::jsonb IS NULL)
+               OR ($3::jsonb IS NOT NULL AND ($3::jsonb->k) IS DISTINCT FROM (n->k)))), '{}') AS diff
     FROM cur
 )
 INSERT INTO directory_log (entity_type, entity_id, university_id, action, version,

@@ -1,5 +1,16 @@
 package universityinteractor
 
-import "go.uber.org/fx"
+import (
+	"go.uber.org/fx"
 
-var Module = fx.Module("university_interactor", fx.Provide(NewInteractor))
+	port "directory/port/university_port"
+	applogger "pkg/infrastructure/logger"
+)
+
+var Module = fx.Module("university_interactor",
+	fx.Provide(
+		func(repo port.UniversityStore, logger applogger.Logger) *Interactor {
+			return NewInteractor(repo, logger)
+		},
+	),
+)
