@@ -33,7 +33,6 @@ type GodVerifier struct {
 	now       func() time.Time
 }
 
-// GodCompany is GOD's record of a company onboarded into the Central Directory.
 type GodCompany struct {
 	ID            string `json:"id"`
 	Name          string `json:"name"`
@@ -65,8 +64,6 @@ func NewGodVerifier(cfg *config.Config, db *gorm.DB) *GodVerifier {
 			Where("god_registry_id = ? AND status = 'ACTIVE' AND deleted_at IS NULL", tenant).Limit(1).Scan(&enterpriseID).Error
 		return enterpriseID, err
 	}
-	// GOD owns onboarding, so the directory copies GOD's id, name and slug. A clash on
-	// id, slug or registry inserts nothing; the caller's second lookup then reports it.
 	provision := func(ctx context.Context, c GodCompany) error {
 		return db.WithContext(ctx).Exec(`INSERT INTO enterprise (enterprise_id, name, slug, god_registry_id, status)
 			VALUES (?, ?, ?, ?, 'ACTIVE') ON CONFLICT DO NOTHING`, c.ID, c.Name, c.Slug, c.GodRegistryID).Error
@@ -123,8 +120,6 @@ func (v *GodVerifier) EnterpriseID(ctx context.Context, tenant, authorization st
 	return enterpriseID, nil
 }
 
-// provisionFromGod creates the directory row for a company GOD onboarded, the first
-// time that company calls. Its enterprise id is GOD's id, so both systems agree.
 func (v *GodVerifier) provisionFromGod(ctx context.Context, company GodCompany) (string, error) {
 	if company.ID == "" || company.Name == "" || company.Slug == "" {
 		return "", &VerifyError{http.StatusNotFound, "company has no directory enterprise yet"}

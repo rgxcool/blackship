@@ -32,7 +32,6 @@ func fakeGod(t *testing.T, calls *atomic.Int32) *url.URL {
 	return god
 }
 
-// newVerifier keeps enterprises in a map; provision adds GOD's company unless clash is set.
 func newVerifier(god *url.URL, enterprises map[string]string) *GodVerifier {
 	return &GodVerifier{
 		god:    god,
