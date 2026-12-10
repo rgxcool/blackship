@@ -11,10 +11,10 @@ import (
 	"github.com/casdoor/casdoor-go-sdk/casdoorsdk"
 )
 
-func NewServer(cfg *config.Config, mux *http.ServeMux, casdoor *casdoorsdk.Client, god *auth.GodVerifier) *http.Server {
+func NewServer(cfg *config.Config, mux *http.ServeMux, casdoor *casdoorsdk.Client, crm *auth.CrmVerifier) *http.Server {
 	return &http.Server{
 		Addr:         fmt.Sprintf(":%s", cfg.AppPort),
-		Handler:      cors(cfg.FrontendOrigin, mux, auth.Handler(casdoor, cfg.CasdoorGroup, mux, god)),
+		Handler:      cors(cfg.FrontendOrigin, mux, auth.Handler(casdoor, cfg.CasdoorGroup, mux, crm)),
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,

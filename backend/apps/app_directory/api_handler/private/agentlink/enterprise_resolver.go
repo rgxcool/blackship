@@ -9,7 +9,7 @@ import (
 
 const enterpriseMinePath = "/api/v1/directory/enterprise/mine"
 
-func RegisterEnterpriseResolver(mux *http.ServeMux, verifier *auth.GodVerifier) {
+func RegisterEnterpriseResolver(mux *http.ServeMux, verifier *auth.CrmVerifier) {
 	mux.HandleFunc("GET "+enterpriseMinePath, func(w http.ResponseWriter, r *http.Request) {
 		enterpriseID, err := verifier.EnterpriseID(r.Context(), r.Header.Get("X-God-Tenant-Id"), r.Header.Get("Authorization"))
 		if err != nil {

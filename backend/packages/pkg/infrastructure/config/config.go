@@ -8,14 +8,15 @@ import (
 )
 
 type Config struct {
-	AppPort           string `mapstructure:"APP_PORT"`
-	DatabaseURL       string `mapstructure:"DATABASE_URL"`
-	FrontendOrigin    string `mapstructure:"FRONTEND_ORIGIN"`
-	CountryServiceURL string `mapstructure:"COUNTRY_SERVICE_URL"`
-	GodURL            string `mapstructure:"GOD_URL"`
-	AppEnv            string `mapstructure:"APP_ENV"`
-	LogLevel          string `mapstructure:"LOG_LEVEL"`
-	LogDir            string `mapstructure:"LOG_DIR"`
+	AppPort                string `mapstructure:"APP_PORT"`
+	DatabaseURL            string `mapstructure:"DATABASE_URL"`
+	FrontendOrigin         string `mapstructure:"FRONTEND_ORIGIN"`
+	CountryServiceURL      string `mapstructure:"COUNTRY_SERVICE_URL"`
+	GodURL                 string `mapstructure:"GOD_URL"`
+	CentralDirectorySecret string `mapstructure:"CENTRAL_DIRECTORY_SECRET"`
+	AppEnv                 string `mapstructure:"APP_ENV"`
+	LogLevel               string `mapstructure:"LOG_LEVEL"`
+	LogDir                 string `mapstructure:"LOG_DIR"`
 
 	// Application log records saved to the app_log table.
 	LogDBEnabled       bool   `mapstructure:"LOG_DB_ENABLED"`
@@ -47,14 +48,15 @@ func Load() (*Config, error) {
 	viper.AutomaticEnv()
 
 	cfg := &Config{
-		AppPort:           viper.GetString("APP_PORT"),
-		DatabaseURL:       viper.GetString("DATABASE_URL"),
-		FrontendOrigin:    viper.GetString("FRONTEND_ORIGIN"),
-		CountryServiceURL: viper.GetString("COUNTRY_SERVICE_URL"),
-		GodURL:            viper.GetString("GOD_URL"),
-		AppEnv:            viper.GetString("APP_ENV"),
-		LogLevel:          viper.GetString("LOG_LEVEL"),
-		LogDir:            viper.GetString("LOG_DIR"),
+		AppPort:                viper.GetString("APP_PORT"),
+		DatabaseURL:            viper.GetString("DATABASE_URL"),
+		FrontendOrigin:         viper.GetString("FRONTEND_ORIGIN"),
+		CountryServiceURL:      viper.GetString("COUNTRY_SERVICE_URL"),
+		GodURL:                 viper.GetString("GOD_URL"),
+		CentralDirectorySecret: viper.GetString("CENTRAL_DIRECTORY_SECRET"),
+		AppEnv:                 viper.GetString("APP_ENV"),
+		LogLevel:               viper.GetString("LOG_LEVEL"),
+		LogDir:                 viper.GetString("LOG_DIR"),
 
 		LogDBEnabled:       true, // on unless LOG_DB_ENABLED=false
 		LogDBLevel:         viper.GetString("LOG_DB_LEVEL"),

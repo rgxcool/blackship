@@ -13,7 +13,7 @@ import (
 )
 
 var Module = fx.Module("private_agentlink",
-	fx.Invoke(func(cfg *config.Config, mux *http.ServeMux, verifier *auth.GodVerifier) error {
+	fx.Invoke(func(cfg *config.Config, mux *http.ServeMux, verifier *auth.CrmVerifier) error {
 		if cfg.GodURL == "" {
 			log.Println("GOD_URL not set: agent link proxy disabled")
 			return nil
