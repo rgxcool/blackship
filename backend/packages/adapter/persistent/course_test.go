@@ -49,7 +49,6 @@ func TestBuildSearchFrontendFilters(t *testing.T) {
 
 	for _, want := range []string{
 		"c.deleted_at IS NULL",
-		"c.status = 'PUBLISHED' OR c.created_by_enterprise_id =",
 		"c.course_name ILIKE",
 		"u.country_iso =",
 		"u.name ILIKE",
@@ -117,6 +116,24 @@ func TestBuildSearchDefaults(t *testing.T) {
 		t.Errorf("unexpected default order: %q", orderBy)
 	}
 	assertPlaceholders(t, len(args), where, orderBy)
+}
+
+func TestBuildSearchIncludesDrafts(t *testing.T) {
+	for _, viewer := range []models.Viewer{
+		{EnterpriseID: "ENT1"},
+		{IsPlatform: true},
+	} {
+		where, args, _, err := buildSearch(viewer, models.CourseFilter{})
+		if err != nil {
+			t.Fatalf("buildSearch: %v", err)
+		}
+		if strings.Contains(where, "status") {
+			t.Errorf("search should not filter by status (drafts are visible):\n%s", where)
+		}
+		if len(args) != 0 {
+			t.Errorf("expected no args without filters, got %#v", args)
+		}
+	}
 }
 
 func TestBuildSearchInvalidValues(t *testing.T) {
