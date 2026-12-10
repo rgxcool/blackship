@@ -66,7 +66,7 @@ func (r *UniversityRepository) GetByID(ctx context.Context, enterpriseID, id str
 	if err != nil {
 		return nil, translate(err)
 	}
-	u := toDomain(m, enterpriseID)
+	u := toDirectoryDomain(m, enterpriseID)
 	return &u, nil
 }
 
@@ -79,12 +79,18 @@ func (r *UniversityRepository) GetBySlug(ctx context.Context, enterpriseID, slug
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		// not a current slug: try the alias table (old or merged slugs)
 		var id string
-		if e := r.db.WithContext(ctx).
-			Table("university_slug_alias").
-			Select("university_id").
-			Where("slug = ?", slug).
-			Limit(1).
-			Scan(&id).Error; e != nil {
+		aliasQuery := r.db.WithContext(ctx).
+			Table("university_slug_alias AS alias").
+			Select("alias.university_id").
+			Where("alias.slug = ?", slug)
+		if enterpriseID != "" {
+			aliasQuery = aliasQuery.Order(clause.Expr{
+				SQL:  "CASE WHEN alias.created_by_enterprise_id = ? THEN 0 ELSE 1 END",
+				Vars: []any{enterpriseID},
+			})
+		}
+		aliasQuery = aliasQuery.Order("alias.created_by_enterprise_id ASC NULLS FIRST").Order("alias.university_id ASC")
+		if e := aliasQuery.Limit(1).Scan(&id).Error; e != nil {
 			return nil, e
 		}
 		if id == "" {
@@ -95,7 +101,7 @@ func (r *UniversityRepository) GetBySlug(ctx context.Context, enterpriseID, slug
 	if err != nil {
 		return nil, translate(err)
 	}
-	u := toDomain(m, enterpriseID)
+	u := toDirectoryDomain(m, enterpriseID)
 	return &u, nil
 }
 
@@ -137,7 +143,11 @@ func (r *UniversityRepository) List(ctx context.Context, enterpriseID string, f 
 		q = q.Where("is_asterconsult = ?", *f.IsAsterconsult)
 	}
 	if f.OwnershipType != "" {
-		q = q.Where("ownership_type ->> ? = ?", enterpriseID, f.OwnershipType)
+		if enterpriseID == "" {
+			q = q.Where("EXISTS (SELECT 1 FROM jsonb_each_text(ownership_type) AS details(key, value) WHERE details.value = ?)", f.OwnershipType)
+		} else {
+			q = q.Where("ownership_type ->> ? = ?", enterpriseID, f.OwnershipType)
+		}
 	}
 	if len(f.OwnerRegistryIDs) > 0 {
 		q = q.Where(offeredByEnterprisesSQL, f.OwnerRegistryIDs, f.OwnerRegistryIDs)
@@ -163,7 +173,7 @@ func (r *UniversityRepository) List(ctx context.Context, enterpriseID string, f 
 
 	out := make([]models.University, 0, len(rows))
 	for _, m := range rows {
-		out = append(out, toDomain(m, enterpriseID))
+		out = append(out, toDirectoryDomain(m, enterpriseID))
 	}
 	return out, int(total), nil
 }
@@ -217,10 +227,10 @@ func (r *UniversityRepository) Delete(ctx context.Context, enterpriseID, id stri
 	})
 }
 
-func (r *UniversityRepository) SlugExists(ctx context.Context, slug string) (bool, error) {
+func (r *UniversityRepository) SlugExists(ctx context.Context, enterpriseID, slug string) (bool, error) {
 	var n int64
 	if err := r.db.WithContext(ctx).Model(&universityModel{}).
-		Where("slug = ?", slug).Count(&n).Error; err != nil {
+		Where("slug = ? AND created_by_enterprise_id = ?", slug, enterpriseID).Count(&n).Error; err != nil {
 		return false, err
 	}
 	if n > 0 {
@@ -228,16 +238,16 @@ func (r *UniversityRepository) SlugExists(ctx context.Context, slug string) (boo
 	}
 	// old slugs still resolve, so they count as taken too
 	if err := r.db.WithContext(ctx).Table("university_slug_alias").
-		Where("slug = ?", slug).Count(&n).Error; err != nil {
+		Where("slug = ? AND created_by_enterprise_id = ?", slug, enterpriseID).Count(&n).Error; err != nil {
 		return false, err
 	}
 	return n > 0, nil
 }
 
-func (r *UniversityRepository) MatchKeyExists(ctx context.Context, matchKey string) (bool, error) {
+func (r *UniversityRepository) MatchKeyExists(ctx context.Context, enterpriseID, matchKey string) (bool, error) {
 	var n int64
 	err := r.db.WithContext(ctx).Model(&universityModel{}).
-		Where("match_key = ?", matchKey).Count(&n).Error
+		Where("match_key = ? AND created_by_enterprise_id = ?", matchKey, enterpriseID).Count(&n).Error
 	return n > 0, err
 }
 

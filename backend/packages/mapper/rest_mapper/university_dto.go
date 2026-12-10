@@ -17,8 +17,7 @@ type CampusPayload struct {
 	Area   string `json:"area,omitempty" maxLength:"100"`
 }
 
-// EnterpriseDetailsPayload represents the calling enterprise's
-// private details for a university.
+// EnterpriseDetailsPayload represents one enterprise's details for a university.
 type EnterpriseDetailsPayload struct {
 	OwnershipType          string           `json:"ownership_type,omitempty" enum:"dependent,direct" doc:"dependent or direct"`
 	AgreementType          string           `json:"agreement_type,omitempty" maxLength:"100"`
@@ -107,33 +106,34 @@ type FilterUniversityRequest struct {
 
 // UniversityResponse represents the complete university response.
 type UniversityResponse struct {
-	ID                          string                   `json:"id"`
-	Slug                        string                   `json:"slug"`
-	Name                        string                   `json:"name"`
-	CountryISO                  string                   `json:"country_iso"`
-	Status                      string                   `json:"status"`
-	IsVerified                  bool                     `json:"is_verified"`
-	IsAsterconsult              bool                     `json:"is_asterconsult"`
-	CreatedByEnterpriseID       string                   `json:"created_by_enterprise_id"`
-	CreatedByEnterpriseName     string                   `json:"created_by_enterprise_name"`
-	LogoURL                     string                   `json:"logo_url,omitempty"`
-	Website                     string                   `json:"website,omitempty"`
-	BasicDescription            string                   `json:"basic_description,omitempty"`
-	Email                       string                   `json:"email,omitempty"`
-	Location                    string                   `json:"location,omitempty"`
-	State                       string                   `json:"state,omitempty"`
-	InstitutionServiceCountryID string                   `json:"institution_service_country_id,omitempty"`
-	InstitutionID               string                   `json:"institution_id,omitempty"`
-	DefaultDuration             string                   `json:"default_duration,omitempty"`
-	DefaultStayBackDuration     string                   `json:"default_stay_back_duration,omitempty"`
-	EducationLevels             []string                 `json:"education_levels"`
-	Campuses                    []CampusPayload          `json:"campuses"`
-	UniversityInfo              map[string]any           `json:"university_info,omitempty"`
-	Properties                  map[string]any           `json:"properties,omitempty"`
-	Details                     EnterpriseDetailsPayload `json:"details"`
-	CreatedAt                   time.Time                `json:"created_at"`
-	UpdatedAt                   time.Time                `json:"updated_at"`
-	UpdatedVersion              int64                    `json:"updated_version"`
+	ID                          string                              `json:"id"`
+	Slug                        string                              `json:"slug"`
+	Name                        string                              `json:"name"`
+	CountryISO                  string                              `json:"country_iso"`
+	Status                      string                              `json:"status"`
+	IsVerified                  bool                                `json:"is_verified"`
+	IsAsterconsult              bool                                `json:"is_asterconsult"`
+	CreatedByEnterpriseID       string                              `json:"created_by_enterprise_id"`
+	CreatedByEnterpriseName     string                              `json:"created_by_enterprise_name"`
+	LogoURL                     string                              `json:"logo_url,omitempty"`
+	Website                     string                              `json:"website,omitempty"`
+	BasicDescription            string                              `json:"basic_description,omitempty"`
+	Email                       string                              `json:"email,omitempty"`
+	Location                    string                              `json:"location,omitempty"`
+	State                       string                              `json:"state,omitempty"`
+	InstitutionServiceCountryID string                              `json:"institution_service_country_id,omitempty"`
+	InstitutionID               string                              `json:"institution_id,omitempty"`
+	DefaultDuration             string                              `json:"default_duration,omitempty"`
+	DefaultStayBackDuration     string                              `json:"default_stay_back_duration,omitempty"`
+	EducationLevels             []string                            `json:"education_levels"`
+	Campuses                    []CampusPayload                     `json:"campuses"`
+	UniversityInfo              map[string]any                      `json:"university_info,omitempty"`
+	Properties                  map[string]any                      `json:"properties,omitempty"`
+	Details                     EnterpriseDetailsPayload            `json:"details"`
+	DetailsByEnterprise         map[string]EnterpriseDetailsPayload `json:"details_by_enterprise,omitempty"`
+	CreatedAt                   time.Time                           `json:"created_at"`
+	UpdatedAt                   time.Time                           `json:"updated_at"`
+	UpdatedVersion              int64                               `json:"updated_version"`
 }
 
 // UniversitySummaryResponse is the lighter row used in filter results.
@@ -211,6 +211,7 @@ func (r *UniversityResponse) FromModel(u *models.University) {
 		UniversityInfo:              u.UniversityInfo,
 		Properties:                  u.Properties,
 		Details:                     detailsToPayload(u.Details),
+		DetailsByEnterprise:         detailsByEnterpriseToPayload(u.DetailsByEnterprise),
 		CreatedAt:                   u.CreatedAt,
 		UpdatedAt:                   u.UpdatedAt,
 		UpdatedVersion:              u.UpdatedVersion,

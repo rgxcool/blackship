@@ -1,0 +1,1013 @@
+diff --git a/frontend/src/pages/activity-logs/ui/ActivityLogDetails.tsx b/frontend/src/pages/activity-logs/ui/ActivityLogDetails.tsx
+index a3f05c1..f61c776 100644
+--- a/frontend/src/pages/activity-logs/ui/ActivityLogDetails.tsx
++++ b/frontend/src/pages/activity-logs/ui/ActivityLogDetails.tsx
+@@ -1,8 +1,8 @@
+ import { useState, type ReactNode } from 'react';
+ import { Link } from '@tanstack/react-router';
+-import { ArrowUpRight, ChevronDown, ChevronUp } from 'lucide-react';
++import { ArrowUpRight } from 'lucide-react';
+ import type { ActivityLog } from '@/shared/api';
+-import { Badge, Drawer } from '@/shared/ui';
++import { Badge, Drawer, DrawerNav, drawerLinkClass } from '@/shared/ui';
+ import {
+   actionLabel,
+   actionVariant,
+@@ -131,8 +131,7 @@ function Meta({ log }: { log: ActivityLog }) {
+ }
+ 
+ function OpenRecordLink({ log }: { log: ActivityLog }) {
+-  const className =
+-    'inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#4F39F6] px-4 text-sm font-medium text-white no-underline shadow-sm transition-colors hover:bg-[#432EE0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6]/40 focus-visible:ring-offset-2';
++  const className = drawerLinkClass.primary;
+ 
+   if (log.action === 'DELETE') {
+     return (
+@@ -157,29 +156,6 @@ function OpenRecordLink({ log }: { log: ActivityLog }) {
+   );
+ }
+ 
+-function NavButton({
+-  label,
+-  onClick,
+-  children,
+-}: {
+-  label: string;
+-  onClick?: () => void;
+-  children: ReactNode;
+-}) {
+-  return (
+-    <button
+-      type="button"
+-      aria-label={label}
+-      title={label}
+-      disabled={!onClick}
+-      onClick={onClick}
+-      className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6]/40 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent"
+-    >
+-      {children}
+-    </button>
+-  );
+-}
+-
+ export function ActivityLogDetails({ log, onClose, onPrevious, onNext }: ActivityLogDetailsProps) {
+   const [view, setView] = useState<'simple' | 'json'>('simple');
+ 
+@@ -197,14 +173,7 @@ export function ActivityLogDetails({ log, onClose, onPrevious, onNext }: Activit
+       }
+       title={log?.target_name || 'Activity details'}
+       headerActions={
+-        <>
+-          <NavButton label="Newer entry" onClick={onPrevious}>
+-            <ChevronUp aria-hidden="true" className="h-4 w-4" />
+-          </NavButton>
+-          <NavButton label="Older entry" onClick={onNext}>
+-            <ChevronDown aria-hidden="true" className="h-4 w-4" />
+-          </NavButton>
+-        </>
++        <DrawerNav onPrevious={onPrevious} onNext={onNext} previousLabel="Newer entry" nextLabel="Older entry" />
+       }
+       footer={log ? <OpenRecordLink log={log} /> : null}
+     >
+diff --git a/frontend/src/pages/activity-logs/ui/ActivityLogsPage.tsx b/frontend/src/pages/activity-logs/ui/ActivityLogsPage.tsx
+index 190a9aa..75fcd5d 100644
+--- a/frontend/src/pages/activity-logs/ui/ActivityLogsPage.tsx
++++ b/frontend/src/pages/activity-logs/ui/ActivityLogsPage.tsx
+@@ -1,9 +1,9 @@
+ import { useState } from 'react';
+ import { keepPreviousData, useQuery } from '@tanstack/react-query';
+ import { Link } from '@tanstack/react-router';
+-import { RefreshCw, Search, X } from 'lucide-react';
++import { Activity, RefreshCw, SearchX } from 'lucide-react';
+ import { fetchActivityLogs, type ActivityLog } from '@/shared/api';
+-import { Badge, Button, DataTable, type DataTableColumn } from '@/shared/ui';
++import { Badge, Button, DataTable, SearchBar, type DataTableColumn } from '@/shared/ui';
+ import {
+   actionLabel,
+   actionVariant,
+@@ -178,128 +178,149 @@ export function ActivityLogsPage() {
+   ];
+ 
+   return (
+-    <main className="mx-auto w-full max-w-[72rem] px-4 py-8 sm:px-6 sm:py-10">
+-      <div className="mb-6">
+-        <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900">Activity</h1>
+-        <p className="mb-0 mt-2 text-sm text-slate-500">
+-          Every change made to universities and courses. Select a row to see exactly what changed.
+-        </p>
+-      </div>
+-
+-      <div className="mb-4 flex flex-wrap items-center gap-2" role="search" aria-label="Filter activity">
+-        <div className="relative w-full sm:w-64">
+-          <Search
+-            aria-hidden="true"
+-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+-          />
+-          <input
+-            type="search"
+-            aria-label="Search by enterprise name or ID"
+-            value={enterprise}
+-            onChange={(event) => changeFilter(setEnterprise)(event.target.value)}
+-            placeholder="Search enterprise…"
+-            className={`${controlClass} w-full pl-9 placeholder:text-slate-400`}
+-          />
++    <main className="min-h-[calc(100vh-7rem)] bg-slate-50 px-4 py-8 sm:px-6 lg:py-10">
++      <div className="mx-auto max-w-7xl space-y-6">
++        <div className="flex flex-wrap items-end justify-between gap-4">
++          <div>
++            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">
++              <Activity className="h-4 w-4" aria-hidden="true" /> Directory management
++            </p>
++            <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
++              Activity logs
++            </h1>
++            <p className="mb-0 mt-2 max-w-2xl text-sm text-slate-500">
++              Every change made to universities and courses. Select a row to see exactly what changed.
++            </p>
++          </div>
++          <Badge variant="outline" size="md">
++            {total.toLocaleString()} {hasFilters ? 'matching' : total === 1 ? 'entry' : 'entries'}
++          </Badge>
+         </div>
+-        <select
+-          aria-label="Section"
+-          value={entityType}
+-          onChange={(event) => changeFilter(setEntityType)(event.target.value)}
+-          className={controlClass}
+-        >
+-          <option value="">All sections</option>
+-          <option value="university">Universities</option>
+-          <option value="course">Courses</option>
+-        </select>
+-        <select
+-          aria-label="Action"
+-          value={action}
+-          onChange={(event) => changeFilter(setAction)(event.target.value)}
+-          className={controlClass}
+-        >
+-          <option value="">All actions</option>
+-          <option value="CREATE">Created</option>
+-          <option value="UPDATE">Updated</option>
+-          <option value="DELETE">Deleted</option>
+-        </select>
+-        <input
+-          type="date"
+-          aria-label="From date"
+-          title="From date"
+-          value={startDate}
+-          max={endDate || undefined}
+-          onChange={(event) => changeFilter(setStartDate)(event.target.value)}
+-          className={controlClass}
+-        />
+-        <span aria-hidden="true" className="text-slate-300">
+-          –
+-        </span>
+-        <input
+-          type="date"
+-          aria-label="To date"
+-          title="To date"
+-          value={endDate}
+-          min={startDate || undefined}
+-          onChange={(event) => changeFilter(setEndDate)(event.target.value)}
+-          className={controlClass}
++
++        <SearchBar
++          query={enterprise}
++          onQueryChange={changeFilter(setEnterprise)}
++          label="Search activity by enterprise name or ID"
++          placeholder="Search by enterprise name or ID"
++          clearLabel="Clear enterprise search"
+         />
+-        {hasFilters ? (
+-          <Button variant="ghost" size="sm" onClick={clearFilters} leftIcon={<X className="h-3.5 w-3.5" />}>
+-            Clear filters
+-          </Button>
+-        ) : null}
+-        <Button
+-          variant="outline"
+-          size="sm"
+-          className="ml-auto"
+-          onClick={() => void logsQuery.refetch()}
+-          disabled={logsQuery.isFetching}
+-          leftIcon={<RefreshCw className={`h-3.5 w-3.5 ${logsQuery.isFetching ? 'animate-spin' : ''}`} />}
+-        >
+-          Refresh
+-        </Button>
+-      </div>
+ 
+-      {logsQuery.isPending ? (
+-        <div className="rounded-xl border border-slate-200 bg-white px-5 py-12 text-center text-sm text-slate-500">
+-          Loading activity…
+-        </div>
+-      ) : logsQuery.isError ? (
+-        <div
+-          className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-6 text-sm text-rose-700"
+-          role="alert"
++        <section
++          className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
++          aria-label="Activity filters"
+         >
+-          Could not load activity: {logsQuery.error.message}
+-        </div>
+-      ) : items.length === 0 ? (
+-        <div className="rounded-xl border border-slate-200 bg-white px-5 py-12 text-center text-sm text-slate-500">
+-          {hasFilters ? 'No activity matches these filters.' : 'No activity has been recorded yet.'}
+-          {hasFilters ? (
+-            <div className="mt-3">
+-              <Button variant="outline" size="sm" onClick={clearFilters}>
++          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto] lg:items-end">
++            <label className="block text-xs font-medium text-slate-600">
++              Section
++              <select
++                value={entityType}
++                onChange={(event) => changeFilter(setEntityType)(event.target.value)}
++                className={`${controlClass} mt-1.5 w-full`}
++              >
++                <option value="">All sections</option>
++                <option value="university">Universities</option>
++                <option value="course">Courses</option>
++              </select>
++            </label>
++            <label className="block text-xs font-medium text-slate-600">
++              Action
++              <select
++                value={action}
++                onChange={(event) => changeFilter(setAction)(event.target.value)}
++                className={`${controlClass} mt-1.5 w-full`}
++              >
++                <option value="">All actions</option>
++                <option value="CREATE">Created</option>
++                <option value="UPDATE">Updated</option>
++                <option value="DELETE">Deleted</option>
++              </select>
++            </label>
++            <label className="block text-xs font-medium text-slate-600">
++              From date
++              <input
++                type="date"
++                value={startDate}
++                max={endDate || undefined}
++                onChange={(event) => changeFilter(setStartDate)(event.target.value)}
++                className={`${controlClass} mt-1.5 w-full`}
++              />
++            </label>
++            <label className="block text-xs font-medium text-slate-600">
++              To date
++              <input
++                type="date"
++                value={endDate}
++                min={startDate || undefined}
++                onChange={(event) => changeFilter(setEndDate)(event.target.value)}
++                className={`${controlClass} mt-1.5 w-full`}
++              />
++            </label>
++            <div className="flex gap-2">
++              <Button variant="secondary" size="sm" disabled={!hasFilters} onClick={clearFilters}>
+                 Clear filters
+               </Button>
++              <Button
++                variant="outline"
++                size="sm"
++                onClick={() => void logsQuery.refetch()}
++                disabled={logsQuery.isFetching}
++                leftIcon={<RefreshCw className={`h-3.5 w-3.5 ${logsQuery.isFetching ? 'animate-spin' : ''}`} />}
++              >
++                Refresh
++              </Button>
+             </div>
+-          ) : null}
+-        </div>
+-      ) : (
+-        <div className={logsQuery.isPlaceholderData ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+-          <DataTable
+-            ariaLabel="Activity log"
+-            columns={columns}
+-            rows={items}
+-            getRowKey={(row) => String(row.id)}
+-            minWidth={980}
+-            summary={`${total.toLocaleString()} ${total === 1 ? 'entry' : 'entries'}`}
+-            hint="Select a row for details"
+-            page={page}
+-            pageCount={pageCount}
+-            onPageChange={setPage}
+-            onRowClick={setSelected}
+-            activeRowKey={selected ? String(selected.id) : null}
+-          />
+-        </div>
+-      )}
++          </div>
++        </section>
++
++        {logsQuery.isPending ? (
++          <div
++            className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center text-sm text-slate-500"
++            role="status"
++          >
++            Loading activity…
++          </div>
++        ) : logsQuery.isError ? (
++          <div className="rounded-xl border border-rose-200 bg-white px-6 py-12 text-center" role="alert">
++            <p className="m-0 text-sm font-semibold text-rose-700">Unable to load activity</p>
++            <p className="mb-4 mt-2 text-sm text-slate-500">{logsQuery.error.message}</p>
++            <Button variant="secondary" onClick={() => void logsQuery.refetch()}>
++              Try again
++            </Button>
++          </div>
++        ) : items.length === 0 ? (
++          <div className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center">
++            <SearchX className="mx-auto h-8 w-8 text-slate-300" aria-hidden="true" />
++            <h2 className="mb-1 mt-3 text-base font-semibold text-slate-800">No activity found</h2>
++            <p className="m-0 text-sm text-slate-500">
++              {hasFilters
++                ? 'No entries match the selected filters.'
++                : 'Changes to universities and courses will appear here.'}
++            </p>
++          </div>
++        ) : (
++          <div className={logsQuery.isPlaceholderData ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
++            <DataTable
++              ariaLabel="Activity log"
++              columns={columns}
++              rows={items}
++              getRowKey={(row) => String(row.id)}
++              minWidth={1120}
++              summary={
++                <>
++                  <span className="font-semibold text-slate-900">{total.toLocaleString()}</span>{' '}
++                  {total === 1 ? 'entry' : 'entries'}
++                </>
++              }
++              hint="Select a row for details"
++              page={page}
++              pageCount={pageCount}
++              onPageChange={setPage}
++              onRowClick={setSelected}
++              activeRowKey={selected ? String(selected.id) : null}
++            />
++          </div>
++        )}
++      </div>
+ 
+       <ActivityLogDetails
+         log={selected}
+diff --git a/frontend/src/pages/courses/ui/CourseManagementPage.tsx b/frontend/src/pages/courses/ui/CourseManagementPage.tsx
+index d77f152..81426df 100644
+--- a/frontend/src/pages/courses/ui/CourseManagementPage.tsx
++++ b/frontend/src/pages/courses/ui/CourseManagementPage.tsx
+@@ -5,6 +5,7 @@ import { ArrowUpRight, BookOpen, SearchX } from "lucide-react";
+ import {
+   fetchCountries,
+   fetchAllCoursesByFilters,
++  fetchCourseById,
+   fetchCoursePage,
+   fetchUniversities,
+   formatDateTime,
+@@ -19,7 +20,9 @@ import {
+   Button,
+   Combobox,
+   DataTable,
++  RecordDrawer,
+   SearchBar,
++  drawerLinkClass,
+   type DataTableColumn,
+ } from "@/shared/ui";
+ 
+@@ -37,6 +40,7 @@ export function CourseManagementPage() {
+   const [partnerQuery, setPartnerQuery] = useState("");
+   const [universityQuery, setUniversityQuery] = useState("");
+   const [page, setPage] = useState(1);
++  const [selected, setSelected] = useState<CourseRecord | null>(null);
+   const countriesQuery = useQuery({
+     queryKey: ["management-country-names"],
+     queryFn: async () => {
+@@ -261,6 +265,40 @@ export function CourseManagementPage() {
+     setPage(1);
+   };
+ 
++  const partnerFor = (course: CourseRecord): string => {
++    const university = universityById.get(course.university_id);
++    return (
++      partnerEnterpriseById.get(course.created_by_enterprise_id ?? "") ??
++      (course.is_asterconsult
++        ? "Asterconsult"
++        : !course.created_by_enterprise_id
++          ? getPartnerName(course.course_metadata)
++          : (university?.created_by_enterprise_name ?? ""))
++    );
++  };
++  const countryFor = (course: CourseRecord): string => {
++    const university = universityById.get(course.university_id);
++    return university
++      ? (countryByISO.get(university.country_iso.toUpperCase()) ??
++          university.country_iso)
++      : "";
++  };
++
++  const recordQuery = useQuery({
++    queryKey: ["management-course", selected?.id],
++    queryFn: ({ signal }) => fetchCourseById(selected?.id ?? "", signal),
++    enabled: Boolean(selected),
++  });
++  const selectedIndex = selected
++    ? visibleItems.findIndex((item) => item.id === selected.id)
++    : -1;
++  const previous =
++    selectedIndex > 0 ? visibleItems[selectedIndex - 1] : undefined;
++  const next =
++    selectedIndex >= 0 && selectedIndex < visibleItems.length - 1
++      ? visibleItems[selectedIndex + 1]
++      : undefined;
++
+   const columns: DataTableColumn<CourseRecord>[] = [
+     {
+       key: "course",
+@@ -299,14 +337,7 @@ export function CourseManagementPage() {
+       key: "partner",
+       header: "Partner",
+       cell: (course) => {
+-        const university = universityById.get(course.university_id);
+-        const partner =
+-          partnerEnterpriseById.get(course.created_by_enterprise_id ?? "") ??
+-          (course.is_asterconsult
+-            ? "Asterconsult"
+-            : !course.created_by_enterprise_id
+-              ? getPartnerName(course.course_metadata)
+-              : (university?.created_by_enterprise_name ?? ""));
++        const partner = partnerFor(course);
+         return partner ? (
+           <Badge variant="primary" dotColor="#6366f1">
+             {partner}
+@@ -342,14 +373,29 @@ export function CourseManagementPage() {
+       header: "Action",
+       align: "right",
+       cell: (course) => (
+-        <Link
+-          to="/courses/$id"
+-          params={{ id: course.id }}
+-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 no-underline transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+-        >
+-          View details{" "}
+-          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+-        </Link>
++        <span className="inline-flex items-center gap-2">
++          <button
++            type="button"
++            onClick={(event) => {
++              event.stopPropagation();
++              setSelected(course);
++            }}
++            aria-label={`View details of ${course.title || "course"}`}
++            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
++          >
++            View details
++          </button>
++          <Link
++            to="/courses/$id"
++            params={{ id: course.id }}
++            onClick={(event) => event.stopPropagation()}
++            aria-label={`Open ${course.title || "course"} page`}
++            title="Open full page"
++            className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 no-underline transition hover:bg-indigo-50 hover:text-indigo-700"
++          >
++            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
++          </Link>
++        </span>
+       ),
+     },
+   ];
+@@ -506,13 +552,96 @@ export function CourseManagementPage() {
+                 matching courses
+               </>
+             }
+-            hint="Country is resolved from each course’s university"
++            hint="Select a row for details"
+             page={currentPage}
+             pageCount={pageCount}
+             onPageChange={setPage}
++            onRowClick={setSelected}
++            activeRowKey={selected?.id ?? null}
+           />
+         )}
+       </div>
++
++      <RecordDrawer
++        open={selected !== null}
++        onClose={() => setSelected(null)}
++        recordLabel="course"
++        eyebrow={
++          selected ? (
++            <>
++              <Badge variant={statusVariant(selected.status)}>
++                {selected.status || "Unknown"}
++              </Badge>
++              {partnerFor(selected) ? (
++                <Badge variant="primary" dotColor="#6366f1">
++                  {partnerFor(selected)}
++                </Badge>
++              ) : null}
++              {selected.updated_version ? (
++                <Badge variant="outline">v{selected.updated_version}</Badge>
++              ) : null}
++            </>
++          ) : null
++        }
++        title={selected?.title || "Course"}
++        description={selected?.code || selected?.id}
++        highlights={
++          selected
++            ? [
++                {
++                  label: "University",
++                  value:
++                    universityById.get(selected.university_id)?.name ||
++                    selected.university_id,
++                },
++                { label: "Country", value: countryFor(selected) },
++                { label: "Partner", value: partnerFor(selected) },
++                {
++                  label: "Type",
++                  value: selected.level || selected.degree || selected.stream,
++                },
++                {
++                  label: "Updated at",
++                  value: formatDateTime(
++                    recordQuery.data?.updated_at ?? selected.updated_at,
++                  ),
++                },
++              ]
++            : []
++        }
++        record={recordQuery.data}
++        isLoading={recordQuery.isPending && selected !== null}
++        error={
++          recordQuery.isError
++            ? recordQuery.error instanceof Error
++              ? recordQuery.error.message
++              : "Unknown error"
++            : null
++        }
++        onPrevious={previous ? () => setSelected(previous) : undefined}
++        onNext={next ? () => setSelected(next) : undefined}
++        footer={
++          selected ? (
++            <div className="flex flex-wrap gap-2">
++              <Link
++                to="/courses/$id"
++                params={{ id: selected.id }}
++                className={drawerLinkClass.primary}
++              >
++                Open full page
++                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
++              </Link>
++              <Link
++                to="/universities/$id"
++                params={{ id: selected.university_id }}
++                className={drawerLinkClass.secondary}
++              >
++                View university
++              </Link>
++            </div>
++          ) : null
++        }
++      />
+     </main>
+   );
+ }
+\ No newline at end of file
+diff --git a/frontend/src/pages/universities/ui/UniversitiesPage.tsx b/frontend/src/pages/universities/ui/UniversitiesPage.tsx
+index 71f90af..6edae2f 100644
+--- a/frontend/src/pages/universities/ui/UniversitiesPage.tsx
++++ b/frontend/src/pages/universities/ui/UniversitiesPage.tsx
+@@ -16,7 +16,9 @@ import {
+   Button,
+   Combobox,
+   DataTable,
++  RecordDrawer,
+   SearchBar,
++  drawerLinkClass,
+   type DataTableColumn,
+ } from "@/shared/ui";
+ 
+@@ -35,6 +37,7 @@ export function UniversitiesPage() {
+   const [query, setQuery] = useState("");
+   const [partnerQuery, setPartnerQuery] = useState("");
+   const [page, setPage] = useState(1);
++  const [selected, setSelected] = useState<UniversitySummary | null>(null);
+   const universitiesQuery = useQuery({
+     queryKey: ["management-universities"],
+     queryFn: ({ signal }) => fetchUniversities(signal),
+@@ -136,6 +139,20 @@ export function UniversitiesPage() {
+     staleTime: 60_000,
+   });
+ 
++  const recordQuery = useQuery({
++    queryKey: ["management-university", selected?.id],
++    queryFn: ({ signal }) => fetchUniversityById(selected?.id ?? "", signal),
++    enabled: Boolean(selected),
++  });
++  const selectedIndex = selected
++    ? pageItems.findIndex((item) => item.id === selected.id)
++    : -1;
++  const previous = selectedIndex > 0 ? pageItems[selectedIndex - 1] : undefined;
++  const next =
++    selectedIndex >= 0 && selectedIndex < pageItems.length - 1
++      ? pageItems[selectedIndex + 1]
++      : undefined;
++
+   const errorMessage =
+     universitiesQuery.error instanceof Error
+       ? universitiesQuery.error.message
+@@ -221,14 +238,29 @@ export function UniversitiesPage() {
+       header: "Action",
+       align: "right",
+       cell: (university) => (
+-        <Link
+-          to="/universities/$id"
+-          params={{ id: university.id }}
+-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 no-underline transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+-        >
+-          View details{" "}
+-          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+-        </Link>
++        <span className="inline-flex items-center gap-2">
++          <button
++            type="button"
++            onClick={(event) => {
++              event.stopPropagation();
++              setSelected(university);
++            }}
++            aria-label={`View details of ${university.name || "university"}`}
++            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
++          >
++            View details
++          </button>
++          <Link
++            to="/universities/$id"
++            params={{ id: university.id }}
++            onClick={(event) => event.stopPropagation()}
++            aria-label={`Open ${university.name || "university"} page`}
++            title="Open full page"
++            className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 no-underline transition hover:bg-indigo-50 hover:text-indigo-700"
++          >
++            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
++          </Link>
++        </span>
+       ),
+     },
+   ];
+@@ -331,13 +363,87 @@ export function UniversitiesPage() {
+                 matching universities
+               </>
+             }
+-            hint="Select a record to view complete details"
++            hint="Select a row for details"
+             page={currentPage}
+             pageCount={pageCount}
+             onPageChange={setPage}
++            onRowClick={setSelected}
++            activeRowKey={selected?.id ?? null}
+           />
+         )}
+       </div>
++
++      <RecordDrawer
++        open={selected !== null}
++        onClose={() => setSelected(null)}
++        recordLabel="university"
++        eyebrow={
++          selected ? (
++            <>
++              <Badge variant={statusVariant(selected.status)}>
++                {selected.status || "Unknown"}
++              </Badge>
++              {partnerName(selected) ? (
++                <Badge variant="primary" dotColor="#6366f1">
++                  {partnerName(selected)}
++                </Badge>
++              ) : null}
++            </>
++          ) : null
++        }
++        title={selected?.name || "University"}
++        description={selected?.slug || selected?.id}
++        highlights={
++          selected
++            ? [
++                {
++                  label: "Country",
++                  value:
++                    countryNames.get(selected.country_iso.toUpperCase()) ??
++                    selected.country_iso,
++                },
++                { label: "Partner", value: partnerName(selected) },
++                {
++                  label: "Enterprise ID",
++                  value: selected.created_by_enterprise_id ? (
++                    <code className="break-all font-mono text-xs">
++                      {selected.created_by_enterprise_id}
++                    </code>
++                  ) : null,
++                },
++                {
++                  label: "Updated at",
++                  value: formatDateTime(
++                    recordQuery.data?.updated_at ?? selected.updated_at,
++                  ),
++                },
++              ]
++            : []
++        }
++        record={recordQuery.data}
++        isLoading={recordQuery.isPending && selected !== null}
++        error={
++          recordQuery.isError
++            ? recordQuery.error instanceof Error
++              ? recordQuery.error.message
++              : "Unknown error"
++            : null
++        }
++        onPrevious={previous ? () => setSelected(previous) : undefined}
++        onNext={next ? () => setSelected(next) : undefined}
++        footer={
++          selected ? (
++            <Link
++              to="/universities/$id"
++              params={{ id: selected.id }}
++              className={drawerLinkClass.primary}
++            >
++              Open full page
++              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
++            </Link>
++          ) : null
++        }
++      />
+     </main>
+   );
+ }
+\ No newline at end of file
+diff --git a/frontend/src/shared/ui/Drawer.tsx b/frontend/src/shared/ui/Drawer.tsx
+index 7e8b749..7fa515e 100644
+--- a/frontend/src/shared/ui/Drawer.tsx
++++ b/frontend/src/shared/ui/Drawer.tsx
+@@ -1,5 +1,5 @@
+ import { useEffect, useId, useRef, type ReactNode } from 'react';
+-import { X } from 'lucide-react';
++import { ChevronDown, ChevronUp, X } from 'lucide-react';
+ 
+ export interface DrawerProps {
+   open: boolean;
+@@ -30,12 +30,16 @@ export function Drawer({
+   footer,
+ }: DrawerProps) {
+   const ref = useRef<HTMLDialogElement>(null);
++  const closeRef = useRef<HTMLButtonElement>(null);
+   const titleId = useId();
+ 
+   useEffect(() => {
+     const dialog = ref.current;
+     if (!dialog) return;
+-    if (open && !dialog.open) dialog.showModal();
++    if (open && !dialog.open) {
++      dialog.showModal();
++      closeRef.current?.focus();
++    }
+     if (!open && dialog.open) dialog.close();
+   }, [open]);
+ 
+@@ -72,8 +76,8 @@ export function Drawer({
+           {headerActions}
+           <button
+             type="button"
++            ref={closeRef}
+             onClick={onClose}
+-            autoFocus
+             aria-label="Close details"
+             className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6]/40"
+           >
+@@ -88,3 +92,30 @@ export function Drawer({
+     </dialog>
+   );
+ }
++
++const navButtonClass =
++  'grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6]/40 disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent';
++
++/** Up/down arrows for stepping through the rows of the table behind the drawer. */
++export function DrawerNav({
++  onPrevious,
++  onNext,
++  previousLabel = 'Previous record',
++  nextLabel = 'Next record',
++}: {
++  onPrevious?: () => void;
++  onNext?: () => void;
++  previousLabel?: string;
++  nextLabel?: string;
++}) {
++  return (
++    <>
++      <button type="button" aria-label={previousLabel} title={previousLabel} disabled={!onPrevious} onClick={onPrevious} className={navButtonClass}>
++        <ChevronUp aria-hidden="true" className="h-4 w-4" />
++      </button>
++      <button type="button" aria-label={nextLabel} title={nextLabel} disabled={!onNext} onClick={onNext} className={navButtonClass}>
++        <ChevronDown aria-hidden="true" className="h-4 w-4" />
++      </button>
++    </>
++  );
++}
+diff --git a/frontend/src/shared/ui/RecordDrawer.tsx b/frontend/src/shared/ui/RecordDrawer.tsx
+new file mode 100644
+index 0000000..b8f2c07
+--- /dev/null
++++ b/frontend/src/shared/ui/RecordDrawer.tsx
+@@ -0,0 +1,120 @@
++import { useState, type ReactNode } from 'react';
++import { Drawer, DrawerNav } from '@/shared/ui/Drawer';
++import { RecordFields } from '@/shared/ui/RecordViewer';
++
++export const drawerLinkClass = {
++  primary:
++    'inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#4F39F6] px-4 text-sm font-medium text-white no-underline shadow-sm transition-colors hover:bg-[#432EE0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6]/40 focus-visible:ring-offset-2',
++  secondary:
++    'inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-800 no-underline transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6]/40 focus-visible:ring-offset-2',
++};
++
++export type RecordHighlight = { label: string; value: ReactNode };
++
++type RecordDrawerProps = {
++  open: boolean;
++  onClose: () => void;
++  eyebrow?: ReactNode;
++  title: ReactNode;
++  description?: ReactNode;
++  /** Key facts shown above the full record. */
++  highlights?: RecordHighlight[];
++  /** Full record from the API; shown in Simple / JSON views once loaded. */
++  record?: unknown;
++  isLoading?: boolean;
++  error?: string | null;
++  recordLabel?: string;
++  onPrevious?: () => void;
++  onNext?: () => void;
++  footer?: ReactNode;
++};
++
++/**
++ * The details panel used by every directory table (activity, universities, courses),
++ * so a clicked row always opens the same kind of view.
++ */
++export function RecordDrawer({
++  open,
++  onClose,
++  eyebrow,
++  title,
++  description,
++  highlights = [],
++  record,
++  isLoading = false,
++  error = null,
++  recordLabel = 'record',
++  onPrevious,
++  onNext,
++  footer,
++}: RecordDrawerProps) {
++  const [view, setView] = useState<'simple' | 'json'>('simple');
++
++  return (
++    <Drawer
++      open={open}
++      onClose={onClose}
++      eyebrow={eyebrow}
++      title={title}
++      description={description}
++      headerActions={
++        <DrawerNav
++          onPrevious={onPrevious}
++          onNext={onNext}
++          previousLabel={`Previous ${recordLabel}`}
++          nextLabel={`Next ${recordLabel}`}
++        />
++      }
++      footer={footer}
++    >
++      <div className="flex flex-col gap-6">
++        {highlights.length > 0 ? (
++          <dl className="m-0 divide-y divide-slate-100 rounded-xl border border-slate-200">
++            {highlights.map((item) => (
++              <div key={item.label} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 px-3 py-2.5 text-sm">
++                <dt className="text-slate-500">{item.label}</dt>
++                <dd className="m-0 min-w-0 break-words text-slate-900">{item.value || '—'}</dd>
++              </div>
++            ))}
++          </dl>
++        ) : null}
++
++        {isLoading ? (
++          <p className="m-0 rounded-lg border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500" role="status">
++            Loading full {recordLabel}…
++          </p>
++        ) : error ? (
++          <p className="m-0 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
++            The full {recordLabel} could not be loaded: {error}
++          </p>
++        ) : record !== undefined ? (
++          <>
++            <div className="inline-flex self-start rounded-lg bg-slate-100 p-1" role="tablist" aria-label="Details view">
++              {(['simple', 'json'] as const).map((option) => (
++                <button
++                  key={option}
++                  type="button"
++                  role="tab"
++                  aria-selected={view === option}
++                  onClick={() => setView(option)}
++                  className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition ${
++                    view === option ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
++                  }`}
++                >
++                  {option === 'simple' ? 'Simple view' : 'JSON view'}
++                </button>
++              ))}
++            </div>
++            {view === 'simple' ? (
++              <RecordFields record={record} columns={1} />
++            ) : (
++              <pre className="m-0 max-h-[70vh] overflow-auto rounded-xl bg-slate-950 p-4 text-xs leading-6 text-slate-100">
++                <code>{JSON.stringify(record, null, 2)}</code>
++              </pre>
++            )}
++          </>
++        ) : null}
++      </div>
++    </Drawer>
++  );
++}
+diff --git a/frontend/src/shared/ui/RecordViewer.tsx b/frontend/src/shared/ui/RecordViewer.tsx
+index 03e367e..53cc2a9 100644
+--- a/frontend/src/shared/ui/RecordViewer.tsx
++++ b/frontend/src/shared/ui/RecordViewer.tsx
+@@ -59,13 +59,29 @@ function ValueView({ value }: { value: unknown }) {
+   return <span>{String(value)}</span>;
+ }
+ 
+-export function RecordViewer({ record, simpleContent }: RecordViewerProps) {
+-  const [view, setView] = useState<'simple' | 'json'>('simple');
++export function RecordFields({ record, columns = 2 }: { record: unknown; columns?: 1 | 2 }) {
+   const topLevel =
+     record && typeof record === 'object' && !Array.isArray(record)
+       ? Object.entries(record as Record<string, unknown>)
+       : [['Response', record] as [string, unknown]];
+ 
++  return (
++    <dl className={`m-0 grid gap-3 ${columns === 2 ? 'md:grid-cols-2' : ''}`}>
++      {topLevel.map(([key, value]) => (
++        <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50/50 p-3" key={key}>
++          <dt className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{labelFor(key)}</dt>
++          <dd className="m-0 min-w-0 break-words text-sm leading-6 text-slate-800">
++            <ValueView value={value} />
++          </dd>
++        </div>
++      ))}
++    </dl>
++  );
++}
++
++export function RecordViewer({ record, simpleContent }: RecordViewerProps) {
++  const [view, setView] = useState<'simple' | 'json'>('simple');
++
+   return (
+     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-5">
+@@ -97,16 +113,7 @@ export function RecordViewer({ record, simpleContent }: RecordViewerProps) {
+ 
+       {view === 'simple' ? (
+         <div className="space-y-4 p-4 sm:p-5">
+-          <dl className="grid gap-3 md:grid-cols-2">
+-            {topLevel.map(([key, value]) => (
+-              <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50/50 p-3" key={key}>
+-                <dt className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{labelFor(key)}</dt>
+-                <dd className="m-0 min-w-0 break-words text-sm leading-6 text-slate-800">
+-                  <ValueView value={value} />
+-                </dd>
+-              </div>
+-            ))}
+-          </dl>
++          <RecordFields record={record} />
+           {simpleContent}
+         </div>
+       ) : (
+diff --git a/frontend/src/shared/ui/index.ts b/frontend/src/shared/ui/index.ts
+index 3fa1281..fddcfbb 100644
+--- a/frontend/src/shared/ui/index.ts
++++ b/frontend/src/shared/ui/index.ts
+@@ -12,8 +12,9 @@ export type { SelectOption } from './Select';
+ export { SearchableSelect } from './SearchableSelect';
+ export { SearchBar } from './SearchBar';
+ export type { SearchBarProps } from './SearchBar';
+-export { RecordViewer } from './RecordViewer';
++export { RecordViewer, RecordFields } from './RecordViewer';
++export { RecordDrawer, drawerLinkClass, type RecordHighlight } from './RecordDrawer';
+ export { DataTable, type DataTableColumn } from './DataTable';
+-export { Drawer } from './Drawer';
++export { Drawer, DrawerNav } from './Drawer';
+ export type { DrawerProps } from './Drawer';
+ export { Combobox } from './Combobox';

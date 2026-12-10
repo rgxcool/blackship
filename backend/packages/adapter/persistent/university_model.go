@@ -155,6 +155,68 @@ type universityModel struct {
 
 func (universityModel) TableName() string { return "university" }
 
+func privateDetails(m universityModel, eid string) models.EnterpriseDetails {
+	return models.EnterpriseDetails{
+		OwnershipType:          pick[string](m.OwnershipType, eid),
+		AgreementType:          pick[string](m.AgreementType, eid),
+		MarqueeStatus:          pick[bool](m.MarqueeStatus, eid),
+		IsPublishToProviderHub: pick[bool](m.IsPublishToProviderHub, eid),
+		Indirect:               pick[map[string]any](m.Indirect, eid),
+		DirectContract:         pick[map[string]any](m.DirectContract, eid),
+		AgreementDetails:       pick[map[string]any](m.AgreementDetails, eid),
+		MarqueeDetails:         pick[map[string]any](m.MarqueeDetails, eid),
+		Requirements:           pick[map[string]any](m.Requirements, eid),
+		EnglishRequirements:    pick[map[string]any](m.EnglishRequirements, eid),
+		FinancialRequirements:  pick[map[string]any](m.FinancialRequirements, eid),
+		KeyDates:               pick[[]map[string]any](m.KeyDates, eid),
+		Resources:              pick[[]map[string]any](m.Resources, eid),
+		CounsellingTerritories: pick[[]string](m.CounsellingTerritories, eid),
+		Contacts:               pick[[]map[string]any](m.Contacts, eid),
+		Admission:              pick[map[string]any](m.Admission, eid),
+		Intakes:                pick[map[string]any](m.Intakes, eid),
+		Profile:                pick[map[string]any](m.Profile, eid),
+		Contract:               pick[map[string]any](m.Contract, eid),
+		Documents:              pick[map[string]any](m.Documents, eid),
+	}
+}
+
+func (m universityModel) detailsByEnterprise() map[string]models.EnterpriseDetails {
+	enterpriseIDs := make(map[string]struct{})
+	for _, values := range []jsonMap{
+		m.OwnershipType, m.AgreementType, m.MarqueeStatus, m.IsPublishToProviderHub,
+		m.Indirect, m.DirectContract, m.AgreementDetails, m.MarqueeDetails,
+		m.Requirements, m.EnglishRequirements, m.FinancialRequirements, m.KeyDates,
+		m.Resources, m.CounsellingTerritories, m.Contacts, m.Admission, m.Intakes,
+		m.Profile, m.Contract, m.Documents,
+	} {
+		for enterpriseID := range values {
+			if enterpriseID != "" {
+				enterpriseIDs[enterpriseID] = struct{}{}
+			}
+		}
+	}
+	if len(enterpriseIDs) == 0 {
+		return nil
+	}
+
+	details := make(map[string]models.EnterpriseDetails, len(enterpriseIDs))
+	for enterpriseID := range enterpriseIDs {
+		details[enterpriseID] = privateDetails(m, enterpriseID)
+	}
+	return details
+}
+
+func toDirectoryDomain(m universityModel, enterpriseID string) models.University {
+	if enterpriseID == "" {
+		enterpriseID = m.CreatedByEnterpriseID
+	}
+	u := toDomain(m, enterpriseID)
+	if enterpriseID == m.CreatedByEnterpriseID {
+		u.DetailsByEnterprise = m.detailsByEnterprise()
+	}
+	return u
+}
+
 func toDomain(m universityModel, eid string) models.University {
 	u := models.University{
 		ID:                          m.ID,

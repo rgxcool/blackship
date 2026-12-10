@@ -60,10 +60,10 @@ CREATE TABLE university (
 );
 
 CREATE UNIQUE INDEX university_slug_key
-    ON university (slug) WHERE deleted_at IS NULL;
+    ON university (COALESCE(created_by_enterprise_id, ''), slug) WHERE deleted_at IS NULL;
 
 CREATE UNIQUE INDEX university_match_key_key
-    ON university (match_key) WHERE deleted_at IS NULL;
+    ON university (COALESCE(created_by_enterprise_id, ''), match_key) WHERE deleted_at IS NULL;
 
 CREATE INDEX university_country_iso_idx
     ON university (country_iso);
@@ -78,10 +78,14 @@ CREATE INDEX university_ownership_type_gin
     ON university USING gin (ownership_type);
 
 CREATE TABLE university_slug_alias (
-    slug          text PRIMARY KEY,
-    university_id varchar(16) NOT NULL REFERENCES university (university_id),
-    created_at    timestamptz NOT NULL DEFAULT now()
+    slug                    text NOT NULL,
+    university_id           varchar(16) NOT NULL REFERENCES university (university_id),
+    created_by_enterprise_id varchar(16) REFERENCES enterprise (enterprise_id),
+    created_at              timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE UNIQUE INDEX university_slug_alias_slug_key
+    ON university_slug_alias (COALESCE(created_by_enterprise_id, ''), slug);
 
 CREATE INDEX university_slug_alias_university_id_idx
     ON university_slug_alias (university_id);

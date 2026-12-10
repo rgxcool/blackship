@@ -67,7 +67,8 @@ type University struct {
 	UniversityInfo              map[string]any
 	Properties                  map[string]any
 
-	Details EnterpriseDetails // the caller's private slice only
+	Details             EnterpriseDetails
+	DetailsByEnterprise map[string]EnterpriseDetails
 
 	CreatedAt time.Time
 	UpdatedAt time.Time
