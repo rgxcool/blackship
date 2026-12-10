@@ -21,20 +21,6 @@ type UniversityRepository struct {
 
 func NewUniversityRepository(db *gorm.DB) *UniversityRepository { return &UniversityRepository{db: db} }
 
-// visibleTo: published rows are visible to everyone; drafts only to their creator.
-func visibleTo(enterpriseID string) func(*gorm.DB) *gorm.DB {
-	if enterpriseID == "" {
-		return func(db *gorm.DB) *gorm.DB {
-			return db.Where("status = ?", string(models.StatusPublished))
-		}
-	}
-
-	return func(db *gorm.DB) *gorm.DB {
-		return db.Where("(status = ? OR created_by_enterprise_id = ?)",
-			string(models.StatusPublished), enterpriseID)
-	}
-}
-
 // translate turns database errors into domain errors.
 func translate(err error) error {
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -59,11 +45,11 @@ func translate(err error) error {
 
 func (r *UniversityRepository) Create(ctx context.Context, u *models.University) error {
 	m := toModel(u, universityModel{}, u.CreatedByEnterpriseID)
-err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-	if err := tx.Create(&m).Error; err != nil {
-		return translate(err)
-	}
-	return gormLog(tx, "university", m.ID, actionCreate, nil, u.CreatedByEnterpriseID, false)
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&m).Error; err != nil {
+			return translate(err)
+		}
+		return gormLog(tx, "university", m.ID, actionCreate, nil, u.CreatedByEnterpriseID, false)
 	})
 	if err != nil {
 		return err
@@ -75,7 +61,6 @@ err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 func (r *UniversityRepository) GetByID(ctx context.Context, enterpriseID, id string) (*models.University, error) {
 	var m universityModel
 	err := r.db.WithContext(ctx).
-		Scopes(visibleTo(enterpriseID)).
 		Where("university_id = ?", id).
 		Take(&m).Error
 	if err != nil {
@@ -88,7 +73,6 @@ func (r *UniversityRepository) GetByID(ctx context.Context, enterpriseID, id str
 func (r *UniversityRepository) GetBySlug(ctx context.Context, enterpriseID, slug string) (*models.University, error) {
 	var m universityModel
 	err := r.db.WithContext(ctx).
-		Scopes(visibleTo(enterpriseID)).
 		Where("slug = ?", slug).
 		Take(&m).Error
 
@@ -127,7 +111,7 @@ func (r *UniversityRepository) List(ctx context.Context, enterpriseID string, f 
 		size = 100
 	}
 
-	q := r.db.WithContext(ctx).Model(&universityModel{}).Scopes(visibleTo(enterpriseID))
+	q := r.db.WithContext(ctx).Model(&universityModel{})
 
 	if f.Search != "" {
 		q = q.Where("name ILIKE ?", "%"+f.Search+"%")
@@ -188,7 +172,6 @@ func (r *UniversityRepository) Update(ctx context.Context, enterpriseID string, 
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var cur universityModel
 		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Scopes(visibleTo(enterpriseID)).
 			Where("university_id = ?", u.ID).
 			Take(&cur).Error
 		if err != nil {

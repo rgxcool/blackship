@@ -168,7 +168,7 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*models.U
 		return nil, domainerror.ErrUniversityInvalidInput
 	}
 
-	// Load what this caller can see (published, or their own draft).
+	// Load the university (drafts are visible to every caller).
 	u, err := s.repo.GetByID(ctx, in.EnterpriseID, in.ID)
 	if err != nil {
 		s.logger.Error("university update lookup failed", "university_id", in.ID, "error", err)
