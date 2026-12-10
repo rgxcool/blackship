@@ -1,10 +1,10 @@
-/* import { useState, useRef, useEffect } from 'react'; */
+import { useState, useRef, useEffect } from 'react';
 import { Link } from '@tanstack/react-router';
-/* import { getProfile, logout } from '@/shared/auth'; */
+import { getProfile, logout } from '@/shared/auth';
 
 export function Header() {
-    /*
     const [open, setOpen] = useState(false);
+    const [avatarFailed, setAvatarFailed] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
     const profile = getProfile();
     const displayName = profile?.displayName || profile?.name || profile?.email || 'Account';
@@ -30,7 +30,6 @@ export function Header() {
         setOpen(false);
         void logout();
     };
-    */
 
     return (
         <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/92 backdrop-blur-[12px]">
@@ -73,7 +72,6 @@ export function Header() {
                     </nav>
                 </div>
 
-                {/*
                 <div className="relative" ref={menuRef}>
                     <button
                         type="button"
@@ -84,10 +82,12 @@ export function Header() {
                         aria-haspopup="true"
                         title={displayName}
                     >
-                        {profile?.avatar ? (
+                        {profile?.avatar && !avatarFailed ? (
                             <img
                                 src={profile.avatar}
                                 alt=""
+                                referrerPolicy="no-referrer"
+                                onError={() => setAvatarFailed(true)}
                                 className="h-full w-full object-cover"
                             />
                         ) : (
@@ -138,7 +138,6 @@ export function Header() {
                         </div>
                     )}
                 </div>
-                */}
             </div>
         </header>
     );

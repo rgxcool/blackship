@@ -3,6 +3,7 @@ package infrastructure
 import (
 	"go.uber.org/fx"
 
+	"pkg/infrastructure/auth"
 	"pkg/infrastructure/config"
 	"pkg/infrastructure/database"
 	"pkg/infrastructure/logger"
@@ -15,6 +16,8 @@ var Module = fx.Module("infrastructure",
 		logger.NewWithDB,
 		database.NewPostgres,
 		database.NewGorm,
+		auth.NewClient,
+		auth.NewCrmVerifier,
 		server.NewMux,
 		server.NewHumaAPI,
 		server.NewServer,

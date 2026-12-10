@@ -7,13 +7,13 @@ import (
 	"net/url"
 
 	"go.uber.org/fx"
-	"gorm.io/gorm"
 
+	"pkg/infrastructure/auth"
 	"pkg/infrastructure/config"
 )
 
 var Module = fx.Module("private_agentlink",
-	fx.Invoke(func(cfg *config.Config, mux *http.ServeMux, db *gorm.DB) error {
+	fx.Invoke(func(cfg *config.Config, mux *http.ServeMux, verifier *auth.CrmVerifier) error {
 		if cfg.GodURL == "" {
 			log.Println("GOD_URL not set: agent link proxy disabled")
 			return nil
@@ -23,7 +23,7 @@ var Module = fx.Module("private_agentlink",
 			return fmt.Errorf("GOD_URL must be an http(s) URL, got %q", cfg.GodURL)
 		}
 		RegisterAgentLinkProxy(mux, god)
-		RegisterEnterpriseResolver(mux, god, db)
+		RegisterEnterpriseResolver(mux, verifier)
 		return nil
 	}),
 )
