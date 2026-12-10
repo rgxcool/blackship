@@ -30,7 +30,7 @@ func (r *ActivityLogRepository) List(ctx context.Context, filter models.Activity
 	offsetPlaceholder := len(args)
 	query := `SELECT l.log_id, l.entity_type, l.entity_id, l.action,
        COALESCE(l.actor_enterprise_id, ''),
-       COALESCE(NULLIF(l.actor_enterprise_name, ''),
+       COALESCE(NULLIF(l.actor_user_name, ''), NULLIF(l.actor_enterprise_name, ''),
            CASE WHEN l.actor_is_platform THEN 'Asterconsult'
                 ELSE COALESCE(NULLIF(l.actor_enterprise_id, ''), 'Unknown user') END),
        l.actor_is_platform,
@@ -90,8 +90,7 @@ func activityLogWhere(filter models.ActivityLogFilter) (string, []any) {
 		args = append(args, enterprise)
 		placeholder := len(args)
 		conditions = append(conditions, fmt.Sprintf(
-			"(strpos(lower(COALESCE(l.actor_enterprise_name, '')), lower($%d)) > 0 OR strpos(lower(COALESCE(l.actor_enterprise_id, '')), lower($%d)) > 0)",
-			placeholder,
+			"(strpos(lower(COALESCE(l.actor_user_name, '')), lower($%[1]d)) > 0 OR strpos(lower(COALESCE(l.actor_enterprise_name, '')), lower($%[1]d)) > 0 OR strpos(lower(COALESCE(l.actor_enterprise_id, '')), lower($%[1]d)) > 0)",
 			placeholder,
 		))
 	}

@@ -9,6 +9,7 @@ CREATE TABLE directory_log (
     actor_enterprise_id   varchar(16),
     actor_enterprise_name text,
     actor_is_platform     boolean NOT NULL DEFAULT false,
+    actor_user_name       text,
     changes               jsonb NOT NULL DEFAULT '{}',
     changed_at            timestamptz NOT NULL DEFAULT now()
 );
