@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowUpRight, BookOpen, SearchX } from 'lucide-react';
 import {
-  fetchCountries,
   fetchCoursesByUniversity,
   fetchUniversityById,
   formatDateTime,
@@ -50,21 +49,8 @@ export function UniversityDetailPage({ id }: UniversityDetailPageProps) {
     queryFn: ({ signal }) => fetchCoursesByUniversity(university?.name ?? '', id, signal),
     enabled: Boolean(university?.name && id),
   });
-  const countriesQuery = useQuery({
-    queryKey: ['management-country-names'],
-    queryFn: async () => {
-      try {
-        return await fetchCountries();
-      } catch {
-        return [];
-      }
-    },
-    staleTime: 60 * 60_000,
-  });
 
-  const country = countriesQuery.data?.find(
-    (item) => item.iso3.toUpperCase() === university?.country_iso?.toUpperCase(),
-  );
+  const countryLabel = university?.country_name || university?.country_iso;
   const partner = university ? universityPartner(university) : '';
 
   return (
@@ -87,7 +73,7 @@ export function UniversityDetailPage({ id }: UniversityDetailPageProps) {
               <div>
                 <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">University details</p>
                 <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">{university.name}</h1>
-                <p className="mb-0 mt-2 text-sm text-slate-500">{university.slug} · {country?.name ?? university.country_iso}</p>
+                <p className="mb-0 mt-2 text-sm text-slate-500">{university.slug} · {countryLabel}</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Badge variant={statusVariant(university.status)}>{university.status || 'Unknown'}</Badge>
@@ -102,7 +88,7 @@ export function UniversityDetailPage({ id }: UniversityDetailPageProps) {
                 <section className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-4" aria-label="Directory highlights">
                   <h3 className="m-0 text-xs font-semibold uppercase tracking-wide text-indigo-800">Directory highlights</h3>
                   <dl className="mb-0 mt-3 grid gap-3 sm:grid-cols-3">
-                    <div><dt className="text-xs text-slate-500">Country</dt><dd className="m-0 mt-1 text-sm font-medium text-slate-800">{country?.name ?? university.country_iso ?? '—'}</dd></div>
+                    <div><dt className="text-xs text-slate-500">Country</dt><dd className="m-0 mt-1 text-sm font-medium text-slate-800">{countryLabel || '—'}</dd></div>
                     <div><dt className="text-xs text-slate-500">Partner</dt><dd className="m-0 mt-1 text-sm font-medium text-slate-800">{partner || '—'}</dd></div>
                     <div><dt className="text-xs text-slate-500">Updated at</dt><dd className="m-0 mt-1 text-sm font-medium text-slate-800">{formatDateTime(university.updated_at)}</dd></div>
                   </dl>

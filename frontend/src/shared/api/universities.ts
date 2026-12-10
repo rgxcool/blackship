@@ -4,36 +4,64 @@ import type {
   UniversityResponse,
   UniversitySummaryResponse,
 } from '@/client/university';
+import { apiFetch } from '@/shared/api/client';
 import { universityClient } from '@/shared/api/hey-api-client';
 import { toUniversityFilterQuery } from '@/shared/api/university-mappers';
 
-export type UniversitySummary = UniversitySummaryResponse & { updated_at?: string };
+export type UniversitySummary = UniversitySummaryResponse;
 export type UniversityRecord = UniversityResponse;
 export type UniversityListResponse = FilterUniversityResponse;
 
-export async function fetchUniversities(
-  signal?: AbortSignal,
-  filters: { search?: string; countryISO?: string; isAsterconsult?: boolean } = {},
-): Promise<UniversitySummary[]> {
-  const pageSize = 100;
-  const items: UniversitySummary[] = [];
-  let page = 1;
-
-  while (true) {
-    const { data } = await filterUniversities({
-      client: universityClient,
-      query: toUniversityFilterQuery(filters, page, pageSize),
-      signal,
-      throwOnError: true,
-    });
-    const pageItems = data.items ?? [];
-    items.push(...pageItems);
-    if (items.length >= data.total || pageItems.length < pageSize) break;
-    page += 1;
+function universityRequestHeaders() {
+  const enterpriseID = import.meta.env.VITE_ENTERPRISE_ID?.trim() ?? '';
+  if (enterpriseID.length > 16) {
+    throw new Error('VITE_ENTERPRISE_ID must be 16 characters or fewer.');
   }
-
-  return items;
+  return { 'X-Enterprise-ID': enterpriseID };
 }
+
+export interface UniversityPage {
+  items: UniversitySummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** One server-side page of universities. Search and partner filters run in the API. */
+export async function fetchUniversityPage(
+  options: { page: number; pageSize: number; q?: string; search?: string; partner?: string },
+  signal?: AbortSignal,
+): Promise<UniversityPage> {
+  const { data } = await filterUniversities({
+    client: universityClient,
+    headers: universityRequestHeaders(),
+    query: toUniversityFilterQuery(
+      { q: options.q, search: options.search, partner: options.partner },
+      options.page,
+      options.pageSize,
+    ),
+    signal,
+    throwOnError: true,
+  });
+  return {
+    items: data.items ?? [],
+    total: data.total,
+    page: data.page,
+    pageSize: data.page_size,
+  };
+}
+
+/** Partner names for filter suggestions (small list, cached). */
+export async function fetchUniversityPartners(signal?: AbortSignal): Promise<string[]> {
+  const data = await apiFetch<{ items: string[] | null }>('/get-university-partners', { signal });
+  return data.items ?? [];
+}
+
+export const universityPartnersQueryOptions = {
+  queryKey: ['management-university-partners'] as const,
+  queryFn: ({ signal }: { signal?: AbortSignal }) => fetchUniversityPartners(signal),
+  staleTime: 10 * 60_000,
+};
 
 export async function fetchUniversityById(
   id: string,
@@ -41,6 +69,7 @@ export async function fetchUniversityById(
 ): Promise<UniversityRecord> {
   const { data } = await getUniversityById({
     client: universityClient,
+    headers: universityRequestHeaders(),
     query: { id },
     signal,
     throwOnError: true,

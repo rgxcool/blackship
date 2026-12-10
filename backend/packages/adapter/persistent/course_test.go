@@ -101,6 +101,53 @@ func TestBuildSearchUniversityUsesCaseInsensitivePartialMatch(t *testing.T) {
 	}
 }
 
+func TestBuildSearchKeywordAndPartnerSearch(t *testing.T) {
+	where, args, _, err := buildSearch(models.Viewer{IsPlatform: true}, models.CourseFilter{
+		Keyword:       "Canada",
+		PartnerSearch: "Example Partner",
+	})
+	if err != nil {
+		t.Fatalf("buildSearch: %v", err)
+	}
+	for _, want := range []string{
+		"c.course_name ILIKE $1",
+		"c.course_code ILIKE $1",
+		"c.course_id ILIKE $1",
+		"u.country_iso ILIKE $1",
+		"co.name ILIKE $1",
+		"c.created_by_enterprise_id ILIKE $2",
+		"eu.created_by_enterprise_name ILIKE $2",
+		"metadata",
+	} {
+		if !strings.Contains(where, want) {
+			t.Errorf("where missing %q:\n%s", want, where)
+		}
+	}
+	if !reflect.DeepEqual(args, []any{"%Canada%", "%Example Partner%"}) {
+		t.Fatalf("unexpected search args: %#v", args)
+	}
+	assertPlaceholders(t, len(args), where)
+}
+
+func TestBuildSearchPartnerSearchIncludesAsterconsult(t *testing.T) {
+	where, _, _, err := buildSearch(models.Viewer{IsPlatform: true}, models.CourseFilter{
+		PartnerSearch: "aster",
+	})
+	if err != nil {
+		t.Fatalf("buildSearch: %v", err)
+	}
+	if !strings.Contains(where, "c.is_asterconsult") {
+		t.Fatalf("partner search omitted Asterconsult match:\n%s", where)
+	}
+}
+
+func TestLikePatternEscapesWildcards(t *testing.T) {
+	got := likePattern(`a%_\\b`)
+	if want := `%a\%\_\\\\b%`; got != want {
+		t.Fatalf("likePattern = %q, want %q", got, want)
+	}
+}
+
 func TestBuildSearchDefaults(t *testing.T) {
 	where, args, orderBy, err := buildSearch(models.Viewer{IsPlatform: true}, models.CourseFilter{})
 	if err != nil {

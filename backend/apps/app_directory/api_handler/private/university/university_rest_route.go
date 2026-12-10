@@ -57,4 +57,12 @@ func RegisterRoute(api huma.API, h *Controller) {
 		Summary:     "Filter universities by fields and free text",
 		Tags:        tags,
 	}, h.HandleFilterUniversities)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "getUniversityPartners",
+		Method:      nethttp.MethodGet,
+		Path:        "/get-university-partners",
+		Summary:     "List partner names for filtering",
+		Tags:        tags,
+	}, h.HandleGetUniversityPartners)
 }

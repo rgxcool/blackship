@@ -15,6 +15,7 @@ type universityServiceStub struct {
 	listEnterpriseID string
 	getEnterpriseID  string
 	listFilter       port.ListFilter
+	partnerNames     []string
 }
 
 func (s *universityServiceStub) Create(context.Context, port.CreateInput) (*models.University, error) {
@@ -28,6 +29,10 @@ func (s *universityServiceStub) Get(_ context.Context, enterpriseID, id string) 
 
 func (s *universityServiceStub) GetBySlug(context.Context, string, string) (*models.University, error) {
 	return nil, nil
+}
+
+func (s *universityServiceStub) Partners(context.Context) ([]string, error) {
+	return s.partnerNames, nil
 }
 
 func (s *universityServiceStub) List(_ context.Context, enterpriseID string, filter port.ListFilter) (*port.ListResult, error) {
@@ -50,16 +55,16 @@ func (s *universityServiceStub) Update(context.Context, port.UpdateInput) (*mode
 func (s *universityServiceStub) Delete(context.Context, string, string) error { return nil }
 
 func TestPublicUniversityReadRoutesDoNotRequireEnterpriseHeader(t *testing.T) {
-	service := &universityServiceStub{}
+	service := &universityServiceStub{partnerNames: []string{"Example Partner"}}
 	_, api := humatest.New(t)
 	RegisterRoute(api, NewController(service))
 
-	listResponse := api.Get("/filter-universities?search=Example&page=1&page_size=20")
+	listResponse := api.Get("/filter-universities?search=Example&q=Canada&partner=Example&page=1&page_size=20")
 	if listResponse.Code != 200 {
 		t.Fatalf("list without enterprise header: want 200, got %d: %s", listResponse.Code, listResponse.Body.String())
 	}
-	if service.listEnterpriseID != "" || service.listFilter.Search != "Example" {
-		t.Fatalf("list request scope/filter = (%q, %q), want (empty, Example)", service.listEnterpriseID, service.listFilter.Search)
+	if service.listEnterpriseID != "" || service.listFilter.Search != "Example" || service.listFilter.Query != "Canada" || service.listFilter.Partner != "Example" {
+		t.Fatalf("list request scope/filters = (%q, %q, %q, %q), want (empty, Example, Canada, Example)", service.listEnterpriseID, service.listFilter.Search, service.listFilter.Query, service.listFilter.Partner)
 	}
 	if !strings.Contains(listResponse.Body.String(), `"created_by_enterprise_id":"enterprise-id"`) {
 		t.Fatalf("university list response omitted creator enterprise ID: %s", listResponse.Body.String())
@@ -69,6 +74,11 @@ func TestPublicUniversityReadRoutesDoNotRequireEnterpriseHeader(t *testing.T) {
 	}
 	if !strings.Contains(listResponse.Body.String(), `"updated_version":3`) {
 		t.Fatalf("university list response omitted updated version: %s", listResponse.Body.String())
+	}
+
+	partnersResponse := api.Get("/get-university-partners")
+	if partnersResponse.Code != 200 || !strings.Contains(partnersResponse.Body.String(), `"items":["Example Partner"]`) {
+		t.Fatalf("partner list response = %d: %s", partnersResponse.Code, partnersResponse.Body.String())
 	}
 
 	detailResponse := api.Get("/get-university-by-id?id=university-id")

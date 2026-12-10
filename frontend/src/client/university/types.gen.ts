@@ -133,6 +133,7 @@ export type UniversityResponse = {
     basic_description?: string;
     campuses: Array<CampusPayload> | null;
     country_iso: string;
+    country_name?: string;
     created_at: string;
     created_by_enterprise_id: string;
     created_by_enterprise_name?: string;
@@ -168,6 +169,7 @@ export type UniversityResponse = {
 
 export type UniversitySummaryResponse = {
     country_iso: string;
+    country_name?: string;
     created_at: string;
     created_by_enterprise_id?: string;
     created_by_enterprise_name?: string;
@@ -180,6 +182,7 @@ export type UniversitySummaryResponse = {
     ownership_type?: string;
     slug: string;
     status: string;
+    updated_at?: string;
     updated_version?: number;
     website?: string;
 };
@@ -222,6 +225,7 @@ export type UniversityResponseWritable = {
     basic_description?: string;
     campuses: Array<CampusPayload> | null;
     country_iso: string;
+    country_name?: string;
     created_at: string;
     created_by_enterprise_id: string;
     created_by_enterprise_name?: string;
@@ -263,6 +267,14 @@ export type FilterUniversitiesData = {
          * Matches part of the name
          */
         search?: string;
+        /**
+         * Broad search over name, slug, country code or name, and partner name
+         */
+        q?: string;
+        /**
+         * Partner name (substring); also matches Asterconsult-owned universities
+         */
+        partner?: string;
         country_iso?: string;
         education_level?: string;
         /**

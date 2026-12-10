@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import {
-  fetchCountries,
   fetchCourseById,
   fetchUniversityById,
   formatDateTime,
@@ -33,22 +32,9 @@ export function CourseDetailPage({ id }: CourseDetailPageProps) {
     queryFn: ({ signal }) => fetchUniversityById(universityId ?? '', signal),
     enabled: Boolean(universityId),
   });
-  const countriesQuery = useQuery({
-    queryKey: ['management-country-names'],
-    queryFn: async () => {
-      try {
-        return await fetchCountries();
-      } catch {
-        return [];
-      }
-    },
-    staleTime: 60 * 60_000,
-  });
 
   const university = universityQuery.data;
-  const country = countriesQuery.data?.find(
-    (item) => item.iso3.toUpperCase() === university?.country_iso?.toUpperCase(),
-  );
+  const countryLabel = university?.country_name || university?.country_iso;
   const partner = course
     ? (course.is_asterconsult
       ? 'Asterconsult'
@@ -113,7 +99,7 @@ export function CourseDetailPage({ id }: CourseDetailPageProps) {
                   ) : university ? (
                     <dl className="mb-0 mt-3 grid gap-3 sm:grid-cols-4">
                       <div><dt className="text-xs text-slate-500">University</dt><dd className="m-0 mt-1 text-sm font-medium text-slate-800">{university.name}</dd></div>
-                      <div><dt className="text-xs text-slate-500">Country</dt><dd className="m-0 mt-1 text-sm font-medium text-slate-800">{country?.name ?? university.country_iso ?? '—'}</dd></div>
+                      <div><dt className="text-xs text-slate-500">Country</dt><dd className="m-0 mt-1 text-sm font-medium text-slate-800">{countryLabel || '—'}</dd></div>
                       <div><dt className="text-xs text-slate-500">Partner</dt><dd className="m-0 mt-1 text-sm font-medium text-slate-800">{university.created_by_enterprise_name || (university.is_asterconsult ? 'Asterconsult' : partner) || '—'}</dd></div>
                       <div><dt className="text-xs text-slate-500">Enterprise ID</dt><dd className="m-0 mt-1 break-all font-mono text-xs text-slate-700">{university.created_by_enterprise_id || '—'}</dd></div>
                     </dl>

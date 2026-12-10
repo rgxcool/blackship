@@ -73,6 +73,14 @@ func (h *Controller) HandleFilterUniversities(ctx context.Context, in *rest_mapp
 	return common.OK(r), nil
 }
 
+func (h *Controller) HandleGetUniversityPartners(ctx context.Context, _ *struct{}) (*common.Response[rest_mapper.UniversityPartnersResponse], error) {
+	names, err := h.svc.Partners(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return common.OK(rest_mapper.UniversityPartnersResponse{Items: rest_mapper.NonNilStrings(names)}), nil
+}
+
 func toCreateInput(r *common.EnterpriseRequest[rest_mapper.CreateUniversityPayload]) port.CreateInput {
 	b := r.Body
 

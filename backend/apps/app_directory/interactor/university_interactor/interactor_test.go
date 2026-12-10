@@ -12,6 +12,7 @@ import (
 type readRepositoryStub struct {
 	listEnterpriseID string
 	getEnterpriseID  string
+	listFilter       port.ListFilter
 }
 
 func (r *readRepositoryStub) Create(context.Context, *models.University) error { return nil }
@@ -25,10 +26,13 @@ func (r *readRepositoryStub) GetBySlug(context.Context, string, string) (*models
 	return &models.University{ID: "university-id"}, nil
 }
 
-func (r *readRepositoryStub) List(_ context.Context, enterpriseID string, _ port.ListFilter) ([]models.University, int, error) {
+func (r *readRepositoryStub) List(_ context.Context, enterpriseID string, filter port.ListFilter) ([]models.University, int, error) {
 	r.listEnterpriseID = enterpriseID
+	r.listFilter = filter
 	return []models.University{}, 0, nil
 }
+
+func (r *readRepositoryStub) Partners(context.Context) ([]string, error) { return nil, nil }
 
 func (r *readRepositoryStub) Update(context.Context, string, *models.University) error { return nil }
 func (r *readRepositoryStub) Delete(context.Context, string, string) error             { return nil }
@@ -58,5 +62,20 @@ func TestPublicUniversityReadsRejectOversizedEnterpriseID(t *testing.T) {
 	svc := NewInteractor(&readRepositoryStub{}, applogger.NewNop())
 	if _, err := svc.List(context.Background(), "enterprise-id-too-long", port.ListFilter{}); err == nil {
 		t.Fatal("List with an oversized enterprise ID succeeded")
+	}
+}
+
+func TestListTrimsSearchFilters(t *testing.T) {
+	repo := &readRepositoryStub{}
+	svc := NewInteractor(repo, applogger.NewNop())
+	if _, err := svc.List(context.Background(), "", port.ListFilter{
+		Search:  " Name ",
+		Query:   " Canada ",
+		Partner: " Partner ",
+	}); err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if repo.listFilter.Search != "Name" || repo.listFilter.Query != "Canada" || repo.listFilter.Partner != "Partner" {
+		t.Fatalf("list filters = (%q, %q, %q), want trimmed values", repo.listFilter.Search, repo.listFilter.Query, repo.listFilter.Partner)
 	}
 }

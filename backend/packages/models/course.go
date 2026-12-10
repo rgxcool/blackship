@@ -11,6 +11,12 @@ type Viewer struct {
 }
 
 type Course struct {
+	// Display names, filled by list searches only.
+	UniversityName string
+	CountryISO     string
+	CountryName    string
+	PartnerName    string
+
 	ID                    string
 	UniversityID          string
 	CreatedByEnterpriseID string

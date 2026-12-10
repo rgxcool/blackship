@@ -24,8 +24,10 @@ export {
   type CourseTuition,
 } from './courses';
 export {
-  fetchUniversities,
   fetchUniversityById,
+  fetchUniversityPage,
+  fetchUniversityPartners,
+  universityPartnersQueryOptions,
   fetchCoursePage,
   fetchCourseById,
   fetchAllCoursesByCountry,
@@ -37,6 +39,7 @@ export {
   type UniversitySummary,
   type UniversityRecord,
   type UniversityListResponse,
+  type UniversityPage,
   type CourseRecord,
   type CourseDetailRecord,
   type CourseListResponse,

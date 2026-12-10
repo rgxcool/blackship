@@ -43,6 +43,7 @@ type University struct {
 	CreatedByEnterpriseID       string
 	CreatedByEnterpriseName     string
 	CountryISO                  string
+	CountryName                 string // read-only, filled from the country table on reads
 	IsAsterconsult              bool
 	Name                        string
 	MatchVersion                int16

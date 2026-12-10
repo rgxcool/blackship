@@ -118,6 +118,25 @@ func buildSearch(v models.Viewer, f models.CourseFilter) (string, []any, string,
 		p := add("%" + f.Query + "%")
 		clauses = append(clauses, "c.course_name ILIKE "+p)
 	}
+	if f.Keyword != "" {
+		p := add(likePattern(f.Keyword))
+		clauses = append(clauses, "(c.course_name ILIKE "+p+" OR c.course_code ILIKE "+p+" OR c.course_id ILIKE "+p+
+			" OR u.country_iso ILIKE "+p+
+			" OR EXISTS (SELECT 1 FROM country co WHERE co.country_iso = u.country_iso AND co.name ILIKE "+p+"))")
+	}
+	if f.PartnerSearch != "" {
+		p := add(likePattern(f.PartnerSearch))
+		matches := []string{
+			"c.created_by_enterprise_id ILIKE " + p,
+			"EXISTS (SELECT 1 FROM university eu WHERE eu.deleted_at IS NULL AND eu.created_by_enterprise_id = c.created_by_enterprise_id" +
+				" AND eu.created_by_enterprise_name ILIKE " + p + ")",
+			"(c.created_by_enterprise_id IS NULL AND " + metadataPartnerSQL + " ILIKE " + p + ")",
+		}
+		if matchesAsterconsult(f.PartnerSearch) {
+			matches = append(matches, "c.is_asterconsult")
+		}
+		clauses = append(clauses, "("+strings.Join(matches, " OR ")+")")
+	}
 	if f.Country != "" {
 		p := add(f.Country)
 		clauses = append(clauses, "u.country_iso = "+p)
@@ -297,6 +316,28 @@ func mapError(err error) error {
 
 const courseFrom = " FROM course c JOIN university u ON u.university_id = c.university_id"
 
+// metadataPartnerSQL is the partner named in course_metadata ("partner" or
+// "partners", a string or a list of strings) as one comma-separated string.
+const metadataPartnerSQL = `(SELECT string_agg(x #>> '{}', ', ')
+	FROM (SELECT COALESCE(c.course_metadata -> 'partner', c.course_metadata -> 'partners') AS v) m,
+	LATERAL jsonb_array_elements(CASE jsonb_typeof(m.v) WHEN 'array' THEN m.v ELSE jsonb_build_array(m.v) END) AS x
+	WHERE jsonb_typeof(x) = 'string')`
+
+// courseListColumns are the display names added to list rows, so clients do not
+// need to download universities and countries to label them.
+const courseListColumns = `, u.name, u.country_iso,
+	(SELECT co.name FROM country co WHERE co.country_iso = u.country_iso),
+	COALESCE(
+		(SELECT eu.created_by_enterprise_name FROM university eu
+			WHERE eu.deleted_at IS NULL AND eu.created_by_enterprise_id = c.created_by_enterprise_id
+				AND eu.created_by_enterprise_name <> ''
+			ORDER BY eu.university_id LIMIT 1),
+		CASE
+			WHEN c.is_asterconsult THEN 'Asterconsult'
+			WHEN c.created_by_enterprise_id IS NULL THEN ` + metadataPartnerSQL + `
+			ELSE u.created_by_enterprise_name
+		END)`
+
 func (r *CourseRepository) scanOne(ctx context.Context, v models.Viewer, where string, args []any) (*models.Course, error) {
 	sql := "SELECT " + courseSelectColumns + courseFrom + where
 	var row courseRow
@@ -348,7 +389,7 @@ func (r *CourseRepository) Search(ctx context.Context, v models.Viewer, f models
 	queryArgs = append(queryArgs, args...)
 	queryArgs = append(queryArgs, limit, offset)
 
-	sql := "SELECT " + courseSelectColumns + courseFrom + where + " " + orderBy +
+	sql := "SELECT " + courseSelectColumns + courseListColumns + courseFrom + where + " " + orderBy +
 		fmt.Sprintf(" LIMIT $%d OFFSET $%d", limitPos, offsetPos)
 
 	rows, err := r.pool.Query(ctx, sql, queryArgs...)
@@ -360,13 +401,16 @@ func (r *CourseRepository) Search(ctx context.Context, v models.Viewer, f models
 	out := make([]models.Course, 0, limit)
 	for rows.Next() {
 		var row courseRow
-		if err := rows.Scan(row.dest()...); err != nil {
+		var universityName, countryISO, countryName, partnerName *string
+		if err := rows.Scan(append(row.dest(), &universityName, &countryISO, &countryName, &partnerName)...); err != nil {
 			return nil, 0, mapError(err)
 		}
 		c, err := row.toDomain(v)
 		if err != nil {
 			return nil, 0, err
 		}
+		c.UniversityName, c.CountryISO = deref(universityName), deref(countryISO)
+		c.CountryName, c.PartnerName = deref(countryName), deref(partnerName)
 		out = append(out, c)
 	}
 	if err := rows.Err(); err != nil {

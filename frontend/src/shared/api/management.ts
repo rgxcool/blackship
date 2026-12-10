@@ -1,7 +1,12 @@
 import { apiFetch } from '@/shared/api/client';
 
-export { fetchUniversities, fetchUniversityById } from './universities';
-export type { UniversitySummary, UniversityRecord, UniversityListResponse } from './universities';
+export {
+  fetchUniversityById,
+  fetchUniversityPage,
+  fetchUniversityPartners,
+  universityPartnersQueryOptions,
+} from './universities';
+export type { UniversitySummary, UniversityRecord, UniversityListResponse, UniversityPage } from './universities';
 
 export interface CourseRecord {
   id: string;
@@ -11,6 +16,11 @@ export interface CourseRecord {
   updated_version?: number;
   title: string;
   code?: string;
+  // Display fields filled by the list API so pages need no extra lookups.
+  university_name?: string;
+  country_iso?: string;
+  country_name?: string;
+  partner_name?: string;
   status: string;
   is_online: boolean;
   verified: boolean;
@@ -64,7 +74,16 @@ export interface CountryName {
 }
 
 export async function fetchCoursePage(
-  options: { page?: number; limit?: number; query?: string; country?: string; partner?: string; university?: string },
+  options: {
+    page?: number;
+    limit?: number;
+    query?: string;
+    keyword?: string;
+    partnerSearch?: string;
+    country?: string;
+    partner?: string;
+    university?: string;
+  },
   signal?: AbortSignal,
 ): Promise<CourseListResponse> {
   return apiFetch<CourseListResponse>('/filter-courses', {
@@ -73,9 +92,11 @@ export async function fetchCoursePage(
       page: options.page ?? 1,
       limit: options.limit ?? 20,
       query: options.query?.trim() || undefined,
+      keyword: options.keyword?.trim() || undefined,
+      partner_search: options.partnerSearch?.trim() || undefined,
       country: options.country || undefined,
       partner: options.partner?.trim() ? `%${options.partner.trim()}%` : undefined,
-      university: options.university || undefined,
+      university: options.university?.trim() || undefined,
     }),
     signal,
   });

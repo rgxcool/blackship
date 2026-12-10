@@ -28,8 +28,10 @@ const (
 //false booleans mean "no filter".
 
 type CourseFilter struct {
-	Query string
-	Sort  string
+	Query         string // part of the course name
+	Keyword       string // title, code, ID or university country
+	PartnerSearch string // partner name or ID
+	Sort          string
 
 	Country        string // ISO-3 code
 	University     string // case-insensitive partial university name

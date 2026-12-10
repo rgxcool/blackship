@@ -92,6 +92,8 @@ type GetUniversityBySlugRequest struct {
 type FilterUniversityRequest struct {
 	common.EnterpriseHeader
 	Search                  string `query:"search" maxLength:"255" doc:"Matches part of the name"`
+	Q                       string `query:"q" maxLength:"255" doc:"Broad search over name, slug, country code or name, and partner name"`
+	Partner                 string `query:"partner" maxLength:"255" doc:"Partner name (substring); also matches Asterconsult-owned universities"`
 	CountryISO              string `query:"country_iso" maxLength:"3"`
 	EducationLevel          string `query:"education_level"`
 	State                   string `query:"state" doc:"Campus state"`
@@ -111,6 +113,7 @@ type UniversityResponse struct {
 	Slug                        string                   `json:"slug"`
 	Name                        string                   `json:"name"`
 	CountryISO                  string                   `json:"country_iso"`
+	CountryName                 string                   `json:"country_name,omitempty"`
 	Status                      string                   `json:"status"`
 	IsVerified                  bool                     `json:"is_verified"`
 	IsAsterconsult              bool                     `json:"is_asterconsult"`
@@ -142,6 +145,7 @@ type UniversitySummaryResponse struct {
 	Slug                    string    `json:"slug"`
 	Name                    string    `json:"name"`
 	CountryISO              string    `json:"country_iso"`
+	CountryName             string    `json:"country_name,omitempty"`
 	CreatedByEnterpriseID   string    `json:"created_by_enterprise_id"`
 	CreatedByEnterpriseName string    `json:"created_by_enterprise_name"`
 	Status                  string    `json:"status"`
@@ -152,14 +156,22 @@ type UniversitySummaryResponse struct {
 	EducationLevels         []string  `json:"education_levels"`
 	OwnershipType           string    `json:"ownership_type,omitempty"`
 	CreatedAt               time.Time `json:"created_at"`
+	UpdatedAt               time.Time `json:"updated_at"`
 	UpdatedVersion          int64     `json:"updated_version"`
 }
 
 type FilterUniversityResponse = common.PaginatedResult[UniversitySummaryResponse]
 
+// UniversityPartnersResponse lists the partner names usable as a filter.
+type UniversityPartnersResponse struct {
+	Items []string `json:"items"`
+}
+
 func (r *FilterUniversityRequest) ToInput() models.UniversityListFilter {
 	f := models.UniversityListFilter{
 		Search:                  r.Search,
+		Query:                   r.Q,
+		Partner:                 r.Partner,
 		CountryISO:              r.CountryISO,
 		EducationLevel:          r.EducationLevel,
 		State:                   r.State,
@@ -191,6 +203,7 @@ func (r *UniversityResponse) FromModel(u *models.University) {
 		Slug:                        u.Slug,
 		Name:                        u.Name,
 		CountryISO:                  u.CountryISO,
+		CountryName:                 u.CountryName,
 		Status:                      string(u.Status),
 		IsVerified:                  u.IsVerified,
 		IsAsterconsult:              u.IsAsterconsult,
@@ -223,6 +236,7 @@ func (r *UniversitySummaryResponse) FromModel(u *models.University) {
 		Slug:                    u.Slug,
 		Name:                    u.Name,
 		CountryISO:              u.CountryISO,
+		CountryName:             u.CountryName,
 		CreatedByEnterpriseID:   u.CreatedByEnterpriseID,
 		CreatedByEnterpriseName: u.CreatedByEnterpriseName,
 		Status:                  string(u.Status),
@@ -233,6 +247,7 @@ func (r *UniversitySummaryResponse) FromModel(u *models.University) {
 		EducationLevels:         NonNilStrings(u.EducationLevels),
 		OwnershipType:           u.Details.OwnershipType,
 		CreatedAt:               u.CreatedAt,
+		UpdatedAt:               u.UpdatedAt,
 		UpdatedVersion:          u.UpdatedVersion,
 	}
 }

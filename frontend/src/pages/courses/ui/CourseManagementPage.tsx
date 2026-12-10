@@ -1,20 +1,17 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, BookOpen, SearchX } from "lucide-react";
 import {
-  fetchCountries,
-  fetchAllCoursesByFilters,
   fetchCourseById,
   fetchCoursePage,
-  fetchUniversities,
+  fetchUniversityPage,
   formatDateTime,
-  getPartnerName,
   statusVariant,
-  type Country,
+  universityPartnersQueryOptions,
   type CourseRecord,
-  type UniversitySummary,
 } from "@/shared/api";
+import { useDebouncedValue, useFilteredPage } from "@/shared/lib";
 import {
   Badge,
   Button,
@@ -28,232 +25,91 @@ import {
 
 const PAGE_SIZE = 8;
 
-type CourseResults = {
-  items: CourseRecord[];
-  total: number;
-  hasNext: boolean;
-};
-
 export function CourseManagementPage() {
   const [query, setQuery] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
   const [partnerQuery, setPartnerQuery] = useState("");
   const [universityQuery, setUniversityQuery] = useState("");
-  const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<CourseRecord | null>(null);
-  const countriesQuery = useQuery({
-    queryKey: ["management-country-names"],
-    queryFn: async () => {
-      try {
-        return await fetchCountries();
-      } catch {
-        return [] as Country[];
-      }
-    },
-    staleTime: 60 * 60_000,
-  });
-  const universitiesQuery = useQuery({
-    queryKey: ["management-universities"],
-    queryFn: ({ signal }) => fetchUniversities(signal),
-    staleTime: 60_000,
-  });
   const appliedSearch = appliedQuery.trim();
-  const appliedPartnerSearch = partnerQuery.trim();
-  const appliedUniversitySearch = universityQuery.trim();
+  // Wait until the person stops typing before hitting the API, otherwise every
+  // keystroke starts (and then aborts) a filter-courses request.
+  const appliedPartnerSearch = useDebouncedValue(partnerQuery.trim());
+  const appliedUniversitySearch = useDebouncedValue(universityQuery.trim());
   const hasActiveFilters = Boolean(
     appliedSearch || appliedPartnerSearch || appliedUniversitySearch,
   );
-  const partnerEnterpriseIds = useMemo(() => {
-    const normalized = appliedPartnerSearch.toLocaleLowerCase();
-    if (!normalized) return new Set<string>();
-    return new Set(
-      (universitiesQuery.data ?? [])
-        .filter(
-          (university) =>
-            university.created_by_enterprise_id &&
-            [
-              university.created_by_enterprise_name ?? "",
-              university.created_by_enterprise_id,
-            ].some((value) => value.toLocaleLowerCase().includes(normalized)),
-        )
-        .map((university) => university.created_by_enterprise_id as string),
-    );
-  }, [appliedPartnerSearch, universitiesQuery.data]);
-  const partnerEnterpriseKey = [...partnerEnterpriseIds].sort().join(",");
-  const partnerEnterpriseById = useMemo(
-    () =>
-      new Map(
-        (universitiesQuery.data ?? [])
-          .filter(
-            (university) =>
-              university.created_by_enterprise_id &&
-              university.created_by_enterprise_name,
-          )
-          .map((university) => [
-            university.created_by_enterprise_id as string,
-            university.created_by_enterprise_name as string,
-          ]),
-      ),
-    [universitiesQuery.data],
-  );
-  const partnerOptions = useMemo(
-    () => [
-      ...new Set([
-        ...(universitiesQuery.data ?? [])
-          .map(
-            (university) => university.created_by_enterprise_name?.trim() ?? "",
-          )
-          .filter(Boolean),
-        ...((universitiesQuery.data ?? []).some(
-          (university) => university.is_asterconsult,
-        )
-          ? ["Asterconsult"]
-          : []),
-      ]),
-    ],
-    [universitiesQuery.data],
-  );
-  const universityOptions = useMemo(
-    () =>
-      [
-        ...new Set(
-          (universitiesQuery.data ?? [])
-            .map((university) => university.name.trim())
-            .filter(Boolean),
-        ),
-      ].sort((a, b) => a.localeCompare(b)),
-    [universitiesQuery.data],
+  const [page, setPage] = useFilteredPage(
+    [appliedSearch, appliedPartnerSearch, appliedUniversitySearch]
+      .map((value) => value.toLocaleLowerCase())
+      .join("\u0000"),
   );
 
+  // The API filters and paginates; only the visible page is downloaded, and
+  // each row already carries its university, country and partner names.
   const coursesQuery = useQuery({
     queryKey: [
       "management-course-list",
+      page,
       appliedSearch.toLocaleLowerCase(),
       appliedPartnerSearch.toLocaleLowerCase(),
-      partnerEnterpriseKey,
       appliedUniversitySearch.toLocaleLowerCase(),
-      hasActiveFilters ? "all" : page,
     ],
-    queryFn: async ({ signal }): Promise<CourseResults> => {
-      if (!hasActiveFilters) {
-        const response = await fetchCoursePage(
-          { page, limit: PAGE_SIZE },
-          signal,
-        );
-        return {
-          items: response.items ?? [],
-          total: response.total,
-          hasNext: response.has_next,
-        };
-      }
-
-      const universityNames = appliedUniversitySearch
-        ? (universitiesQuery.data
-            ?.filter((university) =>
-              university.name
-                .toLocaleLowerCase()
-                .includes(appliedUniversitySearch.toLocaleLowerCase()),
-            )
-            .map((university) => university.name) ??
-          (universitiesQuery.isError ? [appliedUniversitySearch] : []))
-        : [undefined];
-      if (universityNames.length === 0)
-        return { items: [], total: 0, hasNext: false };
-
-      const courseGroups = await Promise.all(
-        universityNames.map((university) =>
-          fetchAllCoursesByFilters({ university }, signal),
-        ),
-      );
-      const unique = new Map<string, CourseRecord>();
-      for (const course of courseGroups.flat()) unique.set(course.id, course);
-      const normalizedSearch = appliedSearch.toLocaleLowerCase();
-      const countryNames = new Map(
-        (countriesQuery.data ?? []).map((country) => [
-          country.iso3.toLocaleUpperCase(),
-          country.name,
-        ]),
-      );
-      const universitiesById = new Map(
-        (universitiesQuery.data ?? []).map((university) => [
-          university.id,
-          university,
-        ]),
-      );
-      const items = [...unique.values()].filter((course) => {
-        const partner = getPartnerName(
-          course.course_metadata,
-        ).toLocaleLowerCase();
-        const matchesPartner =
-          !appliedPartnerSearch ||
-          partnerEnterpriseIds.has(course.created_by_enterprise_id ?? "") ||
-          (course.created_by_enterprise_id ?? "")
-            .toLocaleLowerCase()
-            .includes(appliedPartnerSearch.toLocaleLowerCase()) ||
-          (course.is_asterconsult &&
-            "asterconsult".includes(
-              appliedPartnerSearch.toLocaleLowerCase(),
-            )) ||
-          (!course.created_by_enterprise_id &&
-            partner.includes(appliedPartnerSearch.toLocaleLowerCase()));
-        if (!matchesPartner) return false;
-        if (!normalizedSearch) return true;
-        const countryISO =
-          universitiesById.get(course.university_id)?.country_iso ?? "";
-        const searchableValues = [
-          course.title,
-          course.code ?? "",
-          course.id,
-          countryNames.get(countryISO.toLocaleUpperCase()) ?? "",
-          countryISO,
-        ];
-        return searchableValues.some((value) =>
-          value.toLocaleLowerCase().includes(normalizedSearch),
-        );
-      });
-      return { items, total: items.length, hasNext: false };
-    },
-    enabled:
-      (!appliedSearch || countriesQuery.isSuccess) &&
-      (!appliedSearch ||
-        universitiesQuery.isSuccess ||
-        universitiesQuery.isError) &&
-      (!appliedUniversitySearch ||
-        universitiesQuery.isSuccess ||
-        universitiesQuery.isError) &&
-      (!appliedPartnerSearch ||
-        universitiesQuery.isSuccess ||
-        universitiesQuery.isError),
+    queryFn: ({ signal }) =>
+      fetchCoursePage(
+        {
+          page,
+          limit: PAGE_SIZE,
+          keyword: appliedSearch,
+          partnerSearch: appliedPartnerSearch,
+          university: appliedUniversitySearch,
+        },
+        signal,
+      ),
+    placeholderData: keepPreviousData,
     staleTime: 30_000,
   });
 
-  const universityById = useMemo(() => {
-    const result = new Map<string, UniversitySummary>();
-    for (const university of universitiesQuery.data ?? [])
-      result.set(university.id, university);
-    return result;
-  }, [universitiesQuery.data]);
-  const countryByISO = useMemo(() => {
-    const result = new Map<string, string>();
-    for (const country of countriesQuery.data ?? [])
-      result.set(country.iso3.toUpperCase(), country.name);
-    return result;
-  }, [countriesQuery.data]);
+  // Filter suggestions come from small, cached requests instead of loading
+  // every university.
+  // They are requested only once the person focuses the filter.
+  const [partnerFocused, setPartnerFocused] = useState(false);
+  const [universityFocused, setUniversityFocused] = useState(false);
+  const partnersQuery = useQuery({
+    ...universityPartnersQueryOptions,
+    enabled: partnerFocused,
+  });
+  const partnerOptions = partnersQuery.data ?? [];
+  const universityOptionsQuery = useQuery({
+    queryKey: [
+      "management-university-name-options",
+      appliedUniversitySearch.toLocaleLowerCase(),
+    ],
+    queryFn: async ({ signal }) => {
+      const result = await fetchUniversityPage(
+        { page: 1, pageSize: 10, search: appliedUniversitySearch },
+        signal,
+      );
+      return [...new Set(result.items.map((item) => item.name.trim()))].filter(
+        Boolean,
+      );
+    },
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+    enabled: universityFocused,
+  });
+  const universityOptions = universityOptionsQuery.data ?? [];
 
-  const allItems = coursesQuery.data?.items ?? [];
+  const visibleItems = coursesQuery.data?.items ?? [];
   const total = coursesQuery.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
-  const visibleItems = hasActiveFilters
-    ? allItems.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
-    : allItems;
   const errorMessage =
     coursesQuery.error instanceof Error
       ? coursesQuery.error.message
       : "The course list could not be loaded.";
 
   const submitSearch = (value: string) => {
-    setPage(1);
     setAppliedQuery(value.trim());
   };
 
@@ -262,27 +118,11 @@ export function CourseManagementPage() {
     setAppliedQuery("");
     setPartnerQuery("");
     setUniversityQuery("");
-    setPage(1);
   };
 
-  const partnerFor = (course: CourseRecord): string => {
-    const university = universityById.get(course.university_id);
-    return (
-      partnerEnterpriseById.get(course.created_by_enterprise_id ?? "") ??
-      (course.is_asterconsult
-        ? "Asterconsult"
-        : !course.created_by_enterprise_id
-          ? getPartnerName(course.course_metadata)
-          : (university?.created_by_enterprise_name ?? ""))
-    );
-  };
-  const countryFor = (course: CourseRecord): string => {
-    const university = universityById.get(course.university_id);
-    return university
-      ? (countryByISO.get(university.country_iso.toUpperCase()) ??
-          university.country_iso)
-      : "";
-  };
+  const partnerFor = (course: CourseRecord): string => course.partner_name ?? "";
+  const countryFor = (course: CourseRecord): string =>
+    course.country_name || course.country_iso || "";
 
   const recordQuery = useQuery({
     queryKey: ["management-course", selected?.id],
@@ -318,20 +158,13 @@ export function CourseManagementPage() {
       key: "university",
       header: "University",
       className: "font-medium text-slate-700",
-      cell: (course) =>
-        universityById.get(course.university_id)?.name || course.university_id,
+      cell: (course) => course.university_name || course.university_id,
     },
     {
       key: "country",
       header: "Country",
       className: "text-slate-600",
-      cell: (course) => {
-        const university = universityById.get(course.university_id);
-        return university
-          ? (countryByISO.get(university.country_iso.toUpperCase()) ??
-              university.country_iso)
-          : "—";
-      },
+      cell: (course) => countryFor(course) || "—",
     },
     {
       key: "partner",
@@ -440,7 +273,10 @@ export function CourseManagementPage() {
           aria-label="Course partner and university filters"
         >
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
-            <div className="block text-xs font-medium text-slate-600">
+            <div
+              className="block text-xs font-medium text-slate-600"
+              onFocus={() => setPartnerFocused(true)}
+            >
               <label htmlFor="course-partner-filter">Partner</label>
               <Combobox
                 id="course-partner-filter"
@@ -448,13 +284,13 @@ export function CourseManagementPage() {
                 options={partnerOptions}
                 placeholder="Search by partner"
                 clearLabel="Clear partner filter"
-                onChange={(value) => {
-                  setPartnerQuery(value);
-                  setPage(1);
-                }}
+                onChange={setPartnerQuery}
               />
             </div>
-            <div className="block text-xs font-medium text-slate-600">
+            <div
+              className="block text-xs font-medium text-slate-600"
+              onFocus={() => setUniversityFocused(true)}
+            >
               <label htmlFor="course-university-filter">University</label>
               <Combobox
                 id="course-university-filter"
@@ -462,10 +298,7 @@ export function CourseManagementPage() {
                 options={universityOptions}
                 placeholder="Search by university"
                 clearLabel="Clear university filter"
-                onChange={(value) => {
-                  setUniversityQuery(value);
-                  setPage(1);
-                }}
+                onChange={setUniversityQuery}
               />
             </div>
             <Button
@@ -492,15 +325,6 @@ export function CourseManagementPage() {
           ) : null}
         </section>
 
-        {universitiesQuery.isError ? (
-          <div
-            className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
-            role="status"
-          >
-            University names and countries could not be loaded. Course records
-            remain available, but relationship details may be incomplete.
-          </div>
-        ) : null}
         {coursesQuery.isPending ? (
           <div
             className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center text-sm text-slate-500"
@@ -590,9 +414,7 @@ export function CourseManagementPage() {
             ? [
                 {
                   label: "University",
-                  value:
-                    universityById.get(selected.university_id)?.name ||
-                    selected.university_id,
+                  value: selected.university_name || selected.university_id,
                 },
                 { label: "Country", value: countryFor(selected) },
                 { label: "Partner", value: partnerFor(selected) },

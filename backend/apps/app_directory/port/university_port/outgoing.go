@@ -23,6 +23,9 @@ type UniversityStore interface {
 	// List returns one page of results and the total match count.
 	List(ctx context.Context, enterpriseID string, f ListFilter) ([]models.University, int, error)
 
+	// Partners returns the distinct partner names.
+	Partners(ctx context.Context) ([]string, error)
+
 	// Update saves shared fields and merges the caller's slice into the private maps.
 	Update(ctx context.Context, enterpriseID string, u *models.University) error
 

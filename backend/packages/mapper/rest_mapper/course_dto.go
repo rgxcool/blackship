@@ -11,8 +11,11 @@ import (
 
 // ListCoursesBody carries the fields used to filter courses.
 type ListCoursesBody struct {
-	Query string `json:"query,omitempty" maxLength:"255" doc:"Free-text search over course name and code"`
-	Sort  string `json:"sort,omitempty" enum:"relevance,tuition-low,tuition-high" doc:"Result ordering"`
+	Query         string `json:"query,omitempty" maxLength:"255" doc:"Free-text search over course name and code"`
+	Keyword       string `json:"keyword,omitempty" maxLength:"255" doc:"Search over title, code, ID and university country"`
+	PartnerSearch string `json:"partner_search,omitempty" maxLength:"255" doc:"Partial partner name or partner ID"`
+
+	Sort string `json:"sort,omitempty" enum:"relevance,tuition-low,tuition-high" doc:"Result ordering"`
 
 	Country        string `json:"country,omitempty" maxLength:"3" doc:"ISO-3 country code, e.g. AUS"`
 	University     string `json:"university,omitempty" maxLength:"255" doc:"Case-insensitive partial match on university name"`
@@ -119,6 +122,11 @@ type CourseListItem struct {
 	UpdatedVersion        int64  `json:"updated_version"`
 	Name                  string `json:"title"`
 	Code                  string `json:"code,omitempty"`
+
+	UniversityName string `json:"university_name,omitempty"`
+	CountryISO     string `json:"country_iso,omitempty"`
+	CountryName    string `json:"country_name,omitempty"`
+	PartnerName    string `json:"partner_name,omitempty"`
 
 	Status     string `json:"status"`
 	IsOnline   bool   `json:"is_online"`
@@ -273,7 +281,10 @@ func (b *ListCoursesBody) ApplyDefaults() {
 
 func (b ListCoursesBody) ToFilter() models.CourseFilter {
 	f := models.CourseFilter{
-		Query:      b.Query,
+		Query:         b.Query,
+		Keyword:       strings.TrimSpace(b.Keyword),
+		PartnerSearch: strings.TrimSpace(b.PartnerSearch),
+
 		Sort:       b.Sort,
 		Country:    strings.ToUpper(strings.TrimSpace(b.Country)),
 		University: strings.TrimSpace(b.University),
@@ -318,6 +329,10 @@ func toListItem(c models.Course) CourseListItem {
 		UpdatedVersion:        c.UpdatedVersion,
 		Name:                  c.Name,
 		Code:                  c.Code,
+		UniversityName:        c.UniversityName,
+		CountryISO:            c.CountryISO,
+		CountryName:           c.CountryName,
+		PartnerName:           c.PartnerName,
 		Status:                string(c.Status),
 		IsOnline:              c.IsOnline,
 		IsVerified:            c.IsVerified,

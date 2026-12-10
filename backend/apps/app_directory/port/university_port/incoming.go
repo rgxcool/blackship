@@ -49,6 +49,7 @@ type UniversityUsecase interface {
 	Get(ctx context.Context, enterpriseID, id string) (*models.University, error)
 	GetBySlug(ctx context.Context, enterpriseID, slug string) (*models.University, error)
 	List(ctx context.Context, enterpriseID string, f ListFilter) (*ListResult, error)
+	Partners(ctx context.Context) ([]string, error)
 	Update(ctx context.Context, in UpdateInput) (*models.University, error)
 	Delete(ctx context.Context, enterpriseID, id string) error
 }
