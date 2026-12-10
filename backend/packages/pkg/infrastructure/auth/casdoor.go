@@ -1,81 +1,91 @@
 package auth
 
-//
-// import (
-// 	"encoding/json"
-// 	"errors"
-// 	"log"
-// 	"net/http"
-// 	"slices"
-// 	"strings"
-//
-// 	"pkg/infrastructure/config"
-//
-// 	"github.com/casdoor/casdoor-go-sdk/casdoorsdk"
-// )
-//
-// const signinPath = "/api/signin"
-//
-// func NewClient(cfg *config.Config) *casdoorsdk.Client {
-// 	return casdoorsdk.NewClient(
-// 		cfg.CasdoorEndpoint,
-// 		cfg.CasdoorClientID,
-// 		cfg.CasdoorClientSecret,
-// 		cfg.CasdoorCertificate,
-// 		cfg.CasdoorOrganization,
-// 		cfg.CasdoorApplication,
-// 	)
-// }
-//
-// func Handler(client *casdoorsdk.Client, mux *http.ServeMux) http.Handler {
-// 	mux.HandleFunc("POST "+signinPath, signin(client))
-//
-// 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-// 		if r.URL.Path != signinPath {
-// 			token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-// 			if !ok || verify(client, token) != nil {
-// 				http.Error(w, "unauthorized", http.StatusUnauthorized)
-// 				return
-// 			}
-// 		}
-// 		mux.ServeHTTP(w, r)
-// 	})
-// }
-//
-// func verify(client *casdoorsdk.Client, token string) error {
-// 	claims, err := client.ParseJwtToken(token)
-// 	if err != nil {
-// 		return err
-// 	}
-// 	if claims.IsRefreshToken() {
-// 		return errors.New("refresh token used as access token")
-// 	}
-// 	if !slices.Contains(claims.Audience, client.ClientId) {
-// 		return errors.New("token issued to another application")
-// 	}
-// 	return nil
-// }
-//
-// func signin(client *casdoorsdk.Client) http.HandlerFunc {
-// 	return func(w http.ResponseWriter, r *http.Request) {
-// 		code := r.URL.Query().Get("code")
-// 		if code == "" {
-// 			http.Error(w, "code is required", http.StatusBadRequest)
-// 			return
-// 		}
-//
-// 		token, err := client.GetOAuthToken(code, r.URL.Query().Get("state"))
-// 		if err == nil {
-// 			err = verify(client, token.AccessToken)
-// 		}
-// 		if err != nil {
-// 			log.Println("casdoor sign-in failed:", err)
-// 			http.Error(w, "sign-in failed", http.StatusUnauthorized)
-// 			return
-// 		}
-//
-// 		w.Header().Set("Content-Type", "application/json")
-// 		w.Header().Set("Cache-Control", "no-store")
-// 		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": token.AccessToken})
-// 	}
-// }
+import (
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"slices"
+	"strings"
+
+	"pkg/infrastructure/config"
+
+	"github.com/casdoor/casdoor-go-sdk/casdoorsdk"
+)
+
+const signinPath = "/api/v1/signin"
+
+func NewClient(cfg *config.Config) *casdoorsdk.Client {
+	return casdoorsdk.NewClient(
+		cfg.CasdoorEndpoint,
+		cfg.CasdoorClientID,
+		cfg.CasdoorClientSecret,
+		cfg.CasdoorCertificate,
+		cfg.CasdoorOrganization,
+		cfg.CasdoorApplication,
+	)
+}
+
+func Handler(client *casdoorsdk.Client, group string, mux *http.ServeMux) http.Handler {
+	mux.HandleFunc("POST "+signinPath, signin(client, group))
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != signinPath {
+			token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+			if !ok || verify(client, group, token) != nil {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+
+func verify(client *casdoorsdk.Client, group string, token string) error {
+	claims, err := client.ParseJwtToken(token)
+	if err != nil {
+		return err
+	}
+	if claims.IsRefreshToken() {
+		return errors.New("refresh token used as access token")
+	}
+	if !slices.Contains(claims.Audience, client.ClientId) {
+		return errors.New("token issued to another application")
+	}
+	if claims.Owner != client.OrganizationName {
+		return errors.New("user belongs to another organization")
+	}
+	if !slices.Contains(claims.Groups, client.OrganizationName+"/"+group) {
+		return errors.New("user is not in the " + group + " group")
+	}
+	return nil
+}
+
+func signin(client *casdoorsdk.Client, group string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		code := r.URL.Query().Get("code")
+		if code == "" {
+			http.Error(w, "code is required", http.StatusBadRequest)
+			return
+		}
+
+		token, err := client.GetOAuthToken(code, r.URL.Query().Get("state"))
+		if err != nil {
+			log.Println("casdoor sign-in failed:", err)
+			http.Error(w, "sign-in failed", http.StatusUnauthorized)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		if err := verify(client, group, token.AccessToken); err != nil {
+			log.Println("casdoor sign-in rejected:", err)
+			// Hand the token back only so the browser can end this user's Casdoor
+			// session; it is never accepted by this API.
+			w.WriteHeader(http.StatusForbidden)
+			_ = json.NewEncoder(w).Encode(map[string]string{"logout_token": token.AccessToken})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": token.AccessToken})
+	}
+}

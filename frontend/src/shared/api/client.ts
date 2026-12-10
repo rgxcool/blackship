@@ -1,4 +1,4 @@
-/* import { getToken, login } from '@/shared/auth'; */
+import { getToken, login } from '@/shared/auth';
 
 import { unwrapEnvelopeResponse } from '@/shared/api/envelope';
 
@@ -14,13 +14,11 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   if (ENTERPRISE_ID && !headers.has('X-Enterprise-ID')) {
     headers.set('X-Enterprise-ID', ENTERPRISE_ID);
   }
-  /*
   const token = getToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  */
 
   const res = await unwrapEnvelopeResponse(await fetch(`${BASE_URL}${path}`, { ...init, headers }));
-  /* if (res.status === 401) login(); */
+  if (res.status === 401) login();
   if (!res.ok) {
     const responseText = await res.text();
     let detail = responseText.trim();
