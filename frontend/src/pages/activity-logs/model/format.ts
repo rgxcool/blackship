@@ -70,3 +70,46 @@ export function initials(name: string): string {
 export function isEmptyValue(value: unknown): boolean {
   return value === null || value === undefined || value === '';
 }
+
+export type LogSentence = {
+  actor: string;
+  verb: string;
+  object: string;
+  detail?: string;
+};
+
+function displayValue(value: unknown): string {
+  return isEmptyValue(value) ? 'empty' : String(value);
+}
+
+export function describeLog(log: ActivityLog): LogSentence {
+  const actor = log.actor_name || 'Unknown user';
+  const noun = entityLabel(log.entity_type).toLowerCase();
+  const object = log.target_name || 'Untitled';
+
+  if (log.action === 'CREATE') return { actor, verb: `created ${noun}`, object };
+  if (log.action === 'DELETE') return { actor, verb: `deleted ${noun}`, object };
+
+  const fields = changedFields(log);
+
+  // Only the status changed: "changed status of university X from Draft to Published"
+  if (fields.length === 1 && fields[0] === 'status') {
+    const change = log.changes.status ?? {};
+    return {
+      actor,
+      verb: `changed status of ${noun}`,
+      object,
+      detail: `from ${displayValue(change.old)} to ${displayValue(change.new)}`,
+    };
+  }
+
+  const shown = fields.slice(0, 3).map(fieldLabel);
+  const extra = fields.length - shown.length;
+  return {
+    actor,
+    verb: `updated ${noun}`,
+    object,
+    detail:
+      shown.length > 0 ? `changed ${shown.join(', ')}${extra > 0 ? ` and ${extra} more` : ''}` : undefined,
+  };
+}

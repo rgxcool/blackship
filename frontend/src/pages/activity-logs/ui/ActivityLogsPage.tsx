@@ -1,82 +1,23 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { Activity, RefreshCw, SearchX } from 'lucide-react';
+import { Activity, ChevronRight, RefreshCw, SearchX } from 'lucide-react';
 import { fetchActivityLogs, type ActivityLog } from '@/shared/api';
 import { Badge, Button, DataTable, SearchBar, type DataTableColumn } from '@/shared/ui';
 import {
   actionLabel,
   actionVariant,
-  changedFields,
-  fieldLabel,
+  describeLog,
+  entityLabel,
   formatClock,
   formatDate,
   initials,
-  pastTense,
 } from '@/pages/activity-logs/model/format';
 import { ActivityLogDetails } from '@/pages/activity-logs/ui/ActivityLogDetails';
 
 const PAGE_SIZE = 20;
-const MAX_FIELDS_SHOWN = 3;
 
 const controlClass =
   'h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100';
-
-function stop(event: { stopPropagation: () => void }) {
-  event.stopPropagation();
-}
-
-function PageLink({ row }: { row: ActivityLog }) {
-  if (row.action === 'DELETE') return <span className="text-xs text-slate-400">Page removed</span>;
-  const className = 'text-xs font-medium text-slate-500 underline-offset-2 hover:text-[#4F39F6] hover:underline';
-  return row.entity_type === 'course' ? (
-    <Link to="/courses/$id" params={{ id: row.entity_id }} onClick={stop} className={className}>
-      View page
-    </Link>
-  ) : (
-    <Link to="/universities/$id" params={{ id: row.entity_id }} onClick={stop} className={className}>
-      View page
-    </Link>
-  );
-}
-
-function Description({ row, onOpen }: { row: ActivityLog; onOpen: (row: ActivityLog) => void }) {
-  const fields = changedFields(row);
-  const shown = fields.slice(0, MAX_FIELDS_SHOWN).map(fieldLabel);
-  const extra = fields.length - shown.length;
-
-  return (
-    <div className="min-w-64 max-w-[30rem]">
-      <p className="m-0 text-slate-600">
-        <span className="font-semibold text-slate-900">{row.target_name}</span> was {pastTense(row.action)}
-        {row.action === 'UPDATE' && shown.length > 0 ? (
-          <>
-            {' '}
-            — changed {shown.join(', ')}
-            {extra > 0 ? ` and ${extra} more` : ''}
-          </>
-        ) : null}
-        {row.entity_type === 'course' && row.university_name ? (
-          <span className="text-slate-400"> · {row.university_name}</span>
-        ) : null}
-      </p>
-      <p className="m-0 mt-1 flex items-center gap-3">
-        <PageLink row={row} />
-        <button
-          type="button"
-          onClick={(event) => {
-            stop(event);
-            onOpen(row);
-          }}
-          aria-label={`View details of log ${row.id}`}
-          className="cursor-pointer rounded text-xs font-medium text-[#4F39F6] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F39F6]/40"
-        >
-          View details
-        </button>
-      </p>
-    </div>
-  );
-}
 
 export function ActivityLogsPage() {
   const [page, setPage] = useState(1);
@@ -119,14 +60,8 @@ export function ActivityLogsPage() {
 
   const columns: DataTableColumn<ActivityLog>[] = [
     {
-      key: 'id',
-      header: 'ID',
-      className: 'w-20 tabular-nums text-slate-500',
-      cell: (row) => row.id,
-    },
-    {
       key: 'user',
-      header: 'User',
+      header: 'Executor',
       cell: (row) => {
         const name = row.actor_name || 'Unknown user';
         return (
@@ -148,20 +83,6 @@ export function ActivityLogsPage() {
       },
     },
     {
-      key: 'date',
-      header: 'Date',
-      cell: (row) => <span className="whitespace-nowrap text-slate-700">{formatDate(row.changed_at)}</span>,
-    },
-    {
-      key: 'time',
-      header: 'Time',
-      cell: (row) => (
-        <time dateTime={row.changed_at} className="whitespace-nowrap text-slate-700">
-          {formatClock(row.changed_at)}
-        </time>
-      ),
-    },
-    {
       key: 'action',
       header: 'Action',
       cell: (row) => (
@@ -171,9 +92,48 @@ export function ActivityLogsPage() {
       ),
     },
     {
-      key: 'description',
-      header: 'Description',
-      cell: (row) => <Description row={row} onOpen={setSelected} />,
+      key: 'target',
+      header: 'Target',
+      cell: (row) => (
+        <div className="min-w-40 max-w-56">
+          <p className="m-0 font-semibold text-slate-900">{entityLabel(row.entity_type)}</p>
+          <p className="m-0 truncate text-xs text-slate-500">{row.target_name}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'message',
+      header: 'Message',
+      cell: (row) => {
+        const s = describeLog(row);
+        return (
+          <p className="m-0 min-w-64 max-w-[32rem] text-slate-700">
+            <span className="font-semibold text-slate-900">{s.actor}</span>{' '}
+            <span className="text-[#4F39F6]">{s.verb}</span>{' '}
+            <span className="font-semibold text-slate-900">{s.object}</span>
+            {s.detail ? <span> — {s.detail}</span> : null}
+            {row.entity_type === 'course' && row.university_name ? (
+              <span className="text-slate-400"> · {row.university_name}</span>
+            ) : null}
+          </p>
+        );
+      },
+    },
+    {
+      key: 'time',
+      header: 'Time',
+      cell: (row) => (
+        <time dateTime={row.changed_at} className="block whitespace-nowrap text-slate-700">
+          {formatDate(row.changed_at)}
+          <span className="block text-xs text-slate-500">at {formatClock(row.changed_at)}</span>
+        </time>
+      ),
+    },
+    {
+      key: 'open',
+      header: '',
+      className: 'w-8',
+      cell: () => <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />,
     },
   ];
 
