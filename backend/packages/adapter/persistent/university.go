@@ -21,22 +21,6 @@ type UniversityRepository struct {
 
 func NewUniversityRepository(db *gorm.DB) *UniversityRepository { return &UniversityRepository{db: db} }
 
-func directoryVisible(db *gorm.DB) *gorm.DB { return db }
-
-// writableBy: published rows can be updated by an enterprise; drafts only by their creator.
-func writableBy(enterpriseID string) func(*gorm.DB) *gorm.DB {
-	if enterpriseID == "" {
-		return func(db *gorm.DB) *gorm.DB {
-			return db.Where("status = ?", string(models.StatusPublished))
-		}
-	}
-
-	return func(db *gorm.DB) *gorm.DB {
-		return db.Where("(status = ? OR created_by_enterprise_id = ?)",
-			string(models.StatusPublished), enterpriseID)
-	}
-}
-
 // translate turns database errors into domain errors.
 func translate(err error) error {
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -77,7 +61,6 @@ func (r *UniversityRepository) Create(ctx context.Context, u *models.University)
 func (r *UniversityRepository) GetByID(ctx context.Context, enterpriseID, id string) (*models.University, error) {
 	var m universityModel
 	err := r.db.WithContext(ctx).
-		Scopes(directoryVisible).
 		Where("university_id = ?", id).
 		Take(&m).Error
 	if err != nil {
@@ -89,18 +72,9 @@ func (r *UniversityRepository) GetByID(ctx context.Context, enterpriseID, id str
 
 func (r *UniversityRepository) GetBySlug(ctx context.Context, enterpriseID, slug string) (*models.University, error) {
 	var m universityModel
-	query := func() *gorm.DB {
-		return r.db.WithContext(ctx).Model(&universityModel{}).Scopes(directoryVisible).Where("slug = ?", slug)
-	}
-	var err error
-	if enterpriseID != "" {
-		err = query().Where("created_by_enterprise_id = ?", enterpriseID).Take(&m).Error
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			err = query().Order("created_by_enterprise_id ASC NULLS FIRST").Take(&m).Error
-		}
-	} else {
-		err = query().Order("created_by_enterprise_id ASC NULLS FIRST").Take(&m).Error
-	}
+	err := r.db.WithContext(ctx).
+		Where("slug = ?", slug).
+		Take(&m).Error
 
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		// not a current slug: try the alias table (old or merged slugs)
@@ -143,7 +117,7 @@ func (r *UniversityRepository) List(ctx context.Context, enterpriseID string, f 
 		size = 100
 	}
 
-	q := r.db.WithContext(ctx).Model(&universityModel{}).Scopes(directoryVisible)
+	q := r.db.WithContext(ctx).Model(&universityModel{})
 
 	if f.Search != "" {
 		q = q.Where("name ILIKE ?", "%"+f.Search+"%")
@@ -175,6 +149,15 @@ func (r *UniversityRepository) List(ctx context.Context, enterpriseID string, f 
 			q = q.Where("ownership_type ->> ? = ?", enterpriseID, f.OwnershipType)
 		}
 	}
+	if len(f.OwnerRegistryIDs) > 0 {
+		q = q.Where(offeredByEnterprisesSQL, f.OwnerRegistryIDs, f.OwnerRegistryIDs)
+	}
+	if len(f.ExcludeOwnerRegistryIDs) > 0 {
+		q = q.Where("NOT "+offeredByEnterprisesSQL, f.ExcludeOwnerRegistryIDs, f.ExcludeOwnerRegistryIDs)
+	}
+	if f.Agreement != "" {
+		q = q.Where("EXISTS (SELECT 1 FROM jsonb_each_text(agreement_type) a WHERE a.value = ?)", f.Agreement)
+	}
 
 	q = q.Session(&gorm.Session{}) // safe to reuse for both count and find
 
@@ -199,7 +182,6 @@ func (r *UniversityRepository) Update(ctx context.Context, enterpriseID string, 
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var cur universityModel
 		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Scopes(writableBy(enterpriseID)).
 			Where("university_id = ?", u.ID).
 			Take(&cur).Error
 		if err != nil {
@@ -268,3 +250,6 @@ func (r *UniversityRepository) MatchKeyExists(ctx context.Context, enterpriseID,
 		Where("match_key = ? AND created_by_enterprise_id = ?", matchKey, enterpriseID).Count(&n).Error
 	return n > 0, err
 }
+
+const offeredByEnterprisesSQL = `(COALESCE(created_by_enterprise_id IN (SELECT enterprise_id FROM enterprise WHERE god_registry_id IN ?), false)
+	OR jsonb_exists_any(agreement_details, ARRAY(SELECT enterprise_id FROM enterprise WHERE god_registry_id IN ?)))`

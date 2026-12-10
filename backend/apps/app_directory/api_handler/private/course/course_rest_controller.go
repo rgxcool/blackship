@@ -53,10 +53,15 @@ func (h *Controller) HandleDeleteCourse(ctx context.Context, in *common.RequestW
 	return common.OK(common.Empty{}), nil
 }
 
-func (h *Controller) HandleGetCourseByID(ctx context.Context, in *common.RequestWithIDPathOnly) (*common.Response[rest_mapper.CourseDetailResponse], error) {
+func (h *Controller) HandleGetCourseByID(ctx context.Context, in *rest_mapper.GetCourseByIDRequest) (*common.Response[rest_mapper.CourseDetailResponse], error) {
 	c, err := h.svc.Get(ctx, viewer(in.EnterpriseID), in.ID)
 	if err != nil {
 		return nil, err
+	}
+	if in.DetailsOfOwner && c.CreatedByEnterpriseID != "" && c.CreatedByEnterpriseID != in.EnterpriseID {
+		if owned, err := h.svc.Get(ctx, viewer(c.CreatedByEnterpriseID), in.ID); err == nil {
+			c = owned
+		}
 	}
 	return common.OK(rest_mapper.ToCourseDetailResponse(c)), nil
 }

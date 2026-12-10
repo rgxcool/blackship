@@ -107,13 +107,12 @@ func buildSearch(v models.Viewer, f models.CourseFilter) (string, []any, string,
 		return fmt.Sprintf("$%d", len(args))
 	}
 
-	// enterpriseKey is the placeholder holding the caller's enterprise ID. It is
-	// also reused to key the private tuition column when sorting.
+	// enterpriseKey is the placeholder holding the caller's enterprise ID, used
+	// to key the private tuition column when sorting. Drafts are visible to
+	// everyone, so there is intentionally no status filter here.
 	enterpriseKey := ""
-	if !v.IsPlatform {
-		p := add(v.EnterpriseID)
-		enterpriseKey = p
-		clauses = append(clauses, fmt.Sprintf("(c.status = 'PUBLISHED' OR c.created_by_enterprise_id = %s)", p))
+	if !v.IsPlatform && (f.Sort == models.SortTuitionLow || f.Sort == models.SortTuitionHigh) {
+		enterpriseKey = add(v.EnterpriseID)
 	}
 	if f.Query != "" {
 		p := add("%" + f.Query + "%")

@@ -35,7 +35,7 @@ type EnterpriseDetailsPayload struct {
 	CounsellingTerritories []string         `json:"counselling_territories,omitempty"`
 	Contacts               []map[string]any `json:"contacts,omitempty"`
 	Admission              map[string]any   `json:"admission,omitempty"`
-	Intakes                map[string]any   `json:"intakes,omitempty"`
+	Intakes                any              `json:"intakes,omitempty"`
 	Profile                map[string]any   `json:"profile,omitempty"`
 	Contract               map[string]any   `json:"contract,omitempty"`
 	Documents              map[string]any   `json:"documents,omitempty"`
@@ -84,20 +84,24 @@ type GetUniversityByIDRequest struct {
 
 type GetUniversityBySlugRequest struct {
 	common.EnterpriseHeader
-	Slug string `query:"slug" required:"true" minLength:"1" maxLength:"255" doc:"Old slugs still work"`
+	Slug           string `query:"slug" required:"true" minLength:"1" maxLength:"255" doc:"Old slugs still work"`
+	DetailsOfOwner bool   `query:"details_of_owner" doc:"Return the owner's details instead of the caller's"`
 }
 
 type FilterUniversityRequest struct {
 	common.EnterpriseHeader
-	Search         string `query:"search" maxLength:"255" doc:"Matches part of the name"`
-	CountryISO     string `query:"country_iso" maxLength:"3"`
-	EducationLevel string `query:"education_level"`
-	State          string `query:"state" doc:"Campus state"`
-	City           string `query:"city" doc:"Campus city"`
-	IsAsterconsult string `query:"is_asterconsult" enum:"true,false"`
-	OwnershipType  string `query:"ownership_type" enum:"dependent,direct"`
-	Page           int    `query:"page" default:"1" minimum:"1"`
-	PageSize       int    `query:"page_size" default:"20" minimum:"1" maximum:"100"`
+	Search                  string `query:"search" maxLength:"255" doc:"Matches part of the name"`
+	CountryISO              string `query:"country_iso" maxLength:"3"`
+	EducationLevel          string `query:"education_level"`
+	State                   string `query:"state" doc:"Campus state"`
+	City                    string `query:"city" doc:"Campus city"`
+	IsAsterconsult          string `query:"is_asterconsult" enum:"true,false"`
+	OwnershipType           string `query:"ownership_type" enum:"dependent,direct"`
+	Agreement               string `query:"agreement" enum:"direct,indirect" doc:"Only universities with this agreement type"`
+	ExcludeOwnerRegistryIDs string `query:"exclude_owner_registry_ids" doc:"Comma-separated GOD registry ids; drops universities owned by those enterprises"`
+	OwnerRegistryIDs        string `query:"owner_registry_ids" doc:"Comma-separated GOD registry ids; only universities owned by those enterprises"`
+	Page                    int    `query:"page" default:"1" minimum:"1"`
+	PageSize                int    `query:"page_size" default:"20" minimum:"1" maximum:"100"`
 }
 
 // UniversityResponse represents the complete university response.
@@ -155,14 +159,17 @@ type FilterUniversityResponse = common.PaginatedResult[UniversitySummaryResponse
 
 func (r *FilterUniversityRequest) ToInput() models.UniversityListFilter {
 	f := models.UniversityListFilter{
-		Search:         r.Search,
-		CountryISO:     r.CountryISO,
-		EducationLevel: r.EducationLevel,
-		State:          r.State,
-		City:           r.City,
-		OwnershipType:  r.OwnershipType,
-		Page:           r.Page,
-		PageSize:       r.PageSize,
+		Search:                  r.Search,
+		CountryISO:              r.CountryISO,
+		EducationLevel:          r.EducationLevel,
+		State:                   r.State,
+		City:                    r.City,
+		OwnershipType:           r.OwnershipType,
+		Agreement:               r.Agreement,
+		OwnerRegistryIDs:        splitCSV(r.OwnerRegistryIDs),
+		ExcludeOwnerRegistryIDs: splitCSV(r.ExcludeOwnerRegistryIDs),
+		Page:                    r.Page,
+		PageSize:                r.PageSize,
 	}
 
 	switch strings.ToLower(r.IsAsterconsult) {
@@ -287,13 +294,12 @@ func detailsToPayload(d models.EnterpriseDetails) EnterpriseDetailsPayload {
 	}
 }
 
-func detailsByEnterpriseToPayload(details map[string]models.EnterpriseDetails) map[string]EnterpriseDetailsPayload {
-	if len(details) == 0 {
-		return nil
+func splitCSV(v string) []string {
+	var out []string
+	for _, p := range strings.Split(v, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
 	}
-	payload := make(map[string]EnterpriseDetailsPayload, len(details))
-	for enterpriseID, item := range details {
-		payload[enterpriseID] = detailsToPayload(item)
-	}
-	return payload
+	return out
 }
