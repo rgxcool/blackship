@@ -1,4 +1,4 @@
-h1:PzlvgVTquabKDYX9BEeNGOevY/HJfKyWeQcqyy4aAaY=
+h1:WQuCL2tCUQGcm0O8SfrQLMlI1ferFs3x8GV6IBq2Ibw=
 001_initial.sql h1:eVqMwXKYTNVOqY/qj49GDOjy20G4pEGmyRj2zKmHLV0=
 20261125094435_create_country.sql h1:vzShdWp/FOz5KbPwHgoIdaiPyl+IJnzoIc4JCtW9AmQ=
 20261126083910_create_enterprise.sql h1:qFA0qM6qgGBGf1rzO5up8DFN9+mTOJYsMaEJ4OQq/bA=
@@ -11,3 +11,4 @@ h1:PzlvgVTquabKDYX9BEeNGOevY/HJfKyWeQcqyy4aAaY=
 20261208000000_add_directory_log.sql h1:ZoO1cqmq8RiNJVqk1L/qFbidN4JYX2TWklUHc3/LiPg=
 20261208120000_add_app_log.sql h1:ODUnUeKGY8JZt6O6RBxvBXiDIffR7gWJd9zevlByWwI=
 20261210120000_add_directory_log_actor_user_name.sql h1:/sDm6CVFfPppWBuVRybGPSp+Tcllxm+1Vw9ALdXrN0Y=
+20261211000000_asterconsult_owner_and_actor_profile.sql h1:ut/XOItT5G4M03bvdLbdzrPy23Y5Wgg9VRceCoZ6e64=

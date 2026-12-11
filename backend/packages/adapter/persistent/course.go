@@ -133,7 +133,7 @@ func buildSearch(v models.Viewer, f models.CourseFilter) (string, []any, string,
 			"(c.created_by_enterprise_id IS NULL AND " + metadataPartnerSQL + " ILIKE " + p + ")",
 		}
 		if matchesAsterconsult(f.PartnerSearch) {
-			matches = append(matches, "c.is_asterconsult")
+			matches = append(matches, "(c.is_asterconsult AND c.created_by_enterprise_id IS NULL)")
 		}
 		clauses = append(clauses, "("+strings.Join(matches, " OR ")+")")
 	}
@@ -240,6 +240,10 @@ func buildSearch(v models.Viewer, f models.CourseFilter) (string, []any, string,
 		vp := add(f.MaximumScholarship)
 		clauses = append(clauses, fmt.Sprintf("(c.scholarship -> %s ->> '%s')::numeric <= %s", kp, scholarshipField, vp))
 	}
+	if f.IsAsterconsult != nil {
+		p := add(*f.IsAsterconsult)
+		clauses = append(clauses, "c.is_asterconsult = "+p)
+	}
 	if f.Verified {
 		clauses = append(clauses, "c.is_verified = true")
 	}
@@ -333,7 +337,7 @@ const courseListColumns = `, u.name, u.country_iso,
 				AND eu.created_by_enterprise_name <> ''
 			ORDER BY eu.university_id LIMIT 1),
 		CASE
-			WHEN c.is_asterconsult THEN 'Asterconsult'
+			WHEN c.is_asterconsult AND c.created_by_enterprise_id IS NULL THEN 'Asterconsult'
 			WHEN c.created_by_enterprise_id IS NULL THEN ` + metadataPartnerSQL + `
 			ELSE u.created_by_enterprise_name
 		END)`
@@ -489,6 +493,8 @@ func (r *CourseRepository) Insert(ctx context.Context, c *models.Course, slug st
 }
 
 func (r *CourseRepository) Update(ctx context.Context, v models.Viewer, c *models.Course) error {
+	// every update marks the course; the owner is kept
+	c.IsAsterconsult = true
 	vals := updateValues(c)
 	ph := make([]string, len(vals))
 	for i := range vals {
@@ -541,7 +547,7 @@ func (r *CourseRepository) Publish(ctx context.Context, v models.Viewer, id stri
 }
 
 func (r *CourseRepository) SoftDelete(ctx context.Context, v models.Viewer, id string) error {
-	sql := "UPDATE course SET deleted_at = now(), updated_version = updated_version + 1, updated_at = now() " +
+	sql := "UPDATE course SET deleted_at = now(), is_asterconsult = true, updated_version = updated_version + 1, updated_at = now() " +
 		"WHERE course_id = $1 AND created_by_enterprise_id = $2 AND deleted_at IS NULL"
 	return r.execAndLog(ctx, v, id, actionDelete, sql, id, v.EnterpriseID)
 }

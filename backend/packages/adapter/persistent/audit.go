@@ -38,10 +38,11 @@ WITH cur AS (
     FROM cur
 )
 INSERT INTO directory_log (entity_type, entity_id, university_id, action, version,
-    owner_enterprise_id, actor_enterprise_id, actor_enterprise_name, actor_is_platform, actor_user_name, changes)
+    owner_enterprise_id, actor_enterprise_id, actor_enterprise_name, actor_is_platform, actor_user_name, actor_email, actor_avatar, changes)
 SELECT '%[1]s', $1, n->>'university_id', $2::text, (n->>'updated_version')::bigint,
     n->>'created_by_enterprise_id', nullif($4::text, ''),
-    (SELECT name FROM enterprise WHERE enterprise_id = $4::text), $5::boolean, nullif($6::text, ''), diff
+    (SELECT name FROM enterprise WHERE enterprise_id = $4::text), $5::boolean, nullif($6::text, ''),
+    nullif($7::text, ''), nullif($8::text, ''), diff
 FROM d
 WHERE $2::text <> 'UPDATE' OR diff <> '{}'`, table)
 }
@@ -60,7 +61,9 @@ func gormSnapshot(tx *gorm.DB, table, id string) (*string, error) {
 }
 
 func gormLog(tx *gorm.DB, table, id, action string, old *string, actor string, platform bool) error {
-	_, err := tx.Statement.ConnPool.ExecContext(tx.Statement.Context, logSQL(table), id, action, old, actor, platform, models.ActorName(tx.Statement.Context))
+	who := models.ActorFrom(tx.Statement.Context)
+	_, err := tx.Statement.ConnPool.ExecContext(tx.Statement.Context, logSQL(table), id, action, old, actor, platform,
+		who.Name, who.Email, who.Avatar)
 	return err
 }
 
@@ -78,6 +81,7 @@ func pgxSnapshot(ctx context.Context, tx pgx.Tx, table, id string) (*string, err
 }
 
 func pgxLog(ctx context.Context, tx pgx.Tx, table, id, action string, old *string, actor string, platform bool) error {
-	_, err := tx.Exec(ctx, logSQL(table), id, action, old, actor, platform, models.ActorName(ctx))
+	who := models.ActorFrom(ctx)
+	_, err := tx.Exec(ctx, logSQL(table), id, action, old, actor, platform, who.Name, who.Email, who.Avatar)
 	return err
 }

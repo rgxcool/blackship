@@ -52,6 +52,8 @@ type CourseFilter struct {
 	MinimumScholarship string
 	MaximumScholarship string
 
+	IsAsterconsult *bool // nil means no filter
+
 	Verified        bool
 	InterviewNeeded bool
 

@@ -2,13 +2,23 @@ package models
 
 import "context"
 
-type actorNameKey struct{}
-
-func WithActorName(ctx context.Context, name string) context.Context {
-	return context.WithValue(ctx, actorNameKey{}, name)
+// Actor is the signed-in person, taken from the verified Casdoor token.
+type Actor struct {
+	Name   string
+	Email  string
+	Avatar string
 }
 
-func ActorName(ctx context.Context) string {
-	name, _ := ctx.Value(actorNameKey{}).(string)
-	return name
+type actorKey struct{}
+
+func WithActor(ctx context.Context, actor Actor) context.Context {
+	return context.WithValue(ctx, actorKey{}, actor)
 }
+
+// ActorFrom returns the zero Actor when the request has no signed-in person.
+func ActorFrom(ctx context.Context) Actor {
+	actor, _ := ctx.Value(actorKey{}).(Actor)
+	return actor
+}
+
+func ActorName(ctx context.Context) string { return ActorFrom(ctx).Name }

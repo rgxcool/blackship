@@ -46,7 +46,11 @@ func Handler(client *casdoorsdk.Client, group string, mux *http.ServeMux, crm *C
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
-			r = r.WithContext(models.WithActorName(r.Context(), actorName(claims)))
+			r = r.WithContext(models.WithActor(r.Context(), models.Actor{
+				Name:   actorName(claims),
+				Email:  strings.TrimSpace(claims.Email),
+				Avatar: strings.TrimSpace(claims.Avatar),
+			}))
 		}
 		mux.ServeHTTP(w, r)
 	})

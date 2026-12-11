@@ -40,7 +40,10 @@ type ActivityLogItem struct {
 	ActorEnterpriseID string          `json:"actor_enterprise_id,omitempty"`
 	ActorName         string          `json:"actor_name"`
 	ActorIsPlatform   bool            `json:"actor_is_platform"`
+	ActorEmail        string          `json:"actor_email,omitempty"`
+	ActorAvatar       string          `json:"actor_avatar,omitempty"`
 	TargetName        string          `json:"target_name"`
+	PartnerName       string          `json:"partner_name,omitempty"`
 	UniversityID      string          `json:"university_id"`
 	UniversityName    string          `json:"university_name,omitempty"`
 	Message           string          `json:"message"`
@@ -68,7 +71,10 @@ func ToActivityLogListResponse(entries []models.ActivityLog, total int64, page, 
 			ActorEnterpriseID: entry.ActorEnterpriseID,
 			ActorName:         entry.ActorName,
 			ActorIsPlatform:   entry.ActorIsPlatform,
+			ActorEmail:        entry.ActorEmail,
+			ActorAvatar:       entry.ActorAvatar,
 			TargetName:        entry.TargetName,
+			PartnerName:       entry.PartnerName,
 			UniversityID:      entry.UniversityID,
 			UniversityName:    entry.UniversityName,
 			Message:           activityLogMessage(entry),

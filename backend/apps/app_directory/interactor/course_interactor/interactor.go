@@ -152,8 +152,10 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*models.C
 		return nil, err
 	}
 
-	// Validate is_asterconsult / created_by_enterprise_id relationship is maintained
-	if cur.IsAsterconsult != in.Viewer.IsPlatform {
+	// Courses without an owning enterprise belong to the platform. The
+	// is_asterconsult flag is not used here: it is also set on enterprise courses
+	// once they have been updated.
+	if (cur.CreatedByEnterpriseID == "") != in.Viewer.IsPlatform {
 		return nil, domainerror.ErrCourseForbidden
 	}
 

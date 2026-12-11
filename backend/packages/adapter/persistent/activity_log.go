@@ -30,16 +30,16 @@ func (r *ActivityLogRepository) List(ctx context.Context, filter models.Activity
 	offsetPlaceholder := len(args)
 	query := `SELECT l.log_id, l.entity_type, l.entity_id, l.action,
        COALESCE(l.actor_enterprise_id, ''),
-       COALESCE(NULLIF(l.actor_user_name, ''), NULLIF(l.actor_enterprise_name, ''),
-           CASE WHEN l.actor_is_platform THEN 'Asterconsult'
-                ELSE COALESCE(NULLIF(l.actor_enterprise_id, ''), 'Unknown user') END),
-       l.actor_is_platform,
+       COALESCE(NULLIF(l.actor_user_name, ''), 'Unknown user'),
+       l.actor_is_platform, COALESCE(l.actor_email, ''), COALESCE(l.actor_avatar, ''),
        COALESCE(NULLIF(eu.name, ''), NULLIF(c.course_name, ''), l.entity_id),
+       COALESCE(pe.name, CASE WHEN l.owner_enterprise_id IS NULL THEN 'Asterconsult' ELSE '' END),
        l.university_id, COALESCE(u.name, ''), l.changes, l.changed_at
 FROM directory_log l
 LEFT JOIN university u ON u.university_id = l.university_id
 LEFT JOIN university eu ON l.entity_type = 'university' AND eu.university_id = l.entity_id
-LEFT JOIN course c ON l.entity_type = 'course' AND c.course_id = l.entity_id` + where +
+LEFT JOIN course c ON l.entity_type = 'course' AND c.course_id = l.entity_id
+LEFT JOIN enterprise pe ON pe.enterprise_id = l.owner_enterprise_id` + where +
 		fmt.Sprintf(" ORDER BY l.changed_at DESC, l.log_id DESC LIMIT $%d OFFSET $%d", limitPlaceholder, offsetPlaceholder)
 
 	rows, err := r.pool.Query(ctx, query, args...)
@@ -59,7 +59,10 @@ LEFT JOIN course c ON l.entity_type = 'course' AND c.course_id = l.entity_id` + 
 			&item.ActorEnterpriseID,
 			&item.ActorName,
 			&item.ActorIsPlatform,
+			&item.ActorEmail,
+			&item.ActorAvatar,
 			&item.TargetName,
+			&item.PartnerName,
 			&item.UniversityID,
 			&item.UniversityName,
 			&item.Changes,
@@ -90,7 +93,7 @@ func activityLogWhere(filter models.ActivityLogFilter) (string, []any) {
 		args = append(args, enterprise)
 		placeholder := len(args)
 		conditions = append(conditions, fmt.Sprintf(
-			"(strpos(lower(COALESCE(l.actor_user_name, '')), lower($%[1]d)) > 0 OR strpos(lower(COALESCE(l.actor_enterprise_name, '')), lower($%[1]d)) > 0 OR strpos(lower(COALESCE(l.actor_enterprise_id, '')), lower($%[1]d)) > 0)",
+			"(strpos(lower(COALESCE(l.actor_user_name, '')), lower($%[1]d)) > 0 OR strpos(lower(COALESCE(l.actor_enterprise_name, '')), lower($%[1]d)) > 0 OR strpos(lower(COALESCE(l.actor_email, '')), lower($%[1]d)) > 0 OR strpos(lower(COALESCE(l.actor_enterprise_id, '')), lower($%[1]d)) > 0)",
 			placeholder,
 		))
 	}

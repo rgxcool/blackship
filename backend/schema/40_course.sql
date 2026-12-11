@@ -58,8 +58,7 @@ CREATE TABLE course (
     updated_version            bigint NOT NULL DEFAULT 1,
     deleted_at                 timestamptz,
     CONSTRAINT course_owner_check CHECK (
-        (is_asterconsult AND created_by_enterprise_id IS NULL)
-        OR (NOT is_asterconsult AND created_by_enterprise_id IS NOT NULL)
+        is_asterconsult OR created_by_enterprise_id IS NOT NULL
     )
 );
 

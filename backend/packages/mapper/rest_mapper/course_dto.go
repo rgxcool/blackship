@@ -11,9 +11,10 @@ import (
 
 // ListCoursesBody carries the fields used to filter courses.
 type ListCoursesBody struct {
-	Query         string `json:"query,omitempty" maxLength:"255" doc:"Free-text search over course name and code"`
-	Keyword       string `json:"keyword,omitempty" maxLength:"255" doc:"Search over title, code, ID and university country"`
-	PartnerSearch string `json:"partner_search,omitempty" maxLength:"255" doc:"Partial partner name or partner ID"`
+	Query          string `json:"query,omitempty" maxLength:"255" doc:"Free-text search over course name and code"`
+	Keyword        string `json:"keyword,omitempty" maxLength:"255" doc:"Search over title, code, ID and university country"`
+	PartnerSearch  string `json:"partner_search,omitempty" maxLength:"255" doc:"Partial partner name or partner ID"`
+	IsAsterconsult *bool  `json:"is_asterconsult,omitempty" doc:"Only courses with this is_asterconsult value"`
 
 	Sort string `json:"sort,omitempty" enum:"relevance,tuition-low,tuition-high" doc:"Result ordering"`
 
@@ -284,6 +285,8 @@ func (b ListCoursesBody) ToFilter() models.CourseFilter {
 		Query:         b.Query,
 		Keyword:       strings.TrimSpace(b.Keyword),
 		PartnerSearch: strings.TrimSpace(b.PartnerSearch),
+
+		IsAsterconsult: b.IsAsterconsult,
 
 		Sort:       b.Sort,
 		Country:    strings.ToUpper(strings.TrimSpace(b.Country)),

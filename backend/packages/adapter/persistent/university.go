@@ -137,7 +137,7 @@ func (r *UniversityRepository) List(ctx context.Context, enterpriseID string, f 
 	if f.Partner != "" {
 		cond := "created_by_enterprise_name ILIKE ?"
 		if matchesAsterconsult(f.Partner) {
-			cond += " OR is_asterconsult"
+			cond += " OR (is_asterconsult AND COALESCE(created_by_enterprise_id, '') = '')"
 		}
 		q = q.Where("("+cond+")", likePattern(f.Partner))
 	}
@@ -217,7 +217,7 @@ func (r *UniversityRepository) Partners(ctx context.Context) ([]string, error) {
 	}
 	var n int64
 	if err := r.db.WithContext(ctx).Model(&universityModel{}).
-		Where("is_asterconsult").Limit(1).Count(&n).Error; err != nil {
+		Where("is_asterconsult AND COALESCE(created_by_enterprise_id, '') = ''").Limit(1).Count(&n).Error; err != nil {
 		return nil, err
 	}
 	if n > 0 && !slices.Contains(names, "Asterconsult") {
@@ -284,6 +284,9 @@ func (r *UniversityRepository) Update(ctx context.Context, enterpriseID string, 
 			return err
 		}
 
+		// every update marks the university; the owner is kept
+		u.IsAsterconsult = true
+
 		// merge: other enterprises' keys in the private maps stay untouched
 		m := toModel(u, cur, enterpriseID)
 		if err := tx.Save(&m).Error; err != nil {
@@ -307,6 +310,7 @@ func (r *UniversityRepository) Delete(ctx context.Context, enterpriseID, id stri
 			Where("university_id = ? AND created_by_enterprise_id = ?", id, enterpriseID).
 			Updates(map[string]any{
 				"deleted_at":      time.Now(),
+				"is_asterconsult": true,
 				"updated_version": gorm.Expr("updated_version + 1"),
 			})
 		if res.Error != nil {
