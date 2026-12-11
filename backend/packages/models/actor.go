@@ -7,6 +7,8 @@ type Actor struct {
 	Name   string
 	Email  string
 	Avatar string
+	// IsAdmin is true for users who passed the admin group check.
+	IsAdmin bool
 }
 
 type actorKey struct{}

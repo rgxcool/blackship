@@ -62,6 +62,9 @@ func gormSnapshot(tx *gorm.DB, table, id string) (*string, error) {
 
 func gormLog(tx *gorm.DB, table, id, action string, old *string, actor string, platform bool) error {
 	who := models.ActorFrom(tx.Statement.Context)
+	if who.IsAdmin {
+		actor, platform = "", true
+	}
 	_, err := tx.Statement.ConnPool.ExecContext(tx.Statement.Context, logSQL(table), id, action, old, actor, platform,
 		who.Name, who.Email, who.Avatar)
 	return err
@@ -82,6 +85,9 @@ func pgxSnapshot(ctx context.Context, tx pgx.Tx, table, id string) (*string, err
 
 func pgxLog(ctx context.Context, tx pgx.Tx, table, id, action string, old *string, actor string, platform bool) error {
 	who := models.ActorFrom(ctx)
+	if who.IsAdmin {
+		actor, platform = "", true
+	}
 	_, err := tx.Exec(ctx, logSQL(table), id, action, old, actor, platform, who.Name, who.Email, who.Avatar)
 	return err
 }

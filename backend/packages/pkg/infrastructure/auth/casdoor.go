@@ -47,9 +47,10 @@ func Handler(client *casdoorsdk.Client, group string, mux *http.ServeMux, crm *C
 				return
 			}
 			r = r.WithContext(models.WithActor(r.Context(), models.Actor{
-				Name:   actorName(claims),
-				Email:  strings.TrimSpace(claims.Email),
-				Avatar: strings.TrimSpace(claims.Avatar),
+				Name:    actorName(claims),
+				Email:   strings.TrimSpace(claims.Email),
+				Avatar:  strings.TrimSpace(claims.Avatar),
+				IsAdmin: true,
 			}))
 		}
 		mux.ServeHTTP(w, r)
