@@ -11,6 +11,9 @@ export const drawerLinkClass = {
 
 export type RecordHighlight = { label: string; value: ReactNode };
 
+/** An extra tab beside Simple view and JSON view, e.g. "Update". */
+export type RecordExtraView = { key: string; label: string; content: ReactNode };
+
 type RecordDrawerProps = {
   open: boolean;
   onClose: () => void;
@@ -27,6 +30,8 @@ type RecordDrawerProps = {
   onPrevious?: () => void;
   onNext?: () => void;
   footer?: ReactNode;
+  /** Extra tabs shown once the full record has loaded. */
+  extraViews?: RecordExtraView[];
 };
 
 /**
@@ -47,8 +52,11 @@ export function RecordDrawer({
   onPrevious,
   onNext,
   footer,
+  extraViews = [],
 }: RecordDrawerProps) {
-  const [view, setView] = useState<'simple' | 'json'>('simple');
+  const [view, setView] = useState('simple');
+  const tabs = [{ key: 'simple', label: 'Simple view' }, { key: 'json', label: 'JSON view' }, ...extraViews];
+  const extra = extraViews.find((item) => item.key === view);
 
   return (
     <Drawer
@@ -90,22 +98,24 @@ export function RecordDrawer({
         ) : record !== undefined ? (
           <>
             <div className="inline-flex self-start rounded-lg bg-slate-100 p-1" role="tablist" aria-label="Details view">
-              {(['simple', 'json'] as const).map((option) => (
+              {tabs.map((option) => (
                 <button
-                  key={option}
+                  key={option.key}
                   type="button"
                   role="tab"
-                  aria-selected={view === option}
-                  onClick={() => setView(option)}
+                  aria-selected={view === option.key}
+                  onClick={() => setView(option.key)}
                   className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                    view === option ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                    view === option.key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
-                  {option === 'simple' ? 'Simple view' : 'JSON view'}
+                  {option.label}
                 </button>
               ))}
             </div>
-            {view === 'simple' ? (
+            {extra ? (
+              extra.content
+            ) : view === 'simple' ? (
               <RecordFields record={record} columns={1} />
             ) : (
               <pre className="m-0 max-h-[70vh] overflow-auto rounded-xl bg-slate-950 p-4 text-xs leading-6 text-slate-100">

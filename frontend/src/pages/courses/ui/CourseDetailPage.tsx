@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import {
@@ -9,6 +9,7 @@ import {
   statusVariant,
 } from '@/shared/api';
 import { Badge, RecordViewer } from '@/shared/ui';
+import { CourseDelete, CourseUpdate } from '@/pages/courses/ui/CourseEditors';
 
 type CourseDetailPageProps = { id: string };
 
@@ -26,6 +27,7 @@ export function CourseDetailPage({ id }: CourseDetailPageProps) {
     enabled: Boolean(id),
   });
   const course = courseQuery.data;
+  const navigate = useNavigate();
   const universityId = course?.university?.id ?? course?.university_id;
   const universityQuery = useQuery({
     queryKey: ['management-course-university', universityId],
@@ -36,7 +38,7 @@ export function CourseDetailPage({ id }: CourseDetailPageProps) {
   const university = universityQuery.data;
   const countryLabel = university?.country_name || university?.country_iso;
   const partner = course
-    ? (course.is_asterconsult
+    ? (course.is_asterconsult && !course.created_by_enterprise_id
       ? 'Asterconsult'
       : (university && university.created_by_enterprise_id === course.created_by_enterprise_id
         ? university.created_by_enterprise_name ?? ''
@@ -100,7 +102,7 @@ export function CourseDetailPage({ id }: CourseDetailPageProps) {
                     <dl className="mb-0 mt-3 grid gap-3 sm:grid-cols-4">
                       <div><dt className="text-xs text-slate-500">University</dt><dd className="m-0 mt-1 text-sm font-medium text-slate-800">{university.name}</dd></div>
                       <div><dt className="text-xs text-slate-500">Country</dt><dd className="m-0 mt-1 text-sm font-medium text-slate-800">{countryLabel || '—'}</dd></div>
-                      <div><dt className="text-xs text-slate-500">Partner</dt><dd className="m-0 mt-1 text-sm font-medium text-slate-800">{university.created_by_enterprise_name || (university.is_asterconsult ? 'Asterconsult' : partner) || '—'}</dd></div>
+                      <div><dt className="text-xs text-slate-500">Partner</dt><dd className="m-0 mt-1 text-sm font-medium text-slate-800">{university.created_by_enterprise_name || (university.is_asterconsult && !university.created_by_enterprise_id ? 'Asterconsult' : partner) || '—'}</dd></div>
                       <div><dt className="text-xs text-slate-500">Enterprise ID</dt><dd className="m-0 mt-1 break-all font-mono text-xs text-slate-700">{university.created_by_enterprise_id || '—'}</dd></div>
                     </dl>
                   ) : (
@@ -109,6 +111,17 @@ export function CourseDetailPage({ id }: CourseDetailPageProps) {
                 </section>
               )}
             />
+
+            <section className="grid items-start gap-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:grid-cols-2" aria-label="Manage course">
+              <div className="min-w-0">
+                <h2 className="m-0 mb-3 text-sm font-semibold text-slate-900">Update course</h2>
+                <CourseUpdate course={course} />
+              </div>
+              <div className="min-w-0">
+                <h2 className="m-0 mb-3 text-sm font-semibold text-slate-900">Delete course</h2>
+                <CourseDelete course={course} onDeleted={() => void navigate({ to: '/courses' })} />
+              </div>
+            </section>
           </>
         )}
       </div>

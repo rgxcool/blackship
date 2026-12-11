@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, GraduationCap, SearchX } from "lucide-react";
+import { ArrowUpRight, Filter, GraduationCap, SearchX } from "lucide-react";
 import {
   fetchUniversityById,
   fetchUniversityPage,
@@ -15,11 +15,13 @@ import {
   Button,
   Combobox,
   DataTable,
+  DirectoryFilterBar,
   RecordDrawer,
   SearchBar,
   drawerLinkClass,
   type DataTableColumn,
 } from "@/shared/ui";
+import { UniversityDelete, UniversityUpdate } from "@/pages/universities/ui/UniversityEditors";
 import { useDebouncedValue, useFilteredPage } from "@/shared/lib";
 
 const PAGE_SIZE = 8;
@@ -36,13 +38,14 @@ function partnerName(university: UniversitySummary): string {
 export function UniversitiesPage() {
   const [query, setQuery] = useState("");
   const [partnerQuery, setPartnerQuery] = useState("");
+  const [asterconsultOnly, setAsterconsultOnly] = useState(false);
   const [selected, setSelected] = useState<UniversitySummary | null>(null);
   // Search and partner filtering run in the API, so wait for typing to pause
   // instead of sending a request on every keystroke.
   const search = useDebouncedValue(query.trim());
   const partner = useDebouncedValue(partnerQuery.trim());
   const [page, setPage] = useFilteredPage(
-    `${search.toLocaleLowerCase()}\u0000${partner.toLocaleLowerCase()}`,
+    `${search.toLocaleLowerCase()}\u0000${partner.toLocaleLowerCase()}\u0000${asterconsultOnly}`,
   );
 
   // Only the visible page is requested; nothing beyond it is downloaded.
@@ -52,10 +55,17 @@ export function UniversitiesPage() {
       page,
       search.toLocaleLowerCase(),
       partner.toLocaleLowerCase(),
+      asterconsultOnly,
     ],
     queryFn: ({ signal }) =>
       fetchUniversityPage(
-        { page, pageSize: PAGE_SIZE, q: search, partner },
+        {
+          page,
+          pageSize: PAGE_SIZE,
+          q: search,
+          partner,
+          isAsterconsult: asterconsultOnly || undefined,
+        },
         signal,
       ),
     placeholderData: keepPreviousData,
@@ -91,6 +101,13 @@ export function UniversitiesPage() {
     universitiesQuery.error instanceof Error
       ? universitiesQuery.error.message
       : "The university list could not be loaded.";
+  const hasActiveFilters = Boolean(query.trim() || partnerQuery.trim() || asterconsultOnly);
+
+  const clearAllFilters = () => {
+    setQuery("");
+    setPartnerQuery("");
+    setAsterconsultOnly(false);
+  };
 
   const columns: DataTableColumn<UniversitySummary>[] = [
     {
@@ -222,20 +239,47 @@ export function UniversitiesPage() {
           placeholder="Search by university, slug, country, or partner name"
           clearLabel="Clear university search"
         />
-        <div
-          className="max-w-md text-xs font-medium text-slate-600"
-          onFocus={() => setPartnerFocused(true)}
+        <DirectoryFilterBar
+          ariaLabel="University partner filters"
+          actions={
+            <>
+              <Button
+                variant={asterconsultOnly ? "primary" : "outline"}
+                size="sm"
+                aria-pressed={asterconsultOnly}
+                leftIcon={<Filter className="h-3.5 w-3.5" />}
+                onClick={() => setAsterconsultOnly((value) => !value)}
+              >
+                is_asterconsult only
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!hasActiveFilters}
+                onClick={clearAllFilters}
+              >
+                Clear filters
+              </Button>
+            </>
+          }
         >
-          <label htmlFor="university-partner-filter">Filter by partner</label>
-          <Combobox
-            id="university-partner-filter"
-            value={partnerQuery}
-            options={partnerOptions}
-            placeholder="Enter a partner name"
-            clearLabel="Clear partner filter"
-            onChange={setPartnerQuery}
-          />
-        </div>
+          <div className="grid min-w-0 gap-4">
+            <div
+              className="block text-xs font-medium text-slate-600"
+              onFocus={() => setPartnerFocused(true)}
+            >
+              <label htmlFor="university-partner-filter">Filter by partner</label>
+              <Combobox
+                id="university-partner-filter"
+                value={partnerQuery}
+                options={partnerOptions}
+                placeholder="Enter a partner name"
+                clearLabel="Clear partner filter"
+                onChange={setPartnerQuery}
+              />
+            </div>
+          </div>
+        </DirectoryFilterBar>
 
         {universitiesQuery.isPending ? (
           <div
@@ -270,7 +314,7 @@ export function UniversitiesPage() {
               No universities found
             </h2>
             <p className="m-0 text-sm text-slate-500">
-              Try another name, slug, country, or partner.
+              Try another name, slug, country, or partner, or turn off the filter.
             </p>
           </div>
         ) : (
@@ -342,6 +386,27 @@ export function UniversitiesPage() {
             : []
         }
         record={recordQuery.data}
+        extraViews={
+          recordQuery.data
+            ? [
+                {
+                  key: "update",
+                  label: "Update",
+                  content: <UniversityUpdate university={recordQuery.data} />,
+                },
+                {
+                  key: "delete",
+                  label: "Delete",
+                  content: (
+                    <UniversityDelete
+                      university={recordQuery.data}
+                      onDeleted={() => setSelected(null)}
+                    />
+                  ),
+                },
+              ]
+            : []
+        }
         isLoading={recordQuery.isPending && selected !== null}
         error={
           recordQuery.isError

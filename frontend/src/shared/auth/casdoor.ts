@@ -33,7 +33,8 @@ const sdk = hasCasdoorConfig ? new Sdk(casdoorConfig) : null;
 function parseJwt(token: string): Record<string, unknown> | null {
   try {
     const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(atob(payload)) as Record<string, unknown>;
+    const bytes = Uint8Array.from(atob(payload), (char) => char.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
   } catch {
     return null;
   }

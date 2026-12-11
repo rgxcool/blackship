@@ -5,6 +5,31 @@ import { unwrapEnvelopeResponse } from '@/shared/api/envelope';
 const BASE_URL = import.meta.env.VITE_API_URL ?? '';
 const ENTERPRISE_ID = import.meta.env.VITE_ENTERPRISE_ID?.trim();
 
+/** Use the record owner for mutations, with the configured enterprise as fallback. */
+export function requiredEnterpriseHeaders(recordEnterpriseID?: string): Record<string, string> {
+  const enterpriseID = recordEnterpriseID?.trim() || ENTERPRISE_ID;
+  if (!enterpriseID) {
+    throw new Error('VITE_ENTERPRISE_ID must be configured for directory updates and deletes.');
+  }
+  if (enterpriseID.length > 16) {
+    throw new Error('VITE_ENTERPRISE_ID must be 16 characters or fewer.');
+  }
+  return { 'X-Enterprise-ID': enterpriseID };
+}
+
+/** A failed request, with the status and body so callers can show them. */
+export class ApiRequestError extends Error {
+  readonly status: number;
+  readonly body: unknown;
+
+  constructor(message: string, status: number, body: unknown) {
+    super(message);
+    this.name = 'ApiRequestError';
+    this.status = status;
+    this.body = body;
+  }
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   if (ENTERPRISE_ID && ENTERPRISE_ID.length > 16) {
     throw new Error('VITE_ENTERPRISE_ID must be 16 characters or fewer.');
@@ -22,8 +47,10 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   if (!res.ok) {
     const responseText = await res.text();
     let detail = responseText.trim();
+    let body: unknown = detail;
     try {
       const payload: unknown = JSON.parse(responseText);
+      body = payload;
       if (payload && typeof payload === 'object') {
         const error = payload as { detail?: unknown; message?: unknown; errors?: unknown; details?: unknown };
         const messages = [error.detail, error.message]
@@ -41,7 +68,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     } catch {
       // Keep the response text when the server does not return JSON.
     }
-    throw new Error(`Request failed: ${res.status}${detail ? ` — ${detail}` : ''}`);
+    throw new ApiRequestError(`Request failed: ${res.status}${detail ? ` — ${detail}` : ''}`, res.status, body);
   }
   return res.json() as Promise<T>;
 }

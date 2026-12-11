@@ -29,14 +29,19 @@ export interface UniversityPage {
 
 /** One server-side page of universities. Search and partner filters run in the API. */
 export async function fetchUniversityPage(
-  options: { page: number; pageSize: number; q?: string; search?: string; partner?: string },
+  options: { page: number; pageSize: number; q?: string; search?: string; partner?: string; isAsterconsult?: boolean },
   signal?: AbortSignal,
 ): Promise<UniversityPage> {
   const { data } = await filterUniversities({
     client: universityClient,
     headers: universityRequestHeaders(),
     query: toUniversityFilterQuery(
-      { q: options.q, search: options.search, partner: options.partner },
+      {
+        q: options.q,
+        search: options.search,
+        partner: options.partner,
+        isAsterconsult: options.isAsterconsult,
+      },
       options.page,
       options.pageSize,
     ),

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { ArrowUpRight } from 'lucide-react';
 import type { ActivityLog } from '@/shared/api';
-import { Badge, Drawer, DrawerNav, drawerLinkClass } from '@/shared/ui';
+import { ActorChip, Badge, Drawer, DrawerNav, drawerLinkClass } from '@/shared/ui';
 import {
   actionLabel,
   actionVariant,
@@ -94,7 +94,7 @@ function Changes({ log }: { log: ActivityLog }) {
 
 function Meta({ log }: { log: ActivityLog }) {
   const rows: { label: string; value: ReactNode }[] = [
-    { label: 'Performed by', value: log.actor_name || 'Unknown user' },
+    { label: 'Performed by', value: <ActorChip name={log.actor_name} email={log.actor_email} avatar={log.actor_avatar} /> },
     { label: 'Account', value: log.actor_enterprise_id || (log.actor_is_platform ? 'Platform' : '—') },
     { label: 'When', value: <time dateTime={log.changed_at}>{formatFull(log.changed_at)}</time> },
     { label: 'Section', value: `${entityLabel(log.entity_type)} directory` },

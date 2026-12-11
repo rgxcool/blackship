@@ -57,16 +57,6 @@ export function changedFields(log: ActivityLog): string[] {
   return Object.keys(log.changes ?? {}).sort();
 }
 
-export function initials(name: string): string {
-  const letters = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('');
-  return letters || '?';
-}
-
 export function isEmptyValue(value: unknown): boolean {
   return value === null || value === undefined || value === '';
 }

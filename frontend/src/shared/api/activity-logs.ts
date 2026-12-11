@@ -8,7 +8,10 @@ export interface ActivityLog {
   actor_enterprise_id?: string;
   actor_name: string;
   actor_is_platform: boolean;
+  actor_email?: string;
+  actor_avatar?: string;
   target_name: string;
+  partner_name?: string;
   university_id: string;
   university_name?: string;
   message: string;

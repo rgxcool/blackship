@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowUpRight, BookOpen, SearchX } from 'lucide-react';
 import {
@@ -10,13 +10,14 @@ import {
   type UniversityRecord,
 } from '@/shared/api';
 import { Badge, RecordViewer } from '@/shared/ui';
+import { UniversityDelete, UniversityUpdate } from '@/pages/universities/ui/UniversityEditors';
 
 type UniversityDetailPageProps = { id: string };
 
 function universityPartner(university: UniversityRecord): string {
   const record = university as UniversityRecord & Record<string, unknown>;
   const details = university.details ?? {};
-  return getPartnerName(details) || getPartnerName(record) || (university.is_asterconsult ? 'Asterconsult' : '');
+  return getPartnerName(details) || getPartnerName(record) || (university.is_asterconsult && !university.created_by_enterprise_id ? 'Asterconsult' : '');
 }
 
 function versionFor(record: unknown): string {
@@ -44,6 +45,7 @@ export function UniversityDetailPage({ id }: UniversityDetailPageProps) {
     enabled: Boolean(id),
   });
   const university = universityQuery.data;
+  const navigate = useNavigate();
   const coursesQuery = useQuery({
     queryKey: ['management-university-courses', id, university?.name],
     queryFn: ({ signal }) => fetchCoursesByUniversity(university?.name ?? '', id, signal),
@@ -95,6 +97,17 @@ export function UniversityDetailPage({ id }: UniversityDetailPageProps) {
                 </section>
               )}
             />
+
+            <section className="grid items-start gap-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:grid-cols-2" aria-label="Manage university">
+              <div className="min-w-0">
+                <h2 className="m-0 mb-3 text-sm font-semibold text-slate-900">Update university</h2>
+                <UniversityUpdate university={university} />
+              </div>
+              <div className="min-w-0">
+                <h2 className="m-0 mb-3 text-sm font-semibold text-slate-900">Delete university</h2>
+                <UniversityDelete university={university} onDeleted={() => void navigate({ to: '/universities' })} />
+              </div>
+            </section>
 
             <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-label="Associated courses">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-5">

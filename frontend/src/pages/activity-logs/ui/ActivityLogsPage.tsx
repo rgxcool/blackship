@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Activity, ChevronRight, RefreshCw, SearchX } from 'lucide-react';
 import { fetchActivityLogs, type ActivityLog } from '@/shared/api';
-import { Badge, Button, DataTable, SearchBar, type DataTableColumn } from '@/shared/ui';
+import { Avatar, Badge, Button, DataTable, SearchBar, type DataTableColumn } from '@/shared/ui';
+import { useDebouncedValue } from '@/shared/lib';
 import {
   actionLabel,
   actionVariant,
@@ -10,7 +11,6 @@ import {
   entityLabel,
   formatClock,
   formatDate,
-  initials,
 } from '@/pages/activity-logs/model/format';
 import { ActivityLogDetails } from '@/pages/activity-logs/ui/ActivityLogDetails';
 
@@ -27,11 +27,13 @@ export function ActivityLogsPage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [selected, setSelected] = useState<ActivityLog | null>(null);
+  // Wait for typing to pause so each keystroke does not start a request.
+  const enterpriseSearch = useDebouncedValue(enterprise.trim());
 
   const logsQuery = useQuery({
-    queryKey: ['activity-logs', page, entityType, action, enterprise, startDate, endDate],
+    queryKey: ['activity-logs', page, entityType, action, enterpriseSearch, startDate, endDate],
     queryFn: ({ signal }) =>
-      fetchActivityLogs({ page, limit: PAGE_SIZE, entityType, action, enterprise, startDate, endDate }, signal),
+      fetchActivityLogs({ page, limit: PAGE_SIZE, entityType, action, enterprise: enterpriseSearch, startDate, endDate }, signal),
     placeholderData: keepPreviousData,
   });
 
@@ -66,17 +68,10 @@ export function ActivityLogsPage() {
         const name = row.actor_name || 'Unknown user';
         return (
           <div className="flex min-w-44 items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-900 text-xs font-semibold text-white"
-            >
-              {initials(name)}
-            </span>
+            <Avatar name={name} src={row.actor_avatar} />
             <div className="min-w-0">
               <p className="m-0 truncate font-semibold text-slate-900">{name}</p>
-              <Badge variant="primary" className="mt-0.5 max-w-40 truncate">
-                {row.actor_enterprise_id || (row.actor_is_platform ? 'Platform' : 'No account')}
-              </Badge>
+              {row.actor_email ? <p className="m-0 max-w-56 truncate text-xs text-slate-500">{row.actor_email}</p> : null}
             </div>
           </div>
         );
@@ -102,6 +97,13 @@ export function ActivityLogsPage() {
       ),
     },
     {
+      key: 'partner',
+      header: 'Partner',
+      cell: (row) => (
+        <div className="min-w-32 text-slate-700">{row.partner_name || '—'}</div>
+      ),
+    },
+    {
       key: 'message',
       header: 'Message',
       cell: (row) => {
@@ -111,7 +113,12 @@ export function ActivityLogsPage() {
             <span className="font-semibold text-slate-900">{s.actor}</span>{' '}
             <span className="text-[#4F39F6]">{s.verb}</span>{' '}
             <span className="font-semibold text-slate-900">{s.object}</span>
-            {s.detail ? <span> — {s.detail}</span> : null}
+            {s.detail ? (
+              <span>
+                {row.entity_type === 'course' && row.action === 'UPDATE' ? ' ' : ' — '}
+                {s.detail}
+              </span>
+            ) : null}
             {row.entity_type === 'course' && row.university_name ? (
               <span className="text-slate-400"> · {row.university_name}</span>
             ) : null}
@@ -160,8 +167,8 @@ export function ActivityLogsPage() {
         <SearchBar
           query={enterprise}
           onQueryChange={changeFilter(setEnterprise)}
-          label="Search activity by enterprise name or ID"
-          placeholder="Search by enterprise name or ID"
+          label="Search activity by name, email, enterprise name or ID"
+          placeholder="Search by name, email, or enterprise"
           clearLabel="Clear enterprise search"
         />
 

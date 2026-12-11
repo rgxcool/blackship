@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, BookOpen, SearchX } from "lucide-react";
+import { ArrowUpRight, BookOpen, Filter, SearchX } from "lucide-react";
 import {
   fetchCourseById,
   fetchCoursePage,
@@ -17,11 +17,13 @@ import {
   Button,
   Combobox,
   DataTable,
+  DirectoryFilterBar,
   RecordDrawer,
   SearchBar,
   drawerLinkClass,
   type DataTableColumn,
 } from "@/shared/ui";
+import { CourseDelete, CourseUpdate } from "@/pages/courses/ui/CourseEditors";
 
 const PAGE_SIZE = 8;
 
@@ -30,6 +32,7 @@ export function CourseManagementPage() {
   const [appliedQuery, setAppliedQuery] = useState("");
   const [partnerQuery, setPartnerQuery] = useState("");
   const [universityQuery, setUniversityQuery] = useState("");
+  const [asterconsultOnly, setAsterconsultOnly] = useState(false);
   const [selected, setSelected] = useState<CourseRecord | null>(null);
   const appliedSearch = appliedQuery.trim();
   // Wait until the person stops typing before hitting the API, otherwise every
@@ -37,11 +40,15 @@ export function CourseManagementPage() {
   const appliedPartnerSearch = useDebouncedValue(partnerQuery.trim());
   const appliedUniversitySearch = useDebouncedValue(universityQuery.trim());
   const hasActiveFilters = Boolean(
-    appliedSearch || appliedPartnerSearch || appliedUniversitySearch,
+    appliedSearch ||
+      appliedPartnerSearch ||
+      appliedUniversitySearch ||
+      asterconsultOnly,
   );
   const [page, setPage] = useFilteredPage(
     [appliedSearch, appliedPartnerSearch, appliedUniversitySearch]
       .map((value) => value.toLocaleLowerCase())
+      .concat(String(asterconsultOnly))
       .join("\u0000"),
   );
 
@@ -54,6 +61,7 @@ export function CourseManagementPage() {
       appliedSearch.toLocaleLowerCase(),
       appliedPartnerSearch.toLocaleLowerCase(),
       appliedUniversitySearch.toLocaleLowerCase(),
+      asterconsultOnly,
     ],
     queryFn: ({ signal }) =>
       fetchCoursePage(
@@ -63,6 +71,7 @@ export function CourseManagementPage() {
           keyword: appliedSearch,
           partnerSearch: appliedPartnerSearch,
           university: appliedUniversitySearch,
+          isAsterconsult: asterconsultOnly || undefined,
         },
         signal,
       ),
@@ -118,6 +127,7 @@ export function CourseManagementPage() {
     setAppliedQuery("");
     setPartnerQuery("");
     setUniversityQuery("");
+    setAsterconsultOnly(false);
   };
 
   const partnerFor = (course: CourseRecord): string => course.partner_name ?? "";
@@ -268,11 +278,47 @@ export function CourseManagementPage() {
           placeholder="Course name, code, ID, or country"
           clearLabel="Clear course search"
         />
-        <section
-          className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
-          aria-label="Course partner and university filters"
+        <DirectoryFilterBar
+          ariaLabel="Course partner and university filters"
+          actions={
+            <>
+              <Button
+                variant={asterconsultOnly ? "primary" : "outline"}
+                size="sm"
+                aria-pressed={asterconsultOnly}
+                leftIcon={<Filter className="h-3.5 w-3.5" />}
+                onClick={() => setAsterconsultOnly((value) => !value)}
+              >
+                is_asterconsult only
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!hasActiveFilters}
+                onClick={clearAllFilters}
+              >
+                Clear filters
+              </Button>
+            </>
+          }
+          footer={
+            hasActiveFilters ? (
+              <p className="mb-0 mt-3 text-xs text-slate-500">
+                Matching{" "}
+                {[
+                  appliedSearch && `course or country “${appliedSearch}”`,
+                  appliedPartnerSearch && `partner “${appliedPartnerSearch}”`,
+                  appliedUniversitySearch &&
+                    `university “${appliedUniversitySearch}”`,
+                  asterconsultOnly && "is_asterconsult only",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            ) : null
+          }
         >
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
             <div
               className="block text-xs font-medium text-slate-600"
               onFocus={() => setPartnerFocused(true)}
@@ -301,29 +347,8 @@ export function CourseManagementPage() {
                 onChange={setUniversityQuery}
               />
             </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={!hasActiveFilters}
-              onClick={clearAllFilters}
-            >
-              Clear filters
-            </Button>
           </div>
-          {hasActiveFilters ? (
-            <p className="mb-0 mt-3 text-xs text-slate-500">
-              Matching{" "}
-              {[
-                appliedSearch && `course or country “${appliedSearch}”`,
-                appliedPartnerSearch && `partner “${appliedPartnerSearch}”`,
-                appliedUniversitySearch &&
-                  `university “${appliedUniversitySearch}”`,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          ) : null}
-        </section>
+        </DirectoryFilterBar>
 
         {coursesQuery.isPending ? (
           <div
@@ -432,6 +457,27 @@ export function CourseManagementPage() {
             : []
         }
         record={recordQuery.data}
+        extraViews={
+          recordQuery.data
+            ? [
+                {
+                  key: "update",
+                  label: "Update",
+                  content: <CourseUpdate course={recordQuery.data} />,
+                },
+                {
+                  key: "delete",
+                  label: "Delete",
+                  content: (
+                    <CourseDelete
+                      course={recordQuery.data}
+                      onDeleted={() => setSelected(null)}
+                    />
+                  ),
+                },
+              ]
+            : []
+        }
         isLoading={recordQuery.isPending && selected !== null}
         error={
           recordQuery.isError

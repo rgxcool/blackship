@@ -83,6 +83,7 @@ export async function fetchCoursePage(
     country?: string;
     partner?: string;
     university?: string;
+    isAsterconsult?: boolean;
   },
   signal?: AbortSignal,
 ): Promise<CourseListResponse> {
@@ -97,6 +98,7 @@ export async function fetchCoursePage(
       country: options.country || undefined,
       partner: options.partner?.trim() ? `%${options.partner.trim()}%` : undefined,
       university: options.university?.trim() || undefined,
+      is_asterconsult: options.isAsterconsult,
     }),
     signal,
   });

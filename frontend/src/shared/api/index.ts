@@ -1,4 +1,20 @@
-export { apiFetch } from './client';
+export { apiFetch, ApiRequestError } from './client';
+export {
+  COURSE_UPDATE_FIELDS,
+  DELETE_UNIVERSITY_PATH,
+  UNIVERSITY_UPDATE_FIELDS,
+  UPDATE_UNIVERSITY_PATH,
+  buildCourseUpdateBody,
+  buildUniversityUpdateBody,
+  deleteCourse,
+  deleteCoursePath,
+  deleteUniversity,
+  isDirectoryQueryKey,
+  updateCourse,
+  updateCoursePath,
+  updateUniversity,
+  type FieldReference,
+} from './directory-edit';
 export { fetchActivityLogs, type ActivityLog, type ActivityLogPage } from './activity-logs';
 export { courseClient, countryClient, universityClient } from './hey-api-client';
 export {
