@@ -229,7 +229,9 @@ func toModel(u *models.University, base universityModel, eid string) universityM
 	m.CreatedByEnterpriseID = u.CreatedByEnterpriseID
 	m.CreatedByEnterpriseName = u.CreatedByEnterpriseName
 	m.CountryISO = u.CountryISO
-	m.IsAsterconsult = u.IsAsterconsult
+	if base.ID == "" {
+		m.IsAsterconsult = u.IsAsterconsult
+	}
 	m.Name = u.Name
 	m.MatchVersion = u.MatchVersion
 	m.MatchKey = u.MatchKey

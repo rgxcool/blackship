@@ -17,6 +17,17 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
+func TestCourseUpdateDoesNotWriteAsterconsultFlag(t *testing.T) {
+	for _, column := range updateColumns {
+		if column == "is_asterconsult" {
+			t.Fatal("course updates must leave is_asterconsult unchanged")
+		}
+	}
+	if got, want := len(updateValues(&models.Course{})), len(updateColumns); got != want {
+		t.Fatalf("update value count = %d, want %d", got, want)
+	}
+}
+
 func TestBuildSearchFrontendFilters(t *testing.T) {
 	viewer := models.Viewer{EnterpriseID: "ENT1"}
 	filter := models.CourseFilter{

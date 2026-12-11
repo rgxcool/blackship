@@ -25,3 +25,28 @@ func TestUniversityVersionStartsAtOneAndIncrements(t *testing.T) {
 		t.Fatalf("mapped version = %d, want 5", got)
 	}
 }
+
+func TestUniversityUpdatePreservesAsterconsultFlag(t *testing.T) {
+	tests := []struct {
+		name    string
+		version int64
+		old     bool
+		new     bool
+	}{
+		{name: "false remains false", version: 1, old: false, new: true},
+		{name: "true remains true", version: 1, old: true, new: false},
+		{name: "zero-version record remains unchanged", old: false, new: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			updated := toModel(
+				&models.University{ID: "university-id", IsAsterconsult: tt.new},
+				universityModel{ID: "university-id", UpdatedVersion: tt.version, IsAsterconsult: tt.old},
+				"enterprise-id",
+			)
+			if updated.IsAsterconsult != tt.old {
+				t.Fatalf("updated is_asterconsult = %t, want existing value %t", updated.IsAsterconsult, tt.old)
+			}
+		})
+	}
+}

@@ -152,9 +152,8 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*models.C
 		return nil, err
 	}
 
-	// Courses without an owning enterprise belong to the platform. The
-	// is_asterconsult flag is not used here: it is also set on enterprise courses
-	// once they have been updated.
+	// Ownership is determined by creator ID, since the is_asterconsult flag may
+	// already be true on an enterprise-owned record.
 	if (cur.CreatedByEnterpriseID == "") != in.Viewer.IsPlatform {
 		return nil, domainerror.ErrCourseForbidden
 	}

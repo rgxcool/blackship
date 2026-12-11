@@ -284,9 +284,6 @@ func (r *UniversityRepository) Update(ctx context.Context, enterpriseID string, 
 			return err
 		}
 
-		// every update marks the university; the owner is kept
-		u.IsAsterconsult = true
-
 		// merge: other enterprises' keys in the private maps stay untouched
 		m := toModel(u, cur, enterpriseID)
 		if err := tx.Save(&m).Error; err != nil {
@@ -310,7 +307,6 @@ func (r *UniversityRepository) Delete(ctx context.Context, enterpriseID, id stri
 			Where("university_id = ? AND created_by_enterprise_id = ?", id, enterpriseID).
 			Updates(map[string]any{
 				"deleted_at":      time.Now(),
-				"is_asterconsult": true,
 				"updated_version": gorm.Expr("updated_version + 1"),
 			})
 		if res.Error != nil {

@@ -38,7 +38,7 @@ var insertColumns = []string{
 
 // updateColumns are the shared (non-private) mutable columns.
 var updateColumns = []string{
-	"is_asterconsult", "course_name", "course_code", "status", "is_online", "is_verified",
+	"course_name", "course_code", "status", "is_online", "is_verified",
 	"level", "level_code", "degree", "stream", "faculty", "faculty_code", "course_language",
 	"duration", "duration_unit", "duration_months", "course_period", "interview_required",
 	"intake_months", "fee_currency", "start_date", "next_start_date", "deadline",
@@ -89,7 +89,7 @@ func updateValues(c *models.Course) []any {
 		intakes = []string{}
 	}
 	return []any{
-		c.IsAsterconsult, c.Name, nilIfEmpty(c.Code), string(c.Status), c.IsOnline, c.IsVerified,
+		c.Name, nilIfEmpty(c.Code), string(c.Status), c.IsOnline, c.IsVerified,
 		nilIfEmpty(c.Level), nilIfEmpty(c.LevelCode), nilIfEmpty(c.Degree), nilIfEmpty(c.Stream), nilIfEmpty(c.Faculty), nilIfEmpty(c.FacultyCode), nilIfEmpty(c.Language),
 		c.Duration, nilIfEmpty(c.DurationUnit), c.DurationMonths, nilIfEmpty(c.CoursePeriod), c.InterviewRequired,
 		intakes, nilIfEmpty(c.FeeCurrency), c.StartDate, c.NextStartDate, c.Deadline,
@@ -493,8 +493,6 @@ func (r *CourseRepository) Insert(ctx context.Context, c *models.Course, slug st
 }
 
 func (r *CourseRepository) Update(ctx context.Context, v models.Viewer, c *models.Course) error {
-	// every update marks the course; the owner is kept
-	c.IsAsterconsult = true
 	vals := updateValues(c)
 	ph := make([]string, len(vals))
 	for i := range vals {
@@ -547,7 +545,7 @@ func (r *CourseRepository) Publish(ctx context.Context, v models.Viewer, id stri
 }
 
 func (r *CourseRepository) SoftDelete(ctx context.Context, v models.Viewer, id string) error {
-	sql := "UPDATE course SET deleted_at = now(), is_asterconsult = true, updated_version = updated_version + 1, updated_at = now() " +
+	sql := "UPDATE course SET deleted_at = now(), updated_version = updated_version + 1, updated_at = now() " +
 		"WHERE course_id = $1 AND created_by_enterprise_id = $2 AND deleted_at IS NULL"
 	return r.execAndLog(ctx, v, id, actionDelete, sql, id, v.EnterpriseID)
 }
