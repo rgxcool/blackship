@@ -36,14 +36,14 @@ export function DirectoryToolbar({
 
   return (
     <section
-      className="shrink-0 rounded-xl border border-slate-200 bg-white p-2.5 shadow-card sm:p-3"
+      className="shrink-0 rounded-xl border border-slate-200 bg-white p-2.5 shadow-card sm:p-3 lg:flex lg:flex-wrap lg:items-end lg:gap-3"
       aria-label={ariaLabel}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 lg:contents">
         <label htmlFor={searchId} className="sr-only">
           {searchLabel}
         </label>
-        <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 transition-colors focus-within:border-brand focus-within:bg-white focus-within:ring-2 focus-within:ring-brand/15">
+        <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 transition-colors focus-within:border-brand focus-within:bg-white focus-within:ring-2 focus-within:ring-brand/15 lg:min-w-64">
           <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
           <input
             id={searchId}
@@ -84,13 +84,13 @@ export function DirectoryToolbar({
             )}
           </button>
         ) : null}
-        {actions}
+        {actions ? <div className="flex items-center gap-2 lg:order-last">{actions}</div> : null}
       </div>
 
       {children ? (
         <div
           id={panelId}
-          className={`${open ? 'flex' : 'hidden'} mt-3 flex-col gap-3 border-t border-slate-100 pt-3 lg:mt-3 lg:flex lg:flex-row lg:flex-wrap lg:items-end`}
+          className={`${open ? 'flex' : 'hidden'} mt-3 flex-col gap-3 border-t border-slate-100 pt-3 lg:contents`}
         >
           {children}
           {/* Space is reserved at all times so filters do not jump when one is applied. */}
