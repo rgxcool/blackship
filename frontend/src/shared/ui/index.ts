@@ -22,6 +22,7 @@ export type { DrawerProps } from './Drawer';
 export { Combobox } from './Combobox';
 export { DirectoryFilterBar } from './DirectoryFilterBar';
 export { ProfileMenu } from './ProfileMenu';
+export { CountryFlag } from './CountryFlag';
 export { PageHeader } from './PageHeader';
 export { DirectoryToolbar, ToolbarField } from './DirectoryToolbar';
 export { EmptyState, ErrorState } from './States';

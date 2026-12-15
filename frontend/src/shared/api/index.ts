@@ -16,6 +16,7 @@ export {
   type FieldReference,
 } from './directory-edit';
 export { fetchActivityLogs, type ActivityLog, type ActivityLogPage } from './activity-logs';
+export { useCountryFlag } from './country-flags';
 export { courseClient, countryClient, universityClient } from './hey-api-client';
 export {
   fetchCountries,
