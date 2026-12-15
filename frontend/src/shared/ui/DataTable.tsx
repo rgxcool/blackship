@@ -7,6 +7,7 @@ export type DataTableColumn<T> = {
   cell: (row: T) => ReactNode;
   align?: 'left' | 'right';
   className?: string;
+  width?: string;
   /** Hide this column in the phone card layout. */
   hideOnMobile?: boolean;
 };
@@ -16,7 +17,6 @@ type DataTableProps<T> = {
   rows: T[];
   getRowKey: (row: T) => string;
   minWidth?: number;
-  fixedLayout?: boolean;
   justifyText?: boolean;
   ariaLabel?: string;
   /** Pagination footer. Hidden unless onPageChange is provided. */
@@ -38,7 +38,6 @@ export function DataTable<T>({
   rows,
   getRowKey,
   minWidth = 900,
-  fixedLayout = false,
   justifyText = false,
   ariaLabel,
   page = 1,
@@ -72,11 +71,11 @@ export function DataTable<T>({
       className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card"
       aria-label={ariaLabel}
     >
+      {/* Phones: one card per row. */}
       <div
-        className={`min-h-0 flex-1 overflow-auto overscroll-contain transition-opacity [scrollbar-gutter:stable] ${isRefreshing ? 'opacity-60' : ''}`}
+        className={`h-0 min-h-0 flex-1 overflow-auto overscroll-contain transition-opacity md:hidden ${isRefreshing ? 'opacity-60' : ''}`}
       >
-        {/* Phones: one card per row. */}
-        <ul className="m-0 list-none divide-y divide-slate-100 p-0 md:hidden">
+        <ul className="m-0 list-none divide-y divide-slate-100 p-0">
           {rows.map((row) => {
             const key = getRowKey(row);
             const active = activeRowKey === key;
@@ -104,54 +103,75 @@ export function DataTable<T>({
           })}
         </ul>
 
-        {/* Tablet and up: a table with a sticky header. */}
-        <table
-          className={`hidden w-full border-separate border-spacing-0 text-left text-sm md:table ${fixedLayout ? 'md:table-fixed' : ''}`}
-          style={{ minWidth }}
-        >
-          <thead className="text-xs font-medium text-slate-500">
-            <tr>
-              {columns.map((column, index) => (
-                <th
-                  key={column.key}
-                  scope="col"
-                  className={`sticky top-0 z-10 border-b border-slate-200 bg-slate-50 py-2.5 font-medium ${cellClass(index, column)}`}
-                >
-                  {column.header}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const key = getRowKey(row);
-              const active = activeRowKey === key;
-              return (
-              <tr
-                key={key}
-                aria-selected={onRowClick ? active : undefined}
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
-                className={[
-                  'group transition-colors',
-                  onRowClick ? 'cursor-pointer' : '',
-                  active ? 'bg-brand-tint' : 'hover:bg-slate-50',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              >
-                {columns.map((column, index) => (
-                  <td
-                    key={column.key}
-                    className={`border-b border-slate-100 py-2.5 align-middle group-last:border-b-0 ${cellClass(index, column)}`}
-                  >
-                    {column.cell(row)}
-                  </td>
-                ))}
-              </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      </div>
+
+      {/* Desktop header and rows are separate so only the rows scroll vertically. */}
+      <div className={`hidden min-h-0 flex-1 overflow-x-auto overscroll-contain transition-opacity md:block ${isRefreshing ? 'opacity-60' : ''}`}>
+        <div className="flex h-full min-w-full flex-col" style={{ minWidth: minWidth || undefined }}>
+          <div className="shrink-0 overflow-y-auto [scrollbar-gutter:stable]">
+            <table aria-hidden="true" className="w-full table-fixed border-separate border-spacing-0 text-left text-sm">
+              <colgroup>
+                {columns.map((column) => <col key={column.key} style={{ width: column.width }} />)}
+              </colgroup>
+              <thead className="bg-slate-50 text-xs font-medium text-slate-500">
+                <tr>
+                  {columns.map((column, index) => (
+                    <th
+                      key={column.key}
+                      scope="col"
+                      className={`border-b border-slate-200 py-2.5 font-medium ${cellClass(index, column)}`}
+                    >
+                      {column.header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+            </table>
+          </div>
+          <div className="h-0 min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
+            <table aria-label={ariaLabel} className="w-full table-fixed border-separate border-spacing-0 text-left text-sm">
+              <colgroup>
+                {columns.map((column) => <col key={column.key} style={{ width: column.width }} />)}
+              </colgroup>
+              <thead className="sr-only">
+                <tr>
+                  {columns.map((column) => (
+                    <th key={column.key} scope="col">{column.header}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const key = getRowKey(row);
+                  const active = activeRowKey === key;
+                  return (
+                    <tr
+                      key={key}
+                      aria-selected={onRowClick ? active : undefined}
+                      onClick={onRowClick ? () => onRowClick(row) : undefined}
+                      className={[
+                        'group transition-colors',
+                        onRowClick ? 'cursor-pointer' : '',
+                        active ? 'bg-brand-tint' : 'hover:bg-slate-50',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    >
+                      {columns.map((column, index) => (
+                        <td
+                          key={column.key}
+                          className={`border-b border-slate-100 py-2.5 align-middle group-last:border-b-0 ${cellClass(index, column)}`}
+                        >
+                          {column.cell(row)}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       {onPageChange ? (

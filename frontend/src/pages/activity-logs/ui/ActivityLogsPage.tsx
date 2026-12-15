@@ -76,7 +76,7 @@ export function ActivityLogsPage() {
     {
       key: 'user',
       header: 'Executor',
-      className: 'lg:w-56',
+      width: '20%',
       cell: (row) => {
         const name = row.actor_name || 'Unknown user';
         return (
@@ -93,7 +93,8 @@ export function ActivityLogsPage() {
     {
       key: 'action',
       header: 'Action',
-      className: '!px-1 lg:w-24',
+      className: '!px-1',
+      width: '8%',
       cell: (row) => {
         const [entity, action] = actionLabel(row).split(' ');
         return (
@@ -109,7 +110,8 @@ export function ActivityLogsPage() {
     {
       key: 'target',
       header: 'Target',
-      className: '!px-1 lg:w-36',
+      className: '!px-1',
+      width: '13%',
       cell: (row) => (
         <div className="min-w-0 max-w-56">
           <p className="m-0 font-semibold text-slate-900">{entityLabel(row.entity_type)}</p>
@@ -120,7 +122,8 @@ export function ActivityLogsPage() {
     {
       key: 'partner',
       header: 'Partner',
-      className: '!px-1 lg:w-32',
+      className: '!px-1',
+      width: '12%',
       cell: (row) => (
         <div className="min-w-0 max-w-40 break-words text-slate-700">
           {row.partner_name || '—'}
@@ -130,6 +133,7 @@ export function ActivityLogsPage() {
     {
       key: 'message',
       header: 'Message',
+      width: '33%',
       cell: (row) => {
         const s = describeLog(row);
         return (
@@ -153,7 +157,8 @@ export function ActivityLogsPage() {
     {
       key: 'time',
       header: 'Time',
-      className: 'whitespace-nowrap tabular-nums lg:w-32',
+      className: 'whitespace-nowrap tabular-nums',
+      width: '14%',
       cell: (row) => (
         <time dateTime={row.changed_at} className="block whitespace-nowrap text-slate-700">
           {formatDate(row.changed_at)}
@@ -275,7 +280,6 @@ export function ActivityLogsPage() {
             rows={items}
             getRowKey={(row) => String(row.id)}
             minWidth={0}
-            fixedLayout
             justifyText
             page={page}
             pageCount={pageCount}

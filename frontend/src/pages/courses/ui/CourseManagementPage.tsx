@@ -152,6 +152,7 @@ export function CourseManagementPage() {
     {
       key: "course",
       header: "Course",
+      width: "20%",
       cell: (course) => (
         <div className="min-w-0">
           <button
@@ -173,6 +174,7 @@ export function CourseManagementPage() {
     {
       key: "university",
       header: "University",
+      width: "20%",
       cell: (course) => (
         <div className="min-w-0">
           <p className="m-0 truncate font-medium text-slate-700">
@@ -187,6 +189,7 @@ export function CourseManagementPage() {
     {
       key: "partner",
       header: "Partner",
+      width: "14%",
       cell: (course) => {
         const partner = partnerFor(course);
         return partner ? (
@@ -199,18 +202,21 @@ export function CourseManagementPage() {
     {
       key: "updated",
       header: "Updated",
+      width: "15%",
       className: "whitespace-nowrap tabular-nums text-slate-600",
       cell: (course) => formatDateTime(course.updated_at),
     },
     {
       key: "type",
       header: "Type",
+      width: "11%",
       className: "text-slate-600",
       cell: (course) => course.level || course.degree || course.stream || "—",
     },
     {
       key: "status",
       header: "Status",
+      width: "11%",
       cell: (course) => (
         <StatusBadge label={course.status || "Unknown"} tone={statusVariant(course.status)} />
       ),
@@ -219,6 +225,7 @@ export function CourseManagementPage() {
       key: "action",
       header: <span className="sr-only">Open full page</span>,
       align: "right",
+      width: "9%",
       hideOnMobile: true,
       cell: (course) => (
         <Link

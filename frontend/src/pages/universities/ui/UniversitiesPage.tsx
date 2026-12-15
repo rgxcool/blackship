@@ -120,6 +120,7 @@ export function UniversitiesPage() {
     {
       key: "university",
       header: "University",
+      width: "25%",
       cell: (university) => {
         const name = university.name || "Unnamed university";
         return (
@@ -147,6 +148,7 @@ export function UniversitiesPage() {
     {
       key: "country",
       header: "Country",
+      width: "19%",
       cell: (university) => {
         const country = university.country_name || university.country_iso;
         return country ? (
@@ -167,6 +169,7 @@ export function UniversitiesPage() {
     {
       key: "partner",
       header: "Partner",
+      width: "18%",
       cell: (university) => {
         const partner = partnerName(university);
         return partner ? (
@@ -179,12 +182,14 @@ export function UniversitiesPage() {
     {
       key: "updated",
       header: "Updated",
+      width: "17%",
       className: "whitespace-nowrap tabular-nums text-slate-600",
       cell: (university) => formatDateTime(university.updated_at),
     },
     {
       key: "status",
       header: "Status",
+      width: "12%",
       cell: (university) => (
         <StatusBadge
           label={university.status || "Unknown"}
@@ -196,6 +201,7 @@ export function UniversitiesPage() {
       key: "action",
       header: <span className="sr-only">Open full page</span>,
       align: "right",
+      width: "9%",
       hideOnMobile: true,
       cell: (university) => (
         <Link
