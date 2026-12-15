@@ -31,8 +31,13 @@ const PAGE_SIZE = 18;
 const controlClass =
   'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15';
 
-export function ActivityLogsPage() {
-  const [page, setPage] = useState(1);
+export function ActivityLogsPage({
+  page,
+  onPageChange,
+}: {
+  page: number;
+  onPageChange: (page: number) => void;
+}) {
   const [entityType, setEntityType] = useState('');
   const [action, setAction] = useState('');
   const [enterprise, setEnterprise] = useState('');
@@ -60,7 +65,7 @@ export function ActivityLogsPage() {
 
   const changeFilter = (setter: (value: string) => void) => (value: string) => {
     setter(value);
-    setPage(1);
+    onPageChange(1);
   };
 
   const clearFilters = () => {
@@ -69,7 +74,7 @@ export function ActivityLogsPage() {
     setEnterprise('');
     setStartDate('');
     setEndDate('');
-    setPage(1);
+    onPageChange(1);
   };
 
   const columns: DataTableColumn<ActivityLog>[] = [
@@ -285,7 +290,7 @@ export function ActivityLogsPage() {
             pageCount={pageCount}
             pageSize={PAGE_SIZE}
             total={total}
-            onPageChange={setPage}
+            onPageChange={onPageChange}
             onRowClick={setSelected}
             activeRowKey={selected ? String(selected.id) : null}
             isRefreshing={logsQuery.isPlaceholderData}

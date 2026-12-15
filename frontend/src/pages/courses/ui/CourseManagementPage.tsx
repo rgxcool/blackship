@@ -11,7 +11,7 @@ import {
   universityPartnersQueryOptions,
   type CourseRecord,
 } from "@/shared/api";
-import { useDebouncedValue, useFilteredPage } from "@/shared/lib";
+import { useDebouncedValue } from "@/shared/lib";
 import {
   Badge,
   Button,
@@ -32,7 +32,13 @@ import { CourseDelete, CourseUpdate } from "@/pages/courses/ui/CourseEditors";
 
 const PAGE_SIZE = 18;
 
-export function CourseManagementPage() {
+export function CourseManagementPage({
+  page,
+  onPageChange,
+}: {
+  page: number;
+  onPageChange: (page: number) => void;
+}) {
   const [query, setQuery] = useState("");
   const [partnerQuery, setPartnerQuery] = useState("");
   const [universityQuery, setUniversityQuery] = useState("");
@@ -48,12 +54,6 @@ export function CourseManagementPage() {
       appliedPartnerSearch ||
       appliedUniversitySearch ||
       asterconsultOnly,
-  );
-  const [page, setPage] = useFilteredPage(
-    [appliedSearch, appliedPartnerSearch, appliedUniversitySearch]
-      .map((value) => value.toLocaleLowerCase())
-      .concat(String(asterconsultOnly))
-      .join("\u0000"),
   );
 
   // The API filters and paginates; only the visible page is downloaded, and
@@ -127,6 +127,11 @@ export function CourseManagementPage() {
     setPartnerQuery("");
     setUniversityQuery("");
     setAsterconsultOnly(false);
+    onPageChange(1);
+  };
+  const changeFilter = (setter: (value: string) => void) => (value: string) => {
+    setter(value);
+    onPageChange(1);
   };
 
   const partnerFor = (course: CourseRecord): string => course.partner_name ?? "";
@@ -258,7 +263,7 @@ export function CourseManagementPage() {
         <DirectoryToolbar
           ariaLabel="Course search and filters"
           query={query}
-          onQueryChange={setQuery}
+          onQueryChange={changeFilter(setQuery)}
           searchLabel="Search courses"
           searchPlaceholder="Search name, code, ID, country…"
           activeFilterCount={
@@ -277,7 +282,7 @@ export function CourseManagementPage() {
                 options={partnerOptions}
                 placeholder="Any partner"
                 clearLabel="Clear partner filter"
-                onChange={setPartnerQuery}
+                onChange={changeFilter(setPartnerQuery)}
               />
             </div>
           </ToolbarField>
@@ -289,7 +294,7 @@ export function CourseManagementPage() {
                 options={universityOptions}
                 placeholder="Any university"
                 clearLabel="Clear university filter"
-                onChange={setUniversityQuery}
+                onChange={changeFilter(setUniversityQuery)}
               />
             </div>
           </ToolbarField>
@@ -297,7 +302,10 @@ export function CourseManagementPage() {
             variant={asterconsultOnly ? "primary" : "outline"}
             aria-pressed={asterconsultOnly}
             leftIcon={<Filter className="h-3.5 w-3.5" />}
-            onClick={() => setAsterconsultOnly((value) => !value)}
+            onClick={() => {
+              setAsterconsultOnly((value) => !value);
+              onPageChange(1);
+            }}
             className="self-start lg:self-end"
           >
             Asterconsult only
@@ -339,7 +347,7 @@ export function CourseManagementPage() {
             pageCount={pageCount}
             pageSize={PAGE_SIZE}
             total={total}
-            onPageChange={setPage}
+            onPageChange={onPageChange}
             onRowClick={setSelected}
             activeRowKey={selected?.id ?? null}
             isRefreshing={coursesQuery.isPlaceholderData}

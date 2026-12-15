@@ -29,7 +29,7 @@ import {
   type DataTableColumn,
 } from "@/shared/ui";
 import { UniversityDelete, UniversityUpdate } from "@/pages/universities/ui/UniversityEditors";
-import { useDebouncedValue, useFilteredPage } from "@/shared/lib";
+import { useDebouncedValue } from "@/shared/lib";
 
 const PAGE_SIZE = 18;
 
@@ -42,7 +42,13 @@ function partnerName(university: UniversitySummary): string {
   );
 }
 
-export function UniversitiesPage() {
+export function UniversitiesPage({
+  page,
+  onPageChange,
+}: {
+  page: number;
+  onPageChange: (page: number) => void;
+}) {
   const [query, setQuery] = useState("");
   const [partnerQuery, setPartnerQuery] = useState("");
   const [asterconsultOnly, setAsterconsultOnly] = useState(false);
@@ -51,9 +57,6 @@ export function UniversitiesPage() {
   // instead of sending a request on every keystroke.
   const search = useDebouncedValue(query.trim());
   const partner = useDebouncedValue(partnerQuery.trim());
-  const [page, setPage] = useFilteredPage(
-    `${search.toLocaleLowerCase()}\u0000${partner.toLocaleLowerCase()}\u0000${asterconsultOnly}`,
-  );
 
   // Only the visible page is requested; nothing beyond it is downloaded.
   const universitiesQuery = useQuery({
@@ -114,6 +117,11 @@ export function UniversitiesPage() {
     setQuery("");
     setPartnerQuery("");
     setAsterconsultOnly(false);
+    onPageChange(1);
+  };
+  const changeFilter = (setter: (value: string) => void) => (value: string) => {
+    setter(value);
+    onPageChange(1);
   };
 
   const columns: DataTableColumn<UniversitySummary>[] = [
@@ -234,7 +242,7 @@ export function UniversitiesPage() {
         <DirectoryToolbar
           ariaLabel="University search and filters"
           query={query}
-          onQueryChange={setQuery}
+          onQueryChange={changeFilter(setQuery)}
           searchLabel="Search universities"
           searchPlaceholder="Search name, slug, country…"
           activeFilterCount={Number(Boolean(partnerQuery.trim())) + Number(asterconsultOnly)}
@@ -249,7 +257,7 @@ export function UniversitiesPage() {
                 options={partnerOptions}
                 placeholder="Any partner"
                 clearLabel="Clear partner filter"
-                onChange={setPartnerQuery}
+                onChange={changeFilter(setPartnerQuery)}
               />
             </div>
           </ToolbarField>
@@ -257,7 +265,10 @@ export function UniversitiesPage() {
             variant={asterconsultOnly ? "primary" : "outline"}
             aria-pressed={asterconsultOnly}
             leftIcon={<Filter className="h-3.5 w-3.5" />}
-            onClick={() => setAsterconsultOnly((value) => !value)}
+            onClick={() => {
+              setAsterconsultOnly((value) => !value);
+              onPageChange(1);
+            }}
             className="self-start lg:self-end"
           >
             Asterconsult only
@@ -295,7 +306,7 @@ export function UniversitiesPage() {
             pageCount={pageCount}
             pageSize={PAGE_SIZE}
             total={total}
-            onPageChange={setPage}
+            onPageChange={onPageChange}
             onRowClick={setSelected}
             activeRowKey={selected?.id ?? null}
             isRefreshing={universitiesQuery.isPlaceholderData}
