@@ -16,6 +16,8 @@ type DataTableProps<T> = {
   rows: T[];
   getRowKey: (row: T) => string;
   minWidth?: number;
+  fixedLayout?: boolean;
+  justifyText?: boolean;
   ariaLabel?: string;
   /** Pagination footer. Hidden unless onPageChange is provided. */
   page?: number;
@@ -36,6 +38,8 @@ export function DataTable<T>({
   rows,
   getRowKey,
   minWidth = 900,
+  fixedLayout = false,
+  justifyText = false,
   ariaLabel,
   page = 1,
   pageCount = 1,
@@ -51,6 +55,7 @@ export function DataTable<T>({
     [
       index === 0 || index === last ? 'px-5' : 'px-4',
       column.align === 'right' ? 'text-right' : '',
+      justifyText ? 'text-justify' : '',
       column.className ?? '',
     ]
       .filter(Boolean)
@@ -88,7 +93,9 @@ export function DataTable<T>({
                     .map((column) => (
                       <div key={column.key} className="contents">
                         <dt className="text-xs text-slate-500">{column.header}</dt>
-                        <dd className="m-0 min-w-0 text-slate-700">{column.cell(row)}</dd>
+                        <dd className={`m-0 min-w-0 text-slate-700 ${justifyText ? 'text-justify' : ''}`}>
+                          {column.cell(row)}
+                        </dd>
                       </div>
                     ))}
                 </dl>
@@ -99,7 +106,7 @@ export function DataTable<T>({
 
         {/* Tablet and up: a table with a sticky header. */}
         <table
-          className="hidden w-full border-separate border-spacing-0 text-left text-sm md:table"
+          className={`hidden w-full border-separate border-spacing-0 text-left text-sm md:table ${fixedLayout ? 'md:table-fixed' : ''}`}
           style={{ minWidth }}
         >
           <thead className="text-xs font-medium text-slate-500">

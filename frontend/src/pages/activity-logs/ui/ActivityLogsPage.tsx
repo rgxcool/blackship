@@ -76,14 +76,15 @@ export function ActivityLogsPage() {
     {
       key: 'user',
       header: 'Executor',
+      className: 'lg:w-56',
       cell: (row) => {
         const name = row.actor_name || 'Unknown user';
         return (
-          <div className="flex min-w-44 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <Avatar name={name} src={row.actor_avatar} />
             <div className="min-w-0">
-              <p className="m-0 truncate font-semibold text-slate-900">{name}</p>
-              {row.actor_email ? <p className="m-0 max-w-56 truncate text-xs text-slate-500">{row.actor_email}</p> : null}
+              <p className="m-0 break-words font-semibold text-slate-900">{name}</p>
+              {row.actor_email ? <p className="m-0 max-w-56 break-words text-xs text-slate-500">{row.actor_email}</p> : null}
             </div>
           </div>
         );
@@ -92,27 +93,38 @@ export function ActivityLogsPage() {
     {
       key: 'action',
       header: 'Action',
-      cell: (row) => (
-        <Badge variant={actionVariant(row.action)} className="whitespace-nowrap">
-          {actionLabel(row)}
-        </Badge>
-      ),
+      className: '!px-1 lg:w-24',
+      cell: (row) => {
+        const [entity, action] = actionLabel(row).split(' ');
+        return (
+          <Badge variant={actionVariant(row.action)} className="text-justify leading-tight">
+            <span className="flex flex-col">
+              <span>{entity}</span>
+              <span>{action}</span>
+            </span>
+          </Badge>
+        );
+      },
     },
     {
       key: 'target',
       header: 'Target',
+      className: '!px-1 lg:w-36',
       cell: (row) => (
-        <div className="min-w-40 max-w-56">
+        <div className="min-w-0 max-w-56">
           <p className="m-0 font-semibold text-slate-900">{entityLabel(row.entity_type)}</p>
-          <p className="m-0 truncate text-xs text-slate-500">{row.target_name}</p>
+          <p className="m-0 break-words text-xs text-slate-500">{row.target_name}</p>
         </div>
       ),
     },
     {
       key: 'partner',
       header: 'Partner',
+      className: '!px-1 lg:w-32',
       cell: (row) => (
-        <div className="min-w-32 text-slate-700">{row.partner_name || '—'}</div>
+        <div className="min-w-0 max-w-40 break-words text-slate-700">
+          {row.partner_name || '—'}
+        </div>
       ),
     },
     {
@@ -121,7 +133,7 @@ export function ActivityLogsPage() {
       cell: (row) => {
         const s = describeLog(row);
         return (
-          <p className="m-0 min-w-64 max-w-[32rem] text-slate-700">
+          <p className="m-0 min-w-0 max-w-[32rem] whitespace-normal break-words text-slate-700">
             <span className="font-semibold text-slate-900">{s.actor}</span>{' '}
             <span className="text-brand">{s.verb}</span>{' '}
             <span className="font-semibold text-slate-900">{s.object}</span>
@@ -141,7 +153,7 @@ export function ActivityLogsPage() {
     {
       key: 'time',
       header: 'Time',
-      className: 'whitespace-nowrap tabular-nums',
+      className: 'whitespace-nowrap tabular-nums lg:w-32',
       cell: (row) => (
         <time dateTime={row.changed_at} className="block whitespace-nowrap text-slate-700">
           {formatDate(row.changed_at)}
@@ -262,7 +274,9 @@ export function ActivityLogsPage() {
             columns={columns}
             rows={items}
             getRowKey={(row) => String(row.id)}
-            minWidth={1040}
+            minWidth={0}
+            fixedLayout
+            justifyText
             page={page}
             pageCount={pageCount}
             pageSize={PAGE_SIZE}
