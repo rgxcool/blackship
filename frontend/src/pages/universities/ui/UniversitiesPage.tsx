@@ -158,16 +158,11 @@ export function UniversitiesPage({
       header: "Country",
       width: "19%",
       cell: (university) => {
-        const country = university.country_name || university.country_iso;
+        const country = university.country_name;
         return country ? (
           <span className="inline-flex items-center gap-2 text-slate-700">
             <CountryFlag code={university.country_iso} />
-            <span>
-              {country}
-              {university.country_iso && university.country_name ? (
-                <span className="ml-1.5 text-xs text-slate-400">{university.country_iso}</span>
-              ) : null}
-            </span>
+            <span>{country}</span>
           </span>
         ) : (
           <span className="text-slate-400">—</span>
