@@ -101,7 +101,7 @@ func Load() (*Config, error) {
 	}
 
 	if len(cfg.AllowedOrigins) == 0 {
-		cfg.AllowedOrigins = []string{"http://localhost:5173"}
+		cfg.AllowedOrigins = []string{"http://localhost:5173", "http://localhost:5174"}
 	}
 	if cfg.CountryServiceURL == "" {
 		cfg.CountryServiceURL = "https://country.dev.asterconsult.app"

@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/subtle"
 	"net/http"
+	"net/url"
 	"strings"
 
+	"models"
 	"pkg/infrastructure/config"
 
 	"gorm.io/gorm"
@@ -14,6 +16,8 @@ import (
 const (
 	godTenantHeader  = "X-God-Tenant-Id"
 	enterpriseHeader = "X-Enterprise-ID"
+	actorNameHeader  = "X-Actor-Name"
+	actorEmailHeader = "X-Actor-Email"
 	agentLinkPrefix  = "/api/v1/god/agent-link/"
 )
 
@@ -71,7 +75,15 @@ func (v *CrmVerifier) serveCrm(w http.ResponseWriter, r *http.Request, next http
 		return
 	}
 	r.Header.Set(enterpriseHeader, id)
-	next.ServeHTTP(w, r)
+	actor := models.Actor{Name: unescape(r.Header.Get(actorNameHeader)), Email: unescape(r.Header.Get(actorEmailHeader))}
+	next.ServeHTTP(w, r.WithContext(models.WithActor(r.Context(), actor)))
+}
+
+func unescape(v string) string {
+	if s, err := url.QueryUnescape(v); err == nil {
+		return strings.TrimSpace(s)
+	}
+	return ""
 }
 
 func WriteVerifyError(w http.ResponseWriter, err error) {
