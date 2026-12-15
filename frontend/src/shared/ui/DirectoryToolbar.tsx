@@ -93,12 +93,13 @@ export function DirectoryToolbar({
           className={`${open ? 'flex' : 'hidden'} mt-3 flex-col gap-3 border-t border-slate-100 pt-3 lg:contents`}
         >
           {children}
-          {/* Space is reserved at all times so filters do not jump when one is applied. */}
+          {/* On phones the space is reserved so filters do not jump. On large screens
+              it is removed until a filter is active, so it cannot wrap into an empty row. */}
           <button
             type="button"
             onClick={onClearAll}
             disabled={!hasActiveFilters}
-            className={`inline-flex h-10 cursor-pointer items-center gap-1.5 self-start rounded-lg px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 lg:self-end ${hasActiveFilters ? '' : 'invisible'}`}
+            className={`inline-flex h-10 cursor-pointer items-center gap-1.5 self-start rounded-lg px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 lg:self-end ${hasActiveFilters ? '' : 'invisible lg:hidden'}`}
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
             Clear filters
