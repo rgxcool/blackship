@@ -62,9 +62,9 @@ export function Drawer({
         // A click on the dialog box itself (not its children) is a backdrop click.
         if (event.target === event.currentTarget) onClose();
       }}
-      className="drawer fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-dvh w-full max-w-[40vw] flex-col border-0 border-l border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/40 open:flex"
+      className="drawer fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-dvh w-full sm:max-w-[38rem] flex-col border-0 border-l border-slate-200 bg-white p-0 text-slate-900 shadow-pop backdrop:bg-slate-900/40 open:flex"
     >
-      <header className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+      <header className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-6">
         <div className="min-w-0">
           {eyebrow ? <div className="mb-2 flex flex-wrap items-center gap-2">{eyebrow}</div> : null}
           <h2 id={titleId} className="m-0 break-words text-lg font-semibold tracking-tight text-slate-900">
@@ -86,9 +86,9 @@ export function Drawer({
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">{children}</div>
 
-      {footer ? <footer className="border-t border-slate-200 bg-slate-50 px-5 py-3">{footer}</footer> : null}
+      {footer ? <footer className="border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6">{footer}</footer> : null}
     </dialog>
   );
 }

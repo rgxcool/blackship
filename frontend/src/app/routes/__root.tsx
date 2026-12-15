@@ -3,7 +3,6 @@ import { useEffect } from 'react';
 import { getToken, isAuthConfigured, login } from '@/shared/auth';
 import { Header } from '@/widgets/header';
 import { Sidebar } from '@/widgets/sidebar';
-import { Footer } from '@/widgets/footer';
 
 function RootLayout() {
     const isDirectoryListPage = useLocation({
@@ -19,9 +18,6 @@ function RootLayout() {
                 </div>
                 <div className={isDirectoryListPage ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'flex-1'}>
                     <Outlet />
-                </div>
-                <div className="shrink-0">
-                    <Footer />
                 </div>
             </div>
         </div>

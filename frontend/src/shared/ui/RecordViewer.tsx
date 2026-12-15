@@ -5,13 +5,21 @@ type RecordViewerProps = {
   simpleContent?: ReactNode;
 };
 
+const ACRONYMS = new Set(['id', 'iso', 'url', 'uuid', 'api', 'ip']);
+
 const labelFor = (key: string) =>
   key
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[_-]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/^\w/, (letter) => letter.toUpperCase());
+    .split(' ')
+    .map((word, index) => {
+      const lower = word.toLowerCase();
+      if (ACRONYMS.has(lower)) return lower.toUpperCase();
+      return index === 0 ? lower.charAt(0).toUpperCase() + lower.slice(1) : lower;
+    })
+    .join(' ');
 
 function ValueView({ value }: { value: unknown }) {
   if (value === null || value === undefined || value === '') {
@@ -26,7 +34,7 @@ function ValueView({ value }: { value: unknown }) {
           <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3" key={index}>
             {item !== null && typeof item === 'object' ? (
               <>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Item {index + 1}</p>
+                <p className="mb-2 text-xs font-medium text-slate-400">Item {index + 1}</p>
                 <ValueView value={item} />
               </>
             ) : (
@@ -65,11 +73,26 @@ export function RecordFields({ record, columns = 2 }: { record: unknown; columns
       ? Object.entries(record as Record<string, unknown>)
       : [['Response', record] as [string, unknown]];
 
+  if (columns === 1) {
+    return (
+      <dl className="m-0 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+        {topLevel.map(([key, value]) => (
+          <div className="grid gap-1 px-4 py-3 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4" key={key}>
+            <dt className="text-xs font-medium text-slate-500 sm:pt-0.5">{labelFor(key)}</dt>
+            <dd className="m-0 min-w-0 break-words text-sm leading-6 text-slate-900">
+              <ValueView value={value} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
+
   return (
-    <dl className={`m-0 grid gap-3 ${columns === 2 ? 'md:grid-cols-2' : ''}`}>
+    <dl className="m-0 grid gap-3 md:grid-cols-2">
       {topLevel.map(([key, value]) => (
         <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50/50 p-3" key={key}>
-          <dt className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{labelFor(key)}</dt>
+          <dt className="mb-2 text-xs font-medium text-slate-500">{labelFor(key)}</dt>
           <dd className="m-0 min-w-0 break-words text-sm leading-6 text-slate-800">
             <ValueView value={value} />
           </dd>

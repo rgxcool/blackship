@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, BookOpen, Filter, SearchX } from "lucide-react";
+import { ArrowUpRight, Filter } from "lucide-react";
 import {
   fetchCourseById,
   fetchCoursePage,
@@ -17,9 +17,14 @@ import {
   Button,
   Combobox,
   DataTable,
-  DirectoryFilterBar,
+  DirectoryToolbar,
+  EmptyState,
+  ErrorState,
+  PageHeader,
   RecordDrawer,
-  SearchBar,
+  StatusBadge,
+  TableSkeleton,
+  ToolbarField,
   drawerLinkClass,
   type DataTableColumn,
 } from "@/shared/ui";
@@ -29,12 +34,11 @@ const PAGE_SIZE = 18;
 
 export function CourseManagementPage() {
   const [query, setQuery] = useState("");
-  const [appliedQuery, setAppliedQuery] = useState("");
   const [partnerQuery, setPartnerQuery] = useState("");
   const [universityQuery, setUniversityQuery] = useState("");
   const [asterconsultOnly, setAsterconsultOnly] = useState(false);
   const [selected, setSelected] = useState<CourseRecord | null>(null);
-  const appliedSearch = appliedQuery.trim();
+  const appliedSearch = useDebouncedValue(query.trim());
   // Wait until the person stops typing before hitting the API, otherwise every
   // keystroke starts (and then aborts) a filter-courses request.
   const appliedPartnerSearch = useDebouncedValue(partnerQuery.trim());
@@ -118,13 +122,8 @@ export function CourseManagementPage() {
       ? coursesQuery.error.message
       : "The course list could not be loaded.";
 
-  const submitSearch = (value: string) => {
-    setAppliedQuery(value.trim());
-  };
-
   const clearAllFilters = () => {
     setQuery("");
-    setAppliedQuery("");
     setPartnerQuery("");
     setUniversityQuery("");
     setAsterconsultOnly(false);
@@ -154,27 +153,36 @@ export function CourseManagementPage() {
       key: "course",
       header: "Course",
       cell: (course) => (
-        <>
-          <p className="m-0 font-semibold text-slate-900">
+        <div className="min-w-0">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              setSelected(course);
+            }}
+            className="block max-w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left font-[inherit] text-sm font-semibold text-slate-900 hover:text-brand"
+          >
             {course.title || "Untitled course"}
-          </p>
-          <p className="mb-0 mt-1 text-xs text-slate-500">
+          </button>
+          <p className="m-0 truncate text-xs text-slate-500">
             {course.code || course.id}
           </p>
-        </>
+        </div>
       ),
     },
     {
       key: "university",
       header: "University",
-      className: "font-medium text-slate-700",
-      cell: (course) => course.university_name || course.university_id,
-    },
-    {
-      key: "country",
-      header: "Country",
-      className: "text-slate-600",
-      cell: (course) => countryFor(course) || "—",
+      cell: (course) => (
+        <div className="min-w-0">
+          <p className="m-0 truncate font-medium text-slate-700">
+            {course.university_name || course.university_id}
+          </p>
+          {countryFor(course) ? (
+            <p className="m-0 truncate text-xs text-slate-500">{countryFor(course)}</p>
+          ) : null}
+        </div>
+      ),
     },
     {
       key: "partner",
@@ -182,9 +190,7 @@ export function CourseManagementPage() {
       cell: (course) => {
         const partner = partnerFor(course);
         return partner ? (
-          <Badge variant="primary" dotColor="#6d28d9">
-            {partner}
-          </Badge>
+          <span className="text-slate-700">{partner}</span>
         ) : (
           <span className="text-slate-400">—</span>
         );
@@ -192,13 +198,13 @@ export function CourseManagementPage() {
     },
     {
       key: "updated",
-      header: "Updated at",
+      header: "Updated",
       className: "whitespace-nowrap tabular-nums text-slate-600",
       cell: (course) => formatDateTime(course.updated_at),
     },
     {
       key: "type",
-      header: "Type / category",
+      header: "Type",
       className: "text-slate-600",
       cell: (course) => course.level || course.degree || course.stream || "—",
     },
@@ -206,208 +212,130 @@ export function CourseManagementPage() {
       key: "status",
       header: "Status",
       cell: (course) => (
-        <Badge variant={statusVariant(course.status)}>
-          {course.status || "Unknown"}
-        </Badge>
+        <StatusBadge label={course.status || "Unknown"} tone={statusVariant(course.status)} />
       ),
     },
     {
       key: "action",
-      header: "Action",
+      header: <span className="sr-only">Open full page</span>,
       align: "right",
+      hideOnMobile: true,
       cell: (course) => (
-        <span className="inline-flex items-center gap-2">
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              setSelected(course);
-            }}
-            aria-label={`View details of ${course.title || "course"}`}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
-          >
-            View details
-          </button>
-          <Link
-            to="/courses/$id"
-            params={{ id: course.id }}
-            onClick={(event) => event.stopPropagation()}
-            aria-label={`Open ${course.title || "course"} page`}
-            title="Open full page"
-            className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 no-underline transition hover:bg-indigo-50 hover:text-indigo-700"
-          >
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </span>
+        <Link
+          to="/courses/$id"
+          params={{ id: course.id }}
+          onClick={(event) => event.stopPropagation()}
+          aria-label={`Open ${course.title || "course"} page`}
+          title="Open full page"
+          className="inline-grid h-8 w-8 place-items-center rounded-lg text-slate-400 no-underline transition hover:bg-brand-tint hover:text-brand"
+        >
+          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
       ),
     },
   ];
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-50 px-4 py-3 sm:px-6 sm:py-4">
+    <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-50 px-3 py-3 sm:px-6 sm:py-5">
       <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-3">
-        <div className="flex shrink-0 flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="mb-1 flex items-center gap-2 text-xs font-semibold tracking-wide text-indigo-600">
-              <BookOpen className="h-4 w-4" aria-hidden="true" /> Directory
-              management
-            </p>
-            <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-              Courses
-            </h1>
-            <p className="mb-0 mt-1 max-w-2xl text-sm text-slate-500">
-              Search by course name, code, ID, or university country; use
-              partner and university filters to narrow results.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <Badge variant="outline" size="md">
-              {total} {hasActiveFilters ? "matching" : "available"}
-            </Badge>
-          </div>
-        </div>
-
-        <SearchBar
-          className="shrink-0"
-          query={query}
-          onQueryChange={(value) => {
-            setQuery(value);
-            if (!value) submitSearch("");
-          }}
-          onSubmit={submitSearch}
-          label="Search courses by name, code, ID, or country"
-          placeholder="Course name, code, ID, or country"
-          clearLabel="Clear course search"
+        <PageHeader
+          title="Courses"
+          description="Search by course name, code, ID, or country; narrow by partner and university."
+          meta={
+            coursesQuery.isError || coursesQuery.isPending
+              ? null
+              : `${total.toLocaleString()} ${hasActiveFilters ? "matching" : "total"}`
+          }
         />
-        <DirectoryFilterBar
-          ariaLabel="Course partner and university filters"
-          actions={
-            <>
-              <Button
-                variant={asterconsultOnly ? "primary" : "outline"}
-                size="sm"
-                aria-pressed={asterconsultOnly}
-                leftIcon={<Filter className="h-3.5 w-3.5" />}
-                onClick={() => setAsterconsultOnly((value) => !value)}
-              >
-                is_asterconsult only
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={!hasActiveFilters}
-                onClick={clearAllFilters}
-              >
-                Clear filters
-              </Button>
-            </>
+
+        <DirectoryToolbar
+          ariaLabel="Course search and filters"
+          query={query}
+          onQueryChange={setQuery}
+          searchLabel="Search courses"
+          searchPlaceholder="Search name, code, ID, country…"
+          activeFilterCount={
+            Number(Boolean(partnerQuery.trim())) +
+            Number(Boolean(universityQuery.trim())) +
+            Number(asterconsultOnly)
           }
-          footer={
-            hasActiveFilters ? (
-              <p className="mb-0 mt-3 text-xs text-slate-500">
-                Matching{" "}
-                {[
-                  appliedSearch && `course or country “${appliedSearch}”`,
-                  appliedPartnerSearch && `partner “${appliedPartnerSearch}”`,
-                  appliedUniversitySearch &&
-                    `university “${appliedUniversitySearch}”`,
-                  asterconsultOnly && "is_asterconsult only",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            ) : null
-          }
+          hasActiveFilters={hasActiveFilters}
+          onClearAll={clearAllFilters}
         >
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-            <div
-              className="block text-xs font-medium text-slate-600"
-              onFocus={() => setPartnerFocused(true)}
-            >
-              <label htmlFor="course-partner-filter">Partner</label>
+          <ToolbarField label="Partner" htmlFor="course-partner-filter">
+            <div onFocus={() => setPartnerFocused(true)}>
               <Combobox
                 id="course-partner-filter"
                 value={partnerQuery}
                 options={partnerOptions}
-                placeholder="Search by partner"
+                placeholder="Any partner"
                 clearLabel="Clear partner filter"
                 onChange={setPartnerQuery}
               />
             </div>
-            <div
-              className="block text-xs font-medium text-slate-600"
-              onFocus={() => setUniversityFocused(true)}
-            >
-              <label htmlFor="course-university-filter">University</label>
+          </ToolbarField>
+          <ToolbarField label="University" htmlFor="course-university-filter">
+            <div onFocus={() => setUniversityFocused(true)}>
               <Combobox
                 id="course-university-filter"
                 value={universityQuery}
                 options={universityOptions}
-                placeholder="Search by university"
+                placeholder="Any university"
                 clearLabel="Clear university filter"
                 onChange={setUniversityQuery}
               />
             </div>
-          </div>
-        </DirectoryFilterBar>
+          </ToolbarField>
+          <Button
+            variant={asterconsultOnly ? "primary" : "outline"}
+            aria-pressed={asterconsultOnly}
+            leftIcon={<Filter className="h-3.5 w-3.5" />}
+            onClick={() => setAsterconsultOnly((value) => !value)}
+            className="self-start lg:self-end"
+          >
+            Asterconsult only
+          </Button>
+        </DirectoryToolbar>
 
         {coursesQuery.isPending ? (
-          <div
-            className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center text-sm text-slate-500"
-            role="status"
-          >
-            Loading courses…
-          </div>
+          <TableSkeleton />
         ) : coursesQuery.isError ? (
-          <div
-            className="rounded-xl border border-red-200 bg-white px-6 py-12 text-center"
-            role="alert"
-          >
-            <p className="m-0 text-sm font-semibold text-red-700">
-              Unable to load courses
-            </p>
-            <p className="mb-4 mt-2 text-sm text-slate-500">{errorMessage}</p>
-            <Button
-              variant="secondary"
-              onClick={() => void coursesQuery.refetch()}
-            >
-              Try again
-            </Button>
-          </div>
+          <ErrorState
+            title="Unable to load courses"
+            message={errorMessage}
+            onRetry={() => void coursesQuery.refetch()}
+          />
         ) : visibleItems.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center">
-            <SearchX
-              className="mx-auto h-8 w-8 text-slate-300"
-              aria-hidden="true"
-            />
-            <h2 className="mb-1 mt-3 text-base font-semibold text-slate-800">
-              No courses found
-            </h2>
-            <p className="m-0 text-sm text-slate-500">
-              {hasActiveFilters
-                ? "No courses match the selected search, partner, and university filters."
-                : "There are no courses to display."}
-            </p>
-          </div>
+          <EmptyState
+            title="No courses found"
+            body={
+              hasActiveFilters
+                ? "No courses match the current search and filters."
+                : "There are no courses to display."
+            }
+            action={
+              hasActiveFilters ? (
+                <Button variant="outline" size="sm" onClick={clearAllFilters}>
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <DataTable
             columns={columns}
             rows={visibleItems}
             getRowKey={(course) => course.id}
-            minWidth={1120}
+            minWidth={1040}
             ariaLabel="Course results"
-            summary={
-              <>
-                <span className="font-semibold text-slate-900">{total}</span>{" "}
-                matching courses
-              </>
-            }
-            hint="Select a row for details"
             page={currentPage}
             pageCount={pageCount}
+            pageSize={PAGE_SIZE}
+            total={total}
             onPageChange={setPage}
             onRowClick={setSelected}
             activeRowKey={selected?.id ?? null}
+            isRefreshing={coursesQuery.isPlaceholderData}
           />
         )}
       </div>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Filter, GraduationCap, SearchX } from "lucide-react";
+import { ArrowUpRight, Filter } from "lucide-react";
 import {
   fetchUniversityById,
   fetchUniversityPage,
@@ -15,9 +15,15 @@ import {
   Button,
   Combobox,
   DataTable,
-  DirectoryFilterBar,
+  DirectoryToolbar,
+  EmptyState,
+  ErrorState,
+  Monogram,
+  PageHeader,
   RecordDrawer,
-  SearchBar,
+  StatusBadge,
+  TableSkeleton,
+  ToolbarField,
   drawerLinkClass,
   type DataTableColumn,
 } from "@/shared/ui";
@@ -113,32 +119,44 @@ export function UniversitiesPage() {
     {
       key: "university",
       header: "University",
-      cell: (university) => (
-        <>
-          <p className="m-0 font-semibold text-slate-900">
-            {university.name || "Unnamed university"}
-          </p>
-          <p className="mb-0 mt-1 text-xs text-slate-500">
-            {university.slug || university.id}
-          </p>
-          <p className="mb-0 mt-1 font-mono text-[11px] text-slate-400">
-            Enterprise ID: {university.created_by_enterprise_id || "—"}
-          </p>
-        </>
-      ),
+      cell: (university) => {
+        const name = university.name || "Unnamed university";
+        return (
+          <div className="flex min-w-0 items-center gap-3">
+            <Monogram name={name} />
+            <div className="min-w-0">
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setSelected(university);
+                }}
+                className="block max-w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left font-[inherit] text-sm font-semibold text-slate-900 hover:text-brand"
+              >
+                {name}
+              </button>
+              <p className="m-0 truncate text-xs text-slate-500">
+                {university.slug || university.id}
+              </p>
+            </div>
+          </div>
+        );
+      },
     },
     {
       key: "country",
       header: "Country",
       cell: (university) => {
         const country = university.country_name || university.country_iso;
-        return (
-          <>
-            <span className="font-medium text-slate-700">{country || "—"}</span>
-            <p className="m-0 mt-1 text-xs text-slate-400">
-              {university.country_iso || "—"}
-            </p>
-          </>
+        return country ? (
+          <span className="text-slate-700">
+            {country}
+            {university.country_iso && university.country_name ? (
+              <span className="ml-1.5 text-xs text-slate-400">{university.country_iso}</span>
+            ) : null}
+          </span>
+        ) : (
+          <span className="text-slate-400">—</span>
         );
       },
     },
@@ -148,9 +166,7 @@ export function UniversitiesPage() {
       cell: (university) => {
         const partner = partnerName(university);
         return partner ? (
-          <Badge variant="primary" dotColor="#6d28d9">
-            {partner}
-          </Badge>
+          <span className="text-slate-700">{partner}</span>
         ) : (
           <span className="text-slate-400">—</span>
         );
@@ -158,7 +174,7 @@ export function UniversitiesPage() {
     },
     {
       key: "updated",
-      header: "Updated at",
+      header: "Updated",
       className: "whitespace-nowrap tabular-nums text-slate-600",
       cell: (university) => formatDateTime(university.updated_at),
     },
@@ -166,171 +182,113 @@ export function UniversitiesPage() {
       key: "status",
       header: "Status",
       cell: (university) => (
-        <Badge
-          variant={statusVariant(university.status)}
-          dotColor={
-            university.status?.toLowerCase() === "published"
-              ? "#059669"
-              : undefined
-          }
-        >
-          {university.status || "Unknown"}
-        </Badge>
+        <StatusBadge
+          label={university.status || "Unknown"}
+          tone={statusVariant(university.status)}
+        />
       ),
     },
     {
       key: "action",
-      header: "Action",
+      header: <span className="sr-only">Open full page</span>,
       align: "right",
+      hideOnMobile: true,
       cell: (university) => (
-        <span className="inline-flex items-center gap-2">
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              setSelected(university);
-            }}
-            aria-label={`View details of ${university.name || "university"}`}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
-          >
-            View details
-          </button>
-          <Link
-            to="/universities/$id"
-            params={{ id: university.id }}
-            onClick={(event) => event.stopPropagation()}
-            aria-label={`Open ${university.name || "university"} page`}
-            title="Open full page"
-            className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 no-underline transition hover:bg-indigo-50 hover:text-indigo-700"
-          >
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </span>
+        <Link
+          to="/universities/$id"
+          params={{ id: university.id }}
+          onClick={(event) => event.stopPropagation()}
+          aria-label={`Open ${university.name || "university"} page`}
+          title="Open full page"
+          className="inline-grid h-8 w-8 place-items-center rounded-lg text-slate-400 no-underline transition hover:bg-brand-tint hover:text-brand"
+        >
+          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
       ),
     },
   ];
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-50 px-4 py-3 sm:px-6 sm:py-4">
+    <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-50 px-3 py-3 sm:px-6 sm:py-5">
       <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-3">
-        <div className="flex shrink-0 flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="mb-1 flex items-center gap-2 text-xs font-semibold tracking-wide text-indigo-600">
-              <GraduationCap className="h-4 w-4" aria-hidden="true" /> Directory
-              management
-            </p>
-            <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-              Universities
-            </h1>
-            <p className="mb-0 mt-1 max-w-2xl text-sm text-slate-500">
-              Search and manage university records, partner details, and
-              publishing status.
-            </p>
-          </div>
-          <Badge variant="outline" size="md">
-            Total: {total.toLocaleString()} matching universities
-          </Badge>
-        </div>
+        <PageHeader
+          title="Universities"
+          description="Search and manage university records, partners, and publishing status."
+          meta={
+            universitiesQuery.isError || universitiesQuery.isPending
+              ? null
+              : `${total.toLocaleString()} ${hasActiveFilters ? "matching" : "total"}`
+          }
+        />
 
-        <SearchBar
-          className="shrink-0"
+        <DirectoryToolbar
+          ariaLabel="University search and filters"
           query={query}
           onQueryChange={setQuery}
-          label="Search universities"
-          placeholder="Search by university, slug, country, or partner name"
-          clearLabel="Clear university search"
-        />
-        <DirectoryFilterBar
-          ariaLabel="University partner filters"
-          actions={
-            <>
-              <Button
-                variant={asterconsultOnly ? "primary" : "outline"}
-                size="sm"
-                aria-pressed={asterconsultOnly}
-                leftIcon={<Filter className="h-3.5 w-3.5" />}
-                onClick={() => setAsterconsultOnly((value) => !value)}
-              >
-                is_asterconsult only
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={!hasActiveFilters}
-                onClick={clearAllFilters}
-              >
-                Clear filters
-              </Button>
-            </>
-          }
+          searchLabel="Search universities"
+          searchPlaceholder="Search name, slug, country…"
+          activeFilterCount={Number(Boolean(partnerQuery.trim())) + Number(asterconsultOnly)}
+          hasActiveFilters={hasActiveFilters}
+          onClearAll={clearAllFilters}
         >
-          <div className="grid min-w-0 gap-4">
-            <div
-              className="block text-xs font-medium text-slate-600"
-              onFocus={() => setPartnerFocused(true)}
-            >
-              <label htmlFor="university-partner-filter">Filter by partner</label>
+          <ToolbarField label="Partner" htmlFor="university-partner-filter">
+            <div onFocus={() => setPartnerFocused(true)}>
               <Combobox
                 id="university-partner-filter"
                 value={partnerQuery}
                 options={partnerOptions}
-                placeholder="Enter a partner name"
+                placeholder="Any partner"
                 clearLabel="Clear partner filter"
                 onChange={setPartnerQuery}
               />
             </div>
-          </div>
-        </DirectoryFilterBar>
+          </ToolbarField>
+          <Button
+            variant={asterconsultOnly ? "primary" : "outline"}
+            aria-pressed={asterconsultOnly}
+            leftIcon={<Filter className="h-3.5 w-3.5" />}
+            onClick={() => setAsterconsultOnly((value) => !value)}
+            className="self-start lg:self-end"
+          >
+            Asterconsult only
+          </Button>
+        </DirectoryToolbar>
 
         {universitiesQuery.isPending ? (
-          <div
-            className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center text-sm text-slate-500"
-            role="status"
-          >
-            Loading universities…
-          </div>
+          <TableSkeleton />
         ) : universitiesQuery.isError ? (
-          <div
-            className="rounded-xl border border-red-200 bg-white px-6 py-12 text-center"
-            role="alert"
-          >
-            <p className="m-0 text-sm font-semibold text-red-700">
-              Unable to load universities
-            </p>
-            <p className="mb-4 mt-2 text-sm text-slate-500">{errorMessage}</p>
-            <Button
-              variant="secondary"
-              onClick={() => void universitiesQuery.refetch()}
-            >
-              Try again
-            </Button>
-          </div>
+          <ErrorState
+            title="Unable to load universities"
+            message={errorMessage}
+            onRetry={() => void universitiesQuery.refetch()}
+          />
         ) : pageItems.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center">
-            <SearchX
-              className="mx-auto h-8 w-8 text-slate-300"
-              aria-hidden="true"
-            />
-            <h2 className="mb-1 mt-3 text-base font-semibold text-slate-800">
-              No universities found
-            </h2>
-            <p className="m-0 text-sm text-slate-500">
-              Try another name, slug, country, or partner, or turn off the filter.
-            </p>
-          </div>
+          <EmptyState
+            title="No universities found"
+            body="Try another name, slug, country, or partner."
+            action={
+              hasActiveFilters ? (
+                <Button variant="outline" size="sm" onClick={clearAllFilters}>
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <DataTable
             columns={columns}
             rows={pageItems}
             getRowKey={(university) => university.id}
-            minWidth={980}
+            minWidth={900}
             ariaLabel="University results"
-            hint="Select a row for details"
             page={currentPage}
             pageCount={pageCount}
+            pageSize={PAGE_SIZE}
+            total={total}
             onPageChange={setPage}
             onRowClick={setSelected}
             activeRowKey={selected?.id ?? null}
+            isRefreshing={universitiesQuery.isPlaceholderData}
           />
         )}
       </div>
@@ -366,14 +324,6 @@ export function UniversitiesPage() {
                   value: selected.country_name || selected.country_iso,
                 },
                 { label: "Partner", value: partnerName(selected) },
-                {
-                  label: "Version",
-                  value:
-                    typeof (recordQuery.data?.updated_version ?? selected.updated_version) ===
-                    "number"
-                      ? `v${recordQuery.data?.updated_version ?? selected.updated_version}`
-                      : null,
-                },
                 {
                   label: "Enterprise ID",
                   value: selected.created_by_enterprise_id ? (
