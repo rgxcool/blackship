@@ -31,7 +31,7 @@ import {
 import { UniversityDelete, UniversityUpdate } from "@/pages/universities/ui/UniversityEditors";
 import { useDebouncedValue } from "@/shared/lib";
 
-const PAGE_SIZE = 18;
+const PAGE_SIZE = 20;
 
 function partnerName(university: UniversitySummary): string {
   return (

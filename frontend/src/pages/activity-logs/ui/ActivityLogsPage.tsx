@@ -26,7 +26,7 @@ import {
 } from '@/pages/activity-logs/model/format';
 import { ActivityLogDetails } from '@/pages/activity-logs/ui/ActivityLogDetails';
 
-const PAGE_SIZE = 18;
+const PAGE_SIZE = 20;
 
 const controlClass =
   'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15';

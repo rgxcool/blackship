@@ -175,11 +175,14 @@ export function DataTable<T>({
       </div>
 
       {onPageChange ? (
-        <div className="flex shrink-0 items-center justify-between gap-4 border-t border-slate-200 bg-white px-4 py-2 sm:px-5">
+        <div className="grid shrink-0 grid-cols-1 items-center gap-2 border-t border-slate-200 bg-white px-4 py-2 sm:grid-cols-[1fr_auto_1fr] sm:gap-4 sm:px-5">
           <p className="m-0 text-xs tabular-nums text-slate-500" aria-live="polite">
             {rangeLabel}
           </p>
-          <div className="flex gap-2">
+          <span className="text-center text-xs font-medium text-slate-700" aria-live="polite">
+            Page {page} of {pageCount}
+          </span>
+          <div className="flex justify-self-center gap-2 sm:justify-self-end">
             <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
               Previous
             </Button>
