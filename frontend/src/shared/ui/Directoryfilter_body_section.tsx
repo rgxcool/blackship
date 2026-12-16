@@ -18,7 +18,7 @@ type DirectoryToolbarProps = {
 };
 
 /** Search and filters on one surface, so the table keeps most of the screen. */
-export function DirectoryToolbar({
+export function Directoryfilter_body_section({
   ariaLabel,
   query,
   onQueryChange,
@@ -110,7 +110,7 @@ export function DirectoryToolbar({
   );
 }
 
-/** Label + control pair used inside DirectoryToolbar. */
+/** Label + control pair used inside Directoryfilter_body_section. */
 export function ToolbarField({ label, htmlFor, children, className = '' }: { label: string; htmlFor?: string; children: ReactNode; className?: string }) {
   return (
     <div className={`flex min-w-0 flex-col gap-1.5 lg:w-56 ${className}`}>

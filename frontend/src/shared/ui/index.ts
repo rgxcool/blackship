@@ -24,7 +24,10 @@ export { DirectoryFilterBar } from './DirectoryFilterBar';
 export { ProfileMenu } from './ProfileMenu';
 export { CountryFlag } from './CountryFlag';
 export { PageHeader } from './PageHeader';
-export { DirectoryToolbar, ToolbarField } from './DirectoryToolbar';
+export {
+  Directoryfilter_body_section,
+  Directoryfilter_body_section as DirectoryToolbar,
+  ToolbarField,
+} from './Directoryfilter_body_section';
 export { EmptyState, ErrorState } from './States';
 export { StatusBadge } from './StatusBadge';
-export { Monogram, monogramFor } from './Monogram';

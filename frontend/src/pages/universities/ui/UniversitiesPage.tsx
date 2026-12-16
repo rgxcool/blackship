@@ -19,7 +19,6 @@ import {
   DirectoryToolbar,
   EmptyState,
   ErrorState,
-  Monogram,
   PageHeader,
   RecordDrawer,
   StatusBadge,
@@ -133,7 +132,6 @@ export function UniversitiesPage({
         const name = university.name || "Unnamed university";
         return (
           <div className="flex min-w-0 items-center gap-3">
-            <Monogram name={name} />
             <div className="min-w-0">
               <button
                 type="button"
