@@ -14,7 +14,7 @@ type ActivityLogListRequest struct {
 	Page       int    `query:"page" default:"1" minimum:"1" doc:"Page number, starting at 1"`
 	Limit      int    `query:"limit" default:"20" minimum:"1" maximum:"100" doc:"Number of log entries per page"`
 	EntityType string `query:"entity_type" enum:"university,course" doc:"Filter by logged section"`
-	Action     string `query:"action" enum:"CREATE,UPDATE,DELETE" doc:"Filter by database action"`
+	Action     string `query:"action" enum:"CREATE,UPDATE,DELETE,IMPORT" doc:"Filter by database action"`
 	Enterprise string `query:"enterprise" doc:"Filter by enterprise name or ID"`
 	StartDate  string `query:"start_date" format:"date" doc:"Include entries from this date"`
 	EndDate    string `query:"end_date" format:"date" doc:"Include entries through this date"`
@@ -92,6 +92,9 @@ func ToActivityLogListResponse(entries []models.ActivityLog, total int64, page, 
 	}
 }
 
+// legacyImporter is the user name written by the legacy SQL import.
+const legacyImporter = "Legacy import"
+
 func activityLogMessage(entry models.ActivityLog) string {
 	action := strings.ToUpper(strings.TrimSpace(entry.Action))
 	var verb string
@@ -102,6 +105,8 @@ func activityLogMessage(entry models.ActivityLog) string {
 		verb = "updated"
 	case "DELETE":
 		verb = "deleted"
+	case "IMPORT":
+		verb = "imported"
 	default:
 		verb = strings.ToLower(strings.TrimSpace(entry.Action))
 	}
@@ -110,16 +115,30 @@ func activityLogMessage(entry models.ActivityLog) string {
 		actorName = "Unknown user"
 	}
 	message := fmt.Sprintf("%s has %s %s %q", actorName, verb, entry.EntityType, entry.TargetName)
-	if action != "UPDATE" {
+	if action == "IMPORT" && entry.EntityType == "course" && entry.UniversityName != "" {
+		message = fmt.Sprintf("%s for %q", message, entry.UniversityName)
+	}
+	if action == "IMPORT" && actorName == legacyImporter {
+		return message + " from the legacy directory"
+	}
+	if action != "UPDATE" && action != "IMPORT" {
 		return message
 	}
-	var changes map[string]json.RawMessage
+	var changes map[string]struct {
+		Old any `json:"old"`
+	}
 	if json.Unmarshal(entry.Changes, &changes) != nil || len(changes) == 0 {
 		return message
 	}
+	updated := false
 	fields := make([]string, 0, len(changes))
-	for field := range changes {
+	for field, change := range changes {
 		fields = append(fields, field)
+		updated = updated || change.Old != nil
+	}
+	// An imported new record has no old values, so there is nothing to list.
+	if action == "IMPORT" && !updated {
+		return message
 	}
 	sort.Strings(fields)
 	return fmt.Sprintf("%s — changed %s", message, strings.Join(fields, ", "))

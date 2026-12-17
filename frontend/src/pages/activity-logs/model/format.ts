@@ -5,6 +5,7 @@ const ACTIONS: Record<ActivityLog['action'], { past: string; variant: BadgeVaria
   CREATE: { past: 'created', variant: 'success' },
   UPDATE: { past: 'updated', variant: 'warning' },
   DELETE: { past: 'deleted', variant: 'danger' },
+  IMPORT: { past: 'imported', variant: 'primary' },
 };
 
 export function entityLabel(type: ActivityLog['entity_type']): string {
@@ -57,6 +58,11 @@ export function changedFields(log: ActivityLog): string[] {
   return Object.keys(log.changes ?? {}).sort();
 }
 
+/** True when an entry changed an existing record rather than adding one. */
+export function hasOldValues(log: ActivityLog): boolean {
+  return Object.values(log.changes ?? {}).some((change) => change.old != null);
+}
+
 export function isEmptyValue(value: unknown): boolean {
   return value === null || value === undefined || value === '';
 }
@@ -82,6 +88,13 @@ export function describeLog(log: ActivityLog): LogSentence {
 
   const fields = changedFields(log);
 
+  if (log.action === 'IMPORT') {
+    if (log.actor_name === 'Legacy import') {
+      return { actor, verb: `imported ${noun}`, object, detail: 'from the legacy directory' };
+    }
+    if (!hasOldValues(log)) return { actor, verb: `imported ${noun}`, object };
+  }
+
   // Only the status changed: "changed status of university X from Draft to Published"
   if (fields.length === 1 && fields[0] === 'status') {
     const change = log.changes.status ?? {};
@@ -97,7 +110,7 @@ export function describeLog(log: ActivityLog): LogSentence {
   const extra = fields.length - shown.length;
   return {
     actor,
-    verb: `updated ${noun}`,
+    verb: log.action === 'IMPORT' ? `imported changes to ${noun}` : `updated ${noun}`,
     object,
     detail:
       shown.length > 0 ? `changed ${shown.join(', ')}${extra > 0 ? ` and ${extra} more` : ''}` : undefined,

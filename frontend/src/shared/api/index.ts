@@ -1,6 +1,9 @@
 export { apiFetch, ApiRequestError } from './client';
 export {
+  COURSE_CREATE_FIELDS,
+  COURSE_CREATE_TEMPLATE,
   COURSE_UPDATE_FIELDS,
+  CREATE_COURSE_PATH,
   CREATE_UNIVERSITY_PATH,
   DELETE_UNIVERSITY_PATH,
   UNIVERSITY_CREATE_FIELDS,
@@ -9,6 +12,7 @@ export {
   UPDATE_UNIVERSITY_PATH,
   buildCourseUpdateBody,
   buildUniversityUpdateBody,
+  createCourse,
   createUniversity,
   deleteCourse,
   deleteCoursePath,

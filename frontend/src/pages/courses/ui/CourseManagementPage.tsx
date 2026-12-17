@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Filter } from "lucide-react";
+import { ArrowUpRight, Filter, Plus } from "lucide-react";
 import {
   fetchCourseById,
   fetchCoursePage,
@@ -18,6 +18,7 @@ import {
   Combobox,
   DataTable,
   DirectoryToolbar,
+  Drawer,
   EmptyState,
   ErrorState,
   PageHeader,
@@ -28,7 +29,7 @@ import {
   drawerLinkClass,
   type DataTableColumn,
 } from "@/shared/ui";
-import { CourseDelete, CourseUpdate } from "@/pages/courses/ui/CourseEditors";
+import { CourseCreate, CourseDelete, CourseUpdate } from "@/pages/courses/ui/CourseEditors";
 
 const PAGE_SIZE = 20;
 
@@ -43,6 +44,7 @@ export function CourseManagementPage({
   const [partnerQuery, setPartnerQuery] = useState("");
   const [universityQuery, setUniversityQuery] = useState("");
   const [asterconsultOnly, setAsterconsultOnly] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<CourseRecord | null>(null);
   const appliedSearch = useDebouncedValue(query.trim());
   // Wait until the person stops typing before hitting the API, otherwise every
@@ -253,10 +255,15 @@ export function CourseManagementPage({
         <PageHeader
           title="Courses"
           description="Search by course name, code, ID, or country; narrow by partner and university."
-          meta={
-            coursesQuery.isError || coursesQuery.isPending
-              ? null
-              : `${total.toLocaleString()} ${hasActiveFilters ? "matching" : "total"}`
+          actions={
+            coursesQuery.isError || coursesQuery.isPending ? null : (
+              <div className="flex items-center gap-2">
+                <Badge variant="outline">{total} records</Badge>
+                <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
+                  Add course
+                </Button>
+              </div>
+            )
           }
         />
 
@@ -454,6 +461,15 @@ export function CourseManagementPage({
           ) : null
         }
       />
+
+      <Drawer
+        open={creating}
+        onClose={() => setCreating(false)}
+        title="Add course"
+        description="Created as Asterconsult (platform)"
+      >
+        <CourseCreate />
+      </Drawer>
     </main>
   );
 }

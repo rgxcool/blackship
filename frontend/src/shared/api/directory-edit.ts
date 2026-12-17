@@ -29,6 +29,13 @@ export function deleteCourse(id: string, enterpriseID?: string): Promise<unknown
   });
 }
 
+export function createCourse(body: unknown): Promise<unknown> {
+  return apiFetch(CREATE_COURSE_PATH, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
 export function updateUniversity(body: unknown, enterpriseID?: string): Promise<unknown> {
   return apiFetch(UPDATE_UNIVERSITY_PATH, {
     method: 'POST',
@@ -54,6 +61,69 @@ export function createUniversity(body: unknown): Promise<unknown> {
 
 // The fields each update endpoint saves. The API rejects any other field.
 // tuition_fee and scholarship are left out: update-course does not store them.
+export const COURSE_CREATE_FIELDS: FieldReference[] = [
+  { name: 'university_id', type: 'string, required' },
+  { name: 'title', type: 'string, required' },
+  { name: 'code', type: 'string' },
+  { name: 'is_online', type: 'boolean' },
+  { name: 'level', type: 'string' },
+  { name: 'level_code', type: 'string' },
+  { name: 'degree', type: 'string' },
+  { name: 'stream', type: 'string' },
+  { name: 'faculty', type: 'string' },
+  { name: 'faculty_code', type: 'string' },
+  { name: 'language', type: 'string' },
+  { name: 'duration', type: 'integer' },
+  { name: 'duration_unit', type: 'string' },
+  { name: 'duration_months', type: 'integer' },
+  { name: 'course_period', type: 'string' },
+  { name: 'interview_required', type: 'boolean' },
+  { name: 'intakes', type: 'string[]' },
+  { name: 'fee_currency', type: 'string' },
+  { name: 'country_service_id', type: 'string' },
+  { name: 'start_date', type: 'date-time' },
+  { name: 'basic_course_details', type: 'object' },
+  { name: 'info', type: 'object' },
+  { name: 'specialization', type: 'array' },
+  { name: 'campus_location', type: 'array' },
+  { name: 'tags', type: 'array' },
+  { name: 'pathway', type: 'object' },
+  { name: 'course_metadata', type: 'object' },
+  { name: 'tuition_fee', type: 'object' },
+  { name: 'scholarship', type: 'object' },
+  { name: 'private', type: 'object' },
+];
+
+export const COURSE_CREATE_TEMPLATE = {
+  university_id: '',
+  title: '',
+  code: '',
+  is_online: false,
+  level: '',
+  level_code: '',
+  degree: '',
+  stream: '',
+  faculty: '',
+  faculty_code: '',
+  language: '',
+  duration_unit: '',
+  course_period: '',
+  interview_required: false,
+  intakes: [],
+  fee_currency: '',
+  country_service_id: '',
+  basic_course_details: {},
+  info: {},
+  specialization: [],
+  campus_location: [],
+  tags: [],
+  pathway: {},
+  course_metadata: {},
+  tuition_fee: {},
+  scholarship: {},
+  private: {},
+};
+
 export const COURSE_UPDATE_FIELDS: FieldReference[] = [
   { name: 'title', type: 'string' },
   { name: 'code', type: 'string' },
