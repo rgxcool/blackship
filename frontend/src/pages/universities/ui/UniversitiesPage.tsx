@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Filter } from "lucide-react";
+import { ArrowUpRight, Filter, Plus } from "lucide-react";
 import {
   fetchUniversityById,
   fetchUniversityPage,
@@ -17,6 +17,7 @@ import {
   CountryFlag,
   DataTable,
   DirectoryToolbar,
+  Drawer,
   EmptyState,
   ErrorState,
   PageHeader,
@@ -27,7 +28,7 @@ import {
   drawerLinkClass,
   type DataTableColumn,
 } from "@/shared/ui";
-import { UniversityDelete, UniversityUpdate } from "@/pages/universities/ui/UniversityEditors";
+import { UniversityCreate, UniversityDelete, UniversityUpdate } from "@/pages/universities/ui/UniversityEditors";
 import { useDebouncedValue } from "@/shared/lib";
 
 const PAGE_SIZE = 20;
@@ -51,6 +52,7 @@ export function UniversitiesPage({
   const [query, setQuery] = useState("");
   const [partnerQuery, setPartnerQuery] = useState("");
   const [asterconsultOnly, setAsterconsultOnly] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<UniversitySummary | null>(null);
   // Search and partner filtering run in the API, so wait for typing to pause
   // instead of sending a request on every keystroke.
@@ -225,10 +227,15 @@ export function UniversitiesPage({
         <PageHeader
           title="Universities"
           description="Search and manage university records, partners, and publishing status."
-          meta={
-            universitiesQuery.isError || universitiesQuery.isPending
-              ? null
-              : `${total.toLocaleString()} ${hasActiveFilters ? "matching" : "total"}`
+          actions={
+            universitiesQuery.isError || universitiesQuery.isPending ? null : (
+              <div className="flex items-center gap-2">
+                <Badge variant="outline">{total} records</Badge>
+                <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
+                  Add university
+                </Button>
+              </div>
+            )
           }
         />
 
@@ -400,6 +407,15 @@ export function UniversitiesPage({
           ) : null
         }
       />
+
+      <Drawer
+        open={creating}
+        onClose={() => setCreating(false)}
+        title="Add university"
+        description="Created as Asterconsult (platform)"
+      >
+        <UniversityCreate />
+      </Drawer>
     </main>
   );
 }

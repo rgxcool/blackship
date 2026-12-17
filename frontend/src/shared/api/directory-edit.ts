@@ -9,6 +9,8 @@ export type FieldReference = { name: string; type: string };
 
 export const updateCoursePath = (id: string) => `/update-course/${encodeURIComponent(id)}`;
 export const deleteCoursePath = (id: string) => `/delete-course-by-id/${encodeURIComponent(id)}`;
+export const CREATE_COURSE_PATH = '/create-course';
+export const CREATE_UNIVERSITY_PATH = '/create-university';
 export const UPDATE_UNIVERSITY_PATH = '/update-university';
 export const DELETE_UNIVERSITY_PATH = '/delete-university-by-id';
 
@@ -40,6 +42,13 @@ export function deleteUniversity(id: string, enterpriseID?: string): Promise<unk
     method: 'POST',
     headers: requiredEnterpriseHeaders(enterpriseID),
     body: JSON.stringify({ id }),
+  });
+}
+
+export function createUniversity(body: unknown): Promise<unknown> {
+  return apiFetch(CREATE_UNIVERSITY_PATH, {
+    method: 'POST',
+    body: JSON.stringify(body),
   });
 }
 
@@ -88,6 +97,36 @@ export const UNIVERSITY_UPDATE_FIELDS: FieldReference[] = [
   { name: 'campuses', type: '{ name, is_main, state, city, area }[]' },
   { name: 'details', type: 'object, replaces your private data' },
 ];
+
+export const UNIVERSITY_CREATE_FIELDS: FieldReference[] = [
+  { name: 'name', type: 'string, required' },
+  { name: 'country_iso', type: 'string, required (3 letters)' },
+  { name: 'logo_url', type: 'string' },
+  { name: 'website', type: 'string' },
+  { name: 'basic_description', type: 'string' },
+  { name: 'email', type: 'string' },
+  { name: 'location', type: 'string' },
+  { name: 'state', type: 'string' },
+  { name: 'education_levels', type: 'string[]' },
+  { name: 'campuses', type: '{ name, is_main, state, city, area }[]' },
+  { name: 'details', type: 'object' },
+  { name: 'created_by_enterprise_name', type: 'string' },
+];
+
+export const UNIVERSITY_CREATE_TEMPLATE = {
+  name: '',
+  country_iso: '',
+  logo_url: '',
+  website: '',
+  basic_description: '',
+  email: '',
+  location: '',
+  state: '',
+  education_levels: [],
+  campuses: [{ name: '', is_main: true, state: '', city: '', area: '' }],
+  details: {},
+  created_by_enterprise_name: '',
+};
 
 function isFilled(value: unknown): boolean {
   if (value === undefined || value === null || value === '') return false;
