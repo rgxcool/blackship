@@ -147,14 +147,12 @@ export function ActivityLogsPage({
             <span className="text-brand">{s.verb}</span>{' '}
             <span className="font-semibold text-slate-900">{s.object}</span>
             {s.detail ? (
-              <span>
-                {row.entity_type === 'course' && row.action === 'UPDATE' ? ' ' : ' — '}
-                {s.detail}
-              </span>
+              <span>{s.detail.startsWith('from ') ? ' ' : ' — '}{s.detail}</span>
             ) : null}
             {row.entity_type === 'course' && row.university_name ? (
-              <span className="text-slate-400"> · {row.university_name}</span>
+              <span className="text-slate-400"> (at the university “{row.university_name}”)</span>
             ) : null}
+            .
           </p>
         );
       },
