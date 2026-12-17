@@ -39,7 +39,7 @@ WITH cur AS (
 )
 INSERT INTO directory_log (entity_type, entity_id, university_id, action, version,
     owner_enterprise_id, actor_enterprise_id, actor_enterprise_name, actor_is_platform, actor_user_name, actor_email, actor_avatar, changes)
-SELECT '%[1]s', $1, n->>'university_id', $2::text, (n->>'updated_version')::bigint,
+SELECT '%[1]s', $1, n->>'university_id', CASE WHEN $9::boolean AND $2::text <> 'DELETE' THEN 'IMPORT' ELSE $2::text END, (n->>'updated_version')::bigint,
     n->>'created_by_enterprise_id', nullif($4::text, ''),
     (SELECT name FROM enterprise WHERE enterprise_id = $4::text), $5::boolean, nullif($6::text, ''),
     nullif($7::text, ''), nullif($8::text, ''), diff
@@ -66,7 +66,7 @@ func gormLog(tx *gorm.DB, table, id, action string, old *string, actor string, p
 		actor, platform = "", true
 	}
 	_, err := tx.Statement.ConnPool.ExecContext(tx.Statement.Context, logSQL(table), id, action, old, actor, platform,
-		who.Name, who.Email, who.Avatar)
+		who.Name, who.Email, who.Avatar, who.BulkImport)
 	return err
 }
 
@@ -88,6 +88,6 @@ func pgxLog(ctx context.Context, tx pgx.Tx, table, id, action string, old *strin
 	if who.IsAdmin {
 		actor, platform = "", true
 	}
-	_, err := tx.Exec(ctx, logSQL(table), id, action, old, actor, platform, who.Name, who.Email, who.Avatar)
+	_, err := tx.Exec(ctx, logSQL(table), id, action, old, actor, platform, who.Name, who.Email, who.Avatar, who.BulkImport)
 	return err
 }

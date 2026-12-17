@@ -4,7 +4,7 @@ export interface ActivityLog {
   id: number;
   entity_type: 'university' | 'course';
   entity_id: string;
-  action: 'CREATE' | 'UPDATE' | 'DELETE';
+  action: 'CREATE' | 'UPDATE' | 'DELETE' | 'IMPORT';
   actor_enterprise_id?: string;
   actor_name: string;
   actor_is_platform: boolean;

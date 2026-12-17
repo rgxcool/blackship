@@ -230,6 +230,7 @@ export function ActivityLogsPage({
               <option value="CREATE">Created</option>
               <option value="UPDATE">Updated</option>
               <option value="DELETE">Deleted</option>
+              <option value="IMPORT">Imported</option>
             </select>
           </ToolbarField>
           <ToolbarField label="From" htmlFor="activity-from" className="lg:w-40">

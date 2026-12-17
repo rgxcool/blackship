@@ -9,6 +9,8 @@ type Actor struct {
 	Avatar string
 	// IsAdmin is true for users who passed the admin group check.
 	IsAdmin bool
+	// BulkImport is true when a CRM marks the request as part of a bulk import.
+	BulkImport bool
 }
 
 type actorKey struct{}

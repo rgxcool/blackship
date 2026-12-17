@@ -67,7 +67,7 @@ func (s *Interactor) uniqueSlug(ctx context.Context, name, countryISO string) (s
 }
 
 func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*models.University, error) {
-	if !validID(in.EnterpriseID) {
+	if !in.IsPlatform && !validID(in.EnterpriseID) {
 		return nil, domainerror.ErrUniversityInvalidInput
 	}
 

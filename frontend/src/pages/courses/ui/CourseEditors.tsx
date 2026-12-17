@@ -1,7 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  COURSE_CREATE_FIELDS,
+  COURSE_CREATE_TEMPLATE,
   COURSE_UPDATE_FIELDS,
+  CREATE_COURSE_PATH,
   buildCourseUpdateBody,
+  createCourse,
   deleteCourse,
   deleteCoursePath,
   isDirectoryQueryKey,
@@ -23,6 +27,22 @@ function useRefreshDirectory() {
 function CurrentActor() {
   const profile = getProfile();
   return <ActorChip name={profile?.displayName || profile?.name} email={profile?.email} avatar={profile?.avatar} />;
+}
+
+/** Editable JSON for creating a course, sent to the existing endpoint. */
+export function CourseCreate() {
+  const refresh = useRefreshDirectory();
+  return (
+    <UpdatePanel
+      recordLabel="course"
+      actor={<CurrentActor />}
+      path={CREATE_COURSE_PATH}
+      initialBody={COURSE_CREATE_TEMPLATE}
+      fields={COURSE_CREATE_FIELDS}
+      onSend={(body) => createCourse(body)}
+      onSuccess={refresh}
+    />
+  );
 }
 
 /** Editable JSON for course updates, sent to the existing endpoint. */
