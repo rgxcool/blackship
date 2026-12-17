@@ -18,6 +18,7 @@ const (
 	enterpriseHeader = "X-Enterprise-ID"
 	actorNameHeader  = "X-Actor-Name"
 	actorEmailHeader = "X-Actor-Email"
+	bulkImportHeader = "X-Bulk-Import"
 	agentLinkPrefix  = "/api/v1/god/agent-link/"
 )
 
@@ -76,6 +77,7 @@ func (v *CrmVerifier) serveCrm(w http.ResponseWriter, r *http.Request, next http
 	}
 	r.Header.Set(enterpriseHeader, id)
 	actor := models.Actor{Name: unescape(r.Header.Get(actorNameHeader)), Email: unescape(r.Header.Get(actorEmailHeader))}
+	actor.BulkImport = r.Header.Get(bulkImportHeader) == "true"
 	next.ServeHTTP(w, r.WithContext(models.WithActor(r.Context(), actor)))
 }
 

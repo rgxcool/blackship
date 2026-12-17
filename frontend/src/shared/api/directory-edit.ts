@@ -9,6 +9,8 @@ export type FieldReference = { name: string; type: string };
 
 export const updateCoursePath = (id: string) => `/update-course/${encodeURIComponent(id)}`;
 export const deleteCoursePath = (id: string) => `/delete-course-by-id/${encodeURIComponent(id)}`;
+export const CREATE_COURSE_PATH = '/create-course';
+export const CREATE_UNIVERSITY_PATH = '/create-university';
 export const UPDATE_UNIVERSITY_PATH = '/update-university';
 export const DELETE_UNIVERSITY_PATH = '/delete-university-by-id';
 
@@ -24,6 +26,13 @@ export function deleteCourse(id: string, enterpriseID?: string): Promise<unknown
   return apiFetch(deleteCoursePath(id), {
     method: 'POST',
     headers: requiredEnterpriseHeaders(enterpriseID),
+  });
+}
+
+export function createCourse(body: unknown): Promise<unknown> {
+  return apiFetch(CREATE_COURSE_PATH, {
+    method: 'POST',
+    body: JSON.stringify(body),
   });
 }
 
@@ -43,8 +52,24 @@ export function deleteUniversity(id: string, enterpriseID?: string): Promise<unk
   });
 }
 
-// The fields each update endpoint saves. The API rejects any other field.
-// tuition_fee and scholarship are left out: update-course does not store them.
+export function createUniversity(body: unknown): Promise<unknown> {
+  return apiFetch(CREATE_UNIVERSITY_PATH, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+// Minimum required fields for creating a course.
+export const COURSE_CREATE_FIELDS: FieldReference[] = [
+  { name: 'university_id', type: 'string, required' },
+  { name: 'title', type: 'string, required' },
+];
+
+export const COURSE_CREATE_TEMPLATE = {
+  university_id: '',
+  title: '',
+};
+
 export const COURSE_UPDATE_FIELDS: FieldReference[] = [
   { name: 'title', type: 'string' },
   { name: 'code', type: 'string' },
@@ -88,6 +113,16 @@ export const UNIVERSITY_UPDATE_FIELDS: FieldReference[] = [
   { name: 'campuses', type: '{ name, is_main, state, city, area }[]' },
   { name: 'details', type: 'object, replaces your private data' },
 ];
+
+export const UNIVERSITY_CREATE_FIELDS: FieldReference[] = [
+  { name: 'name', type: 'string, required' },
+  { name: 'country_iso', type: 'string, required (3 letters)' },
+];
+
+export const UNIVERSITY_CREATE_TEMPLATE = {
+  name: '',
+  country_iso: '',
+};
 
 function isFilled(value: unknown): boolean {
   if (value === undefined || value === null || value === '') return false;

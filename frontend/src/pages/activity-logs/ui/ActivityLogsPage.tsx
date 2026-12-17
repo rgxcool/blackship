@@ -147,14 +147,12 @@ export function ActivityLogsPage({
             <span className="text-brand">{s.verb}</span>{' '}
             <span className="font-semibold text-slate-900">{s.object}</span>
             {s.detail ? (
-              <span>
-                {row.entity_type === 'course' && row.action === 'UPDATE' ? ' ' : ' — '}
-                {s.detail}
-              </span>
+              <span>{s.detail.startsWith('from ') ? ' ' : ' — '}{s.detail}</span>
             ) : null}
             {row.entity_type === 'course' && row.university_name ? (
-              <span className="text-slate-400"> · {row.university_name}</span>
+              <span className="text-slate-400"> (at the university “{row.university_name}”)</span>
             ) : null}
+            .
           </p>
         );
       },
@@ -230,6 +228,7 @@ export function ActivityLogsPage({
               <option value="CREATE">Created</option>
               <option value="UPDATE">Updated</option>
               <option value="DELETE">Deleted</option>
+              <option value="IMPORT">Imported</option>
             </select>
           </ToolbarField>
           <ToolbarField label="From" htmlFor="activity-from" className="lg:w-40">

@@ -14,7 +14,7 @@ type ActivityLogListRequest struct {
 	Page       int    `query:"page" default:"1" minimum:"1" doc:"Page number, starting at 1"`
 	Limit      int    `query:"limit" default:"20" minimum:"1" maximum:"100" doc:"Number of log entries per page"`
 	EntityType string `query:"entity_type" enum:"university,course" doc:"Filter by logged section"`
-	Action     string `query:"action" enum:"CREATE,UPDATE,DELETE" doc:"Filter by database action"`
+	Action     string `query:"action" enum:"CREATE,UPDATE,DELETE,IMPORT" doc:"Filter by database action"`
 	Enterprise string `query:"enterprise" doc:"Filter by enterprise name or ID"`
 	StartDate  string `query:"start_date" format:"date" doc:"Include entries from this date"`
 	EndDate    string `query:"end_date" format:"date" doc:"Include entries through this date"`
@@ -92,9 +92,12 @@ func ToActivityLogListResponse(entries []models.ActivityLog, total int64, page, 
 	}
 }
 
+// legacyImporter is the user name written by the legacy SQL import.
+const legacyImporter = "Legacy import"
+
 func activityLogMessage(entry models.ActivityLog) string {
 	action := strings.ToUpper(strings.TrimSpace(entry.Action))
-	var verb string
+	verb := strings.ToLower(strings.TrimSpace(entry.Action))
 	switch action {
 	case "CREATE":
 		verb = "created"
@@ -102,25 +105,68 @@ func activityLogMessage(entry models.ActivityLog) string {
 		verb = "updated"
 	case "DELETE":
 		verb = "deleted"
-	default:
-		verb = strings.ToLower(strings.TrimSpace(entry.Action))
+	case "IMPORT":
+		verb = "imported"
 	}
 	actorName := strings.TrimSpace(entry.ActorName)
 	if actorName == "" {
 		actorName = "Unknown user"
 	}
-	message := fmt.Sprintf("%s has %s %s %q", actorName, verb, entry.EntityType, entry.TargetName)
-	if action != "UPDATE" {
-		return message
+	legacyImport := action == "IMPORT" && actorName == legacyImporter
+	if legacyImport {
+		actorName = "The legacy directory"
 	}
-	var changes map[string]json.RawMessage
-	if json.Unmarshal(entry.Changes, &changes) != nil || len(changes) == 0 {
-		return message
+	entity := strings.ToLower(strings.TrimSpace(entry.EntityType))
+	targetName := entry.TargetName
+	if strings.TrimSpace(targetName) == "" {
+		targetName = "Untitled"
 	}
-	fields := make([]string, 0, len(changes))
-	for field := range changes {
-		fields = append(fields, field)
+	message := fmt.Sprintf("%s %s the %s %q", actorName, verb, entity, targetName)
+	if action == "IMPORT" && !legacyImport {
+		var changes map[string]struct {
+			Old any `json:"old"`
+		}
+		if json.Unmarshal(entry.Changes, &changes) == nil && len(changes) > 0 {
+			updated := false
+			fields := make([]string, 0, len(changes))
+			for field, change := range changes {
+				fields = append(fields, strings.ReplaceAll(field, "_", " "))
+				updated = updated || change.Old != nil
+			}
+			if updated {
+				message = fmt.Sprintf("%s imported changes to the %s %q", actorName, entity, targetName)
+				sort.Strings(fields)
+				message += fmt.Sprintf(" (fields changed: %s)", strings.Join(fields, ", "))
+			}
+		}
 	}
-	sort.Strings(fields)
-	return fmt.Sprintf("%s — changed %s", message, strings.Join(fields, ", "))
+	if action == "UPDATE" {
+		var changes map[string]struct {
+			Old any `json:"old"`
+			New any `json:"new"`
+		}
+		if json.Unmarshal(entry.Changes, &changes) == nil {
+			if change, ok := changes["status"]; len(changes) == 1 && ok {
+				message = fmt.Sprintf("%s changed the status of the %s %q from %s to %s", actorName, entity, targetName, displayActivityValue(change.Old), displayActivityValue(change.New))
+			} else if len(changes) > 0 {
+				fields := make([]string, 0, len(changes))
+				for field := range changes {
+					fields = append(fields, strings.ReplaceAll(field, "_", " "))
+				}
+				sort.Strings(fields)
+				message += fmt.Sprintf(" (fields changed: %s)", strings.Join(fields, ", "))
+			}
+		}
+	}
+	if entity == "course" && entry.UniversityName != "" {
+		message += fmt.Sprintf(" (at the university %q)", entry.UniversityName)
+	}
+	return message + "."
+}
+
+func displayActivityValue(value any) string {
+	if value == nil || value == "" {
+		return "empty"
+	}
+	return fmt.Sprint(value)
 }

@@ -1,9 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  CREATE_UNIVERSITY_PATH,
   DELETE_UNIVERSITY_PATH,
+  UNIVERSITY_CREATE_FIELDS,
+  UNIVERSITY_CREATE_TEMPLATE,
   UNIVERSITY_UPDATE_FIELDS,
   UPDATE_UNIVERSITY_PATH,
   buildUniversityUpdateBody,
+  createUniversity,
   deleteUniversity,
   isDirectoryQueryKey,
   updateUniversity,
@@ -23,6 +27,22 @@ function useRefreshDirectory() {
 function CurrentActor() {
   const profile = getProfile();
   return <ActorChip name={profile?.displayName || profile?.name} email={profile?.email} avatar={profile?.avatar} />;
+}
+
+/** Editable JSON for creating a university, sent to the existing endpoint. */
+export function UniversityCreate() {
+  const refresh = useRefreshDirectory();
+  return (
+    <UpdatePanel
+      recordLabel="university"
+      actor={<CurrentActor />}
+      path={CREATE_UNIVERSITY_PATH}
+      initialBody={UNIVERSITY_CREATE_TEMPLATE}
+      fields={UNIVERSITY_CREATE_FIELDS}
+      onSend={(body) => createUniversity(body)}
+      onSuccess={refresh}
+    />
+  );
 }
 
 /** Editable JSON for university updates, sent to the existing endpoint. */

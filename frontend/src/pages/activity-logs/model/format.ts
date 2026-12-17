@@ -5,6 +5,7 @@ const ACTIONS: Record<ActivityLog['action'], { past: string; variant: BadgeVaria
   CREATE: { past: 'created', variant: 'success' },
   UPDATE: { past: 'updated', variant: 'warning' },
   DELETE: { past: 'deleted', variant: 'danger' },
+  IMPORT: { past: 'imported', variant: 'primary' },
 };
 
 export function entityLabel(type: ActivityLog['entity_type']): string {
@@ -57,6 +58,11 @@ export function changedFields(log: ActivityLog): string[] {
   return Object.keys(log.changes ?? {}).sort();
 }
 
+/** True when an entry changed an existing record rather than adding one. */
+export function hasOldValues(log: ActivityLog): boolean {
+  return Object.values(log.changes ?? {}).some((change) => change.old != null);
+}
+
 export function isEmptyValue(value: unknown): boolean {
   return value === null || value === undefined || value === '';
 }
@@ -73,21 +79,26 @@ function displayValue(value: unknown): string {
 }
 
 export function describeLog(log: ActivityLog): LogSentence {
-  const actor = log.actor_name || 'Unknown user';
+  const isLegacyImport = log.action === 'IMPORT' && log.actor_name === 'Legacy import';
+  const actor = isLegacyImport ? 'The legacy directory' : log.actor_name || 'Unknown user';
   const noun = entityLabel(log.entity_type).toLowerCase();
-  const object = log.target_name || 'Untitled';
+  const article = `the ${noun}`;
+  const object = `“${log.target_name || 'Untitled'}”`;
 
-  if (log.action === 'CREATE') return { actor, verb: `created ${noun}`, object };
-  if (log.action === 'DELETE') return { actor, verb: `deleted ${noun}`, object };
+  if (log.action === 'CREATE') return { actor, verb: `created ${article}`, object };
+  if (log.action === 'DELETE') return { actor, verb: `deleted ${article}`, object };
 
   const fields = changedFields(log);
 
-  // Only the status changed: "changed status of university X from Draft to Published"
-  if (fields.length === 1 && fields[0] === 'status') {
+  if (log.action === 'IMPORT') {
+    if (isLegacyImport || !hasOldValues(log)) return { actor, verb: `imported ${article}`, object };
+  }
+
+  if (log.action === 'UPDATE' && fields.length === 1 && fields[0] === 'status') {
     const change = log.changes.status ?? {};
     return {
       actor,
-      verb: `changed status of ${noun}`,
+      verb: `changed the status of ${article}`,
       object,
       detail: `from ${displayValue(change.old)} to ${displayValue(change.new)}`,
     };
@@ -97,9 +108,9 @@ export function describeLog(log: ActivityLog): LogSentence {
   const extra = fields.length - shown.length;
   return {
     actor,
-    verb: `updated ${noun}`,
+    verb: log.action === 'IMPORT' ? `imported changes to ${article}` : `updated ${article}`,
     object,
     detail:
-      shown.length > 0 ? `changed ${shown.join(', ')}${extra > 0 ? ` and ${extra} more` : ''}` : undefined,
+      shown.length > 0 ? `fields changed: ${shown.join(', ')}${extra > 0 ? ` and ${extra} more` : ''}` : undefined,
   };
 }
