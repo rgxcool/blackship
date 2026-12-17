@@ -782,37 +782,6 @@ END;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 8b. Activity log: one IMPORT entry per synced row. Rows that already have a
--- log entry are skipped, so running the import again adds nothing.
--- ---------------------------------------------------------------------------
-
-INSERT INTO directory_log (entity_type, entity_id, university_id, action, version,
-    owner_enterprise_id, actor_is_platform, actor_user_name, changes, changed_at)
-SELECT 'university', t.university_id, t.university_id, 'IMPORT', t.updated_version,
-       t.created_by_enterprise_id, true, 'Legacy import',
-       jsonb_build_object(
-           'name',   jsonb_build_object('new', t.name),
-           'status', jsonb_build_object('new', t.status),
-           'source', jsonb_build_object('new', 'as__universities')), now()
-FROM university t
-JOIN legacy_import.as__universities a ON a.id = t.university_id
-WHERE NOT EXISTS (SELECT 1 FROM directory_log l
-                  WHERE l.entity_type = 'university' AND l.entity_id = t.university_id);
-
-INSERT INTO directory_log (entity_type, entity_id, university_id, action, version,
-    owner_enterprise_id, actor_is_platform, actor_user_name, changes, changed_at)
-SELECT 'course', t.course_id, t.university_id, 'IMPORT', t.updated_version,
-       t.created_by_enterprise_id, true, 'Legacy import',
-       jsonb_build_object(
-           'name',   jsonb_build_object('new', t.course_name),
-           'status', jsonb_build_object('new', t.status),
-           'source', jsonb_build_object('new', 'as__courses')), now()
-FROM course t
-JOIN legacy_import.as__courses a ON a.id = t.course_id
-WHERE NOT EXISTS (SELECT 1 FROM directory_log l
-                  WHERE l.entity_type = 'course' AND l.entity_id = t.course_id);
-
--- ---------------------------------------------------------------------------
 -- 9. Snapshot for the post-commit preservation check
 -- ---------------------------------------------------------------------------
 
