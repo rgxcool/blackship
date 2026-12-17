@@ -1,8 +1,20 @@
 import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Activity, ChevronRight, RefreshCw, SearchX } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { fetchActivityLogs, type ActivityLog } from '@/shared/api';
-import { Avatar, Badge, Button, DataTable, SearchBar, type DataTableColumn } from '@/shared/ui';
+import {
+  Avatar,
+  Badge,
+  Button,
+  DataTable,
+  DirectoryToolbar,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  TableSkeleton,
+  ToolbarField,
+  type DataTableColumn,
+} from '@/shared/ui';
 import { useDebouncedValue } from '@/shared/lib';
 import {
   actionLabel,
@@ -17,10 +29,15 @@ import { ActivityLogDetails } from '@/pages/activity-logs/ui/ActivityLogDetails'
 const PAGE_SIZE = 20;
 
 const controlClass =
-  'h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100';
+  'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15';
 
-export function ActivityLogsPage() {
-  const [page, setPage] = useState(1);
+export function ActivityLogsPage({
+  page,
+  onPageChange,
+}: {
+  page: number;
+  onPageChange: (page: number) => void;
+}) {
   const [entityType, setEntityType] = useState('');
   const [action, setAction] = useState('');
   const [enterprise, setEnterprise] = useState('');
@@ -48,7 +65,7 @@ export function ActivityLogsPage() {
 
   const changeFilter = (setter: (value: string) => void) => (value: string) => {
     setter(value);
-    setPage(1);
+    onPageChange(1);
   };
 
   const clearFilters = () => {
@@ -57,21 +74,22 @@ export function ActivityLogsPage() {
     setEnterprise('');
     setStartDate('');
     setEndDate('');
-    setPage(1);
+    onPageChange(1);
   };
 
   const columns: DataTableColumn<ActivityLog>[] = [
     {
       key: 'user',
       header: 'Executor',
+      width: '20%',
       cell: (row) => {
         const name = row.actor_name || 'Unknown user';
         return (
-          <div className="flex min-w-44 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <Avatar name={name} src={row.actor_avatar} />
             <div className="min-w-0">
-              <p className="m-0 truncate font-semibold text-slate-900">{name}</p>
-              {row.actor_email ? <p className="m-0 max-w-56 truncate text-xs text-slate-500">{row.actor_email}</p> : null}
+              <p className="m-0 break-words font-semibold text-slate-900">{name}</p>
+              {row.actor_email ? <p className="m-0 max-w-56 break-words text-xs text-slate-500">{row.actor_email}</p> : null}
             </div>
           </div>
         );
@@ -80,36 +98,51 @@ export function ActivityLogsPage() {
     {
       key: 'action',
       header: 'Action',
-      cell: (row) => (
-        <Badge variant={actionVariant(row.action)} className="whitespace-nowrap">
-          {actionLabel(row)}
-        </Badge>
-      ),
+      className: '!px-1',
+      width: '8%',
+      cell: (row) => {
+        const [entity, action] = actionLabel(row).split(' ');
+        return (
+          <Badge variant={actionVariant(row.action)} className="text-justify leading-tight">
+            <span className="flex flex-col">
+              <span>{entity}</span>
+              <span>{action}</span>
+            </span>
+          </Badge>
+        );
+      },
     },
     {
       key: 'target',
       header: 'Target',
+      className: '!px-1',
+      width: '13%',
       cell: (row) => (
-        <div className="min-w-40 max-w-56">
+        <div className="min-w-0 max-w-56">
           <p className="m-0 font-semibold text-slate-900">{entityLabel(row.entity_type)}</p>
-          <p className="m-0 truncate text-xs text-slate-500">{row.target_name}</p>
+          <p className="m-0 break-words text-xs text-slate-500">{row.target_name}</p>
         </div>
       ),
     },
     {
       key: 'partner',
       header: 'Partner',
+      className: '!px-1',
+      width: '12%',
       cell: (row) => (
-        <div className="min-w-32 text-slate-700">{row.partner_name || '—'}</div>
+        <div className="min-w-0 max-w-40 break-words text-slate-700">
+          {row.partner_name || '—'}
+        </div>
       ),
     },
     {
       key: 'message',
       header: 'Message',
+      width: '33%',
       cell: (row) => {
         const s = describeLog(row);
         return (
-          <p className="m-0 min-w-64 max-w-[32rem] text-slate-700">
+          <p className="m-0 min-w-0 max-w-[32rem] whitespace-normal break-words text-slate-700">
             <span className="font-semibold text-slate-900">{s.actor}</span>{' '}
             <span className="text-brand">{s.verb}</span>{' '}
             <span className="font-semibold text-slate-900">{s.object}</span>
@@ -129,6 +162,8 @@ export function ActivityLogsPage() {
     {
       key: 'time',
       header: 'Time',
+      className: 'whitespace-nowrap tabular-nums',
+      width: '14%',
       cell: (row) => (
         <time dateTime={row.changed_at} className="block whitespace-nowrap text-slate-700">
           {formatDate(row.changed_at)}
@@ -136,156 +171,130 @@ export function ActivityLogsPage() {
         </time>
       ),
     },
-    {
-      key: 'open',
-      header: '',
-      className: 'w-8',
-      cell: () => <ChevronRight className="h-4 w-4 text-slate-400" aria-hidden="true" />,
-    },
   ];
 
   return (
-    <main className="min-h-[calc(100vh-7rem)] bg-slate-50 px-4 py-8 sm:px-6 lg:py-10">
-      <div className="mx-auto max-w-7xl space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">
-              <Activity className="h-4 w-4" aria-hidden="true" /> Directory management
-            </p>
-            <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-              Activity logs
-            </h1>
-            <p className="mb-0 mt-2 max-w-2xl text-sm text-slate-500">
-              Every change made to universities and courses. Select a row to see exactly what changed.
-            </p>
-          </div>
-          <Badge variant="outline" size="md">
-            {total.toLocaleString()} {hasFilters ? 'matching' : total === 1 ? 'entry' : 'entries'}
-          </Badge>
-        </div>
-
-        <SearchBar
-          query={enterprise}
-          onQueryChange={changeFilter(setEnterprise)}
-          label="Search activity by name, email, enterprise name or ID"
-          placeholder="Search by name, email, or enterprise"
-          clearLabel="Clear enterprise search"
+    <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-50 px-3 py-3 sm:px-6 sm:py-5">
+      <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-3">
+        <PageHeader
+          title="Activity logs"
+          description="Every change made to universities and courses. Select a row to see what changed."
+          meta={
+            logsQuery.isError || logsQuery.isPending
+              ? null
+              : `${total.toLocaleString()} ${hasFilters ? "matching" : "total"}`
+          }
+          actions={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void logsQuery.refetch()}
+              disabled={logsQuery.isFetching}
+              leftIcon={<RefreshCw className={`h-3.5 w-3.5 ${logsQuery.isFetching ? 'animate-spin' : ''}`} />}
+            >
+              Refresh
+            </Button>
+          }
         />
 
-        <section
-          className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
-          aria-label="Activity filters"
+        <DirectoryToolbar
+          ariaLabel="Activity search and filters"
+          query={enterprise}
+          onQueryChange={changeFilter(setEnterprise)}
+          searchLabel="Search activity"
+          searchPlaceholder="Search name, email, enterprise…"
+          activeFilterCount={[entityType, action, startDate, endDate].filter(Boolean).length}
+          hasActiveFilters={hasFilters}
+          onClearAll={clearFilters}
         >
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto] lg:items-end">
-            <label className="block text-xs font-medium text-slate-600">
-              Section
-              <select
-                value={entityType}
-                onChange={(event) => changeFilter(setEntityType)(event.target.value)}
-                className={`${controlClass} mt-1.5 w-full`}
-              >
-                <option value="">All sections</option>
-                <option value="university">Universities</option>
-                <option value="course">Courses</option>
-              </select>
-            </label>
-            <label className="block text-xs font-medium text-slate-600">
-              Action
-              <select
-                value={action}
-                onChange={(event) => changeFilter(setAction)(event.target.value)}
-                className={`${controlClass} mt-1.5 w-full`}
-              >
-                <option value="">All actions</option>
-                <option value="CREATE">Created</option>
-                <option value="UPDATE">Updated</option>
-                <option value="DELETE">Deleted</option>
-              </select>
-            </label>
-            <label className="block text-xs font-medium text-slate-600">
-              From date
-              <input
-                type="date"
-                value={startDate}
-                max={endDate || undefined}
-                onChange={(event) => changeFilter(setStartDate)(event.target.value)}
-                className={`${controlClass} mt-1.5 w-full`}
-              />
-            </label>
-            <label className="block text-xs font-medium text-slate-600">
-              To date
-              <input
-                type="date"
-                value={endDate}
-                min={startDate || undefined}
-                onChange={(event) => changeFilter(setEndDate)(event.target.value)}
-                className={`${controlClass} mt-1.5 w-full`}
-              />
-            </label>
-            <div className="flex gap-2">
-              <Button variant="secondary" size="sm" disabled={!hasFilters} onClick={clearFilters}>
-                Clear filters
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void logsQuery.refetch()}
-                disabled={logsQuery.isFetching}
-                leftIcon={<RefreshCw className={`h-3.5 w-3.5 ${logsQuery.isFetching ? 'animate-spin' : ''}`} />}
-              >
-                Refresh
-              </Button>
-            </div>
-          </div>
-        </section>
+          <ToolbarField label="Section" htmlFor="activity-section">
+            <select
+              id="activity-section"
+              value={entityType}
+              onChange={(event) => changeFilter(setEntityType)(event.target.value)}
+              className={controlClass}
+            >
+              <option value="">All sections</option>
+              <option value="university">Universities</option>
+              <option value="course">Courses</option>
+            </select>
+          </ToolbarField>
+          <ToolbarField label="Action" htmlFor="activity-action">
+            <select
+              id="activity-action"
+              value={action}
+              onChange={(event) => changeFilter(setAction)(event.target.value)}
+              className={controlClass}
+            >
+              <option value="">All actions</option>
+              <option value="CREATE">Created</option>
+              <option value="UPDATE">Updated</option>
+              <option value="DELETE">Deleted</option>
+            </select>
+          </ToolbarField>
+          <ToolbarField label="From" htmlFor="activity-from" className="lg:w-40">
+            <input
+              id="activity-from"
+              type="date"
+              value={startDate}
+              max={endDate || undefined}
+              onChange={(event) => changeFilter(setStartDate)(event.target.value)}
+              className={controlClass}
+            />
+          </ToolbarField>
+          <ToolbarField label="To" htmlFor="activity-to" className="lg:w-40">
+            <input
+              id="activity-to"
+              type="date"
+              value={endDate}
+              min={startDate || undefined}
+              onChange={(event) => changeFilter(setEndDate)(event.target.value)}
+              className={controlClass}
+            />
+          </ToolbarField>
+        </DirectoryToolbar>
 
         {logsQuery.isPending ? (
-          <div
-            className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center text-sm text-slate-500"
-            role="status"
-          >
-            Loading activity…
-          </div>
+          <TableSkeleton />
         ) : logsQuery.isError ? (
-          <div className="rounded-xl border border-red-200 bg-white px-6 py-12 text-center" role="alert">
-            <p className="m-0 text-sm font-semibold text-red-700">Unable to load activity</p>
-            <p className="mb-4 mt-2 text-sm text-slate-500">{logsQuery.error.message}</p>
-            <Button variant="secondary" onClick={() => void logsQuery.refetch()}>
-              Try again
-            </Button>
-          </div>
+          <ErrorState
+            title="Unable to load activity"
+            message={logsQuery.error.message}
+            onRetry={() => void logsQuery.refetch()}
+          />
         ) : items.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center">
-            <SearchX className="mx-auto h-8 w-8 text-slate-300" aria-hidden="true" />
-            <h2 className="mb-1 mt-3 text-base font-semibold text-slate-800">No activity found</h2>
-            <p className="m-0 text-sm text-slate-500">
-              {hasFilters
-                ? 'No entries match the selected filters.'
-                : 'Changes to universities and courses will appear here.'}
-            </p>
-          </div>
+          <EmptyState
+            title="No activity found"
+            body={
+              hasFilters
+                ? "No entries match the selected filters."
+                : "Changes to universities and courses will appear here."
+            }
+            action={
+              hasFilters ? (
+                <Button variant="outline" size="sm" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
-          <div className={logsQuery.isPlaceholderData ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
-            <DataTable
-              ariaLabel="Activity log"
-              columns={columns}
-              rows={items}
-              getRowKey={(row) => String(row.id)}
-              minWidth={1120}
-              summary={
-                <>
-                  <span className="font-semibold text-slate-900">{total.toLocaleString()}</span>{' '}
-                  {total === 1 ? 'entry' : 'entries'}
-                </>
-              }
-              hint="Select a row for details"
-              page={page}
-              pageCount={pageCount}
-              onPageChange={setPage}
-              onRowClick={setSelected}
-              activeRowKey={selected ? String(selected.id) : null}
-            />
-          </div>
+          <DataTable
+            ariaLabel="Activity log"
+            columns={columns}
+            rows={items}
+            getRowKey={(row) => String(row.id)}
+            minWidth={0}
+            justifyText
+            page={page}
+            pageCount={pageCount}
+            pageSize={PAGE_SIZE}
+            total={total}
+            onPageChange={onPageChange}
+            onRowClick={setSelected}
+            activeRowKey={selected ? String(selected.id) : null}
+            isRefreshing={logsQuery.isPlaceholderData}
+          />
         )}
       </div>
 

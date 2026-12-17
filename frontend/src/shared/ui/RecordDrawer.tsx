@@ -4,9 +4,9 @@ import { RecordFields } from '@/shared/ui/RecordViewer';
 
 export const drawerLinkClass = {
   primary:
-    'inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-medium text-white no-underline shadow-sm transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2',
+    'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-brand px-4 text-sm font-medium text-white no-underline shadow-sm transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2',
   secondary:
-    'inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-800 no-underline transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2',
+    'inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-800 no-underline transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2',
 };
 
 export type RecordHighlight = { label: string; value: ReactNode };
@@ -77,10 +77,10 @@ export function RecordDrawer({
     >
       <div className="flex flex-col gap-6">
         {highlights.length > 0 ? (
-          <dl className="m-0 divide-y divide-slate-100 rounded-xl border border-slate-200">
+          <dl className="m-0 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
             {highlights.map((item) => (
-              <div key={item.label} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 px-3 py-2.5 text-sm">
-                <dt className="text-slate-500">{item.label}</dt>
+              <div key={item.label} className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-baseline gap-3 px-4 py-2.5 text-sm">
+                <dt className="text-xs font-medium text-slate-500">{item.label}</dt>
                 <dd className="m-0 min-w-0 break-words text-slate-900">{item.value || '—'}</dd>
               </div>
             ))}

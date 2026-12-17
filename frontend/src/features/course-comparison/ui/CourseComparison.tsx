@@ -105,7 +105,7 @@ export const CourseComparison: React.FC<CourseComparisonProps> = ({
               <tr>
                 <th
                   scope="col"
-                  className="sticky left-0 z-10 w-40 border-b border-slate-100 bg-white px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400"
+                  className="sticky top-0 left-0 z-20 w-40 border-b border-slate-100 bg-white px-5 py-4 text-xs font-semibold tracking-wide text-slate-600"
                 >
                   Program
                 </th>
@@ -113,7 +113,7 @@ export const CourseComparison: React.FC<CourseComparisonProps> = ({
                   <th
                     key={course.id}
                     scope="col"
-                    className="border-b border-slate-100 px-5 py-4 align-top"
+                    className="sticky top-0 z-10 border-b border-slate-100 bg-white px-5 py-4 align-top"
                   >
                     <div className="flex items-center gap-2">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-[9px] font-bold text-white">

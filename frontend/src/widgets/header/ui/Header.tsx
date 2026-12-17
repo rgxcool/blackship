@@ -50,21 +50,21 @@ export function Header() {
                     <nav className="flex items-center gap-0.5 sm:gap-1">
                         <Link
                             to="/universities"
-                            className="rounded-md px-2 py-1.5 text-xs font-medium text-slate-600 no-underline transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 [&.active]:bg-brand-tint [&.active]:text-indigo-700 sm:px-3 sm:text-sm"
+                            className="rounded-md px-2 py-1.5 text-xs font-medium text-slate-600 no-underline transition-colors hover:bg-slate-100 hover:text-slate-900  [&.active]:bg-brand-tint [&.active]:text-brand sm:px-3 sm:text-sm"
                             activeOptions={{ exact: false }}
                         >
                             Universities
                         </Link>
                         <Link
                             to="/courses"
-                            className="rounded-md px-2 py-1.5 text-xs font-medium text-slate-600 no-underline transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 [&.active]:bg-brand-tint [&.active]:text-indigo-700 sm:px-3 sm:text-sm"
+                            className="rounded-md px-2 py-1.5 text-xs font-medium text-slate-600 no-underline transition-colors hover:bg-slate-100 hover:text-slate-900  [&.active]:bg-brand-tint [&.active]:text-brand sm:px-3 sm:text-sm"
                             activeOptions={{ exact: false }}
                         >
                             Courses
                         </Link>
                         <Link
                             to="/activity-logs"
-                            className="rounded-md px-2 py-1.5 text-xs font-medium text-slate-600 no-underline transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 [&.active]:bg-brand-tint [&.active]:text-indigo-700 sm:px-3 sm:text-sm"
+                            className="rounded-md px-2 py-1.5 text-xs font-medium text-slate-600 no-underline transition-colors hover:bg-slate-100 hover:text-slate-900  [&.active]:bg-brand-tint [&.active]:text-brand sm:px-3 sm:text-sm"
                             activeOptions={{ exact: false }}
                         >
                             Activity logs
@@ -76,7 +76,7 @@ export function Header() {
                     <button
                         type="button"
                         onClick={() => setOpen((prev) => !prev)}
-                        className="inline-flex h-9 w-9 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-slate-200/80 bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400"
+                        className="inline-flex h-9 w-9 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-slate-200/80 bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900 "
                         aria-label="Open profile menu"
                         aria-expanded={open}
                         aria-haspopup="true"
@@ -97,7 +97,7 @@ export function Header() {
 
                     {open && (
                         <div
-                            className="absolute right-0 mt-2 w-56 min-w-48 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-[0_10px_25px_rgb(226_232_240_/_0.5)]"
+                            className="absolute right-0 mt-2 w-56 min-w-48 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-pop"
                             role="menu"
                             aria-orientation="vertical"
                         >
@@ -113,7 +113,7 @@ export function Header() {
                                 type="button"
                                 onClick={handleLogout}
                                 role="menuitem"
-                                className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-3 py-2 text-left font-[inherit] text-sm text-red-600 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400"
+                                className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-3 py-2 text-left font-[inherit] text-sm text-red-600 hover:bg-red-50 "
                             >
                                 <svg
                                     xmlns="http://www.w3.org/2000/svg"

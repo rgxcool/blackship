@@ -30,7 +30,7 @@ func (r *ActivityLogRepository) List(ctx context.Context, filter models.Activity
 	offsetPlaceholder := len(args)
 	query := `SELECT l.log_id, l.entity_type, l.entity_id, l.action,
        COALESCE(l.actor_enterprise_id, ''),
-       COALESCE(NULLIF(l.actor_user_name, ''), 'Unknown user'),
+              COALESCE(NULLIF(l.actor_user_name, ''), NULLIF(l.actor_enterprise_name, ''), NULLIF(l.actor_enterprise_id, ''), 'Unknown user'),
        l.actor_is_platform, COALESCE(l.actor_email, ''), COALESCE(l.actor_avatar, ''),
        COALESCE(NULLIF(eu.name, ''), NULLIF(c.course_name, ''), l.entity_id),
        COALESCE(pe.name, CASE WHEN l.owner_enterprise_id IS NULL THEN 'Asterconsult' ELSE '' END),

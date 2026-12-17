@@ -67,13 +67,13 @@ export function CourseDetailPage({ id }: CourseDetailPageProps) {
           <>
             <header className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">Course details</p>
+                <p className="mb-2 text-xs font-semibold tracking-wide text-indigo-600">Course details</p>
                 <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{course.title}</h1>
                 <p className="mb-0 mt-2 text-sm text-slate-500">{course.code || course.id}{university ? ` · ${university.name}` : ''}</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Badge variant={statusVariant(course.status)}>{course.status || 'Unknown'}</Badge>
-                {partner ? <Badge variant="primary" dotColor="#4f46e5">{partner}</Badge> : null}
+                {partner ? <Badge variant="primary" dotColor="#6d28d9">{partner}</Badge> : null}
                 {version ? <Badge variant="outline">v{version}</Badge> : null}
                 <Badge variant="outline">Updated {formatDateTime(course.updated_at)}</Badge>
                 {universityId ? (
@@ -89,7 +89,7 @@ export function CourseDetailPage({ id }: CourseDetailPageProps) {
               simpleContent={(
                 <section className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-4" aria-label="Associated university">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="m-0 text-xs font-semibold uppercase tracking-wide text-indigo-800">Associated university</h3>
+                    <h3 className="m-0 text-xs font-semibold tracking-wide text-indigo-800">Associated university</h3>
                     {universityId ? (
                       <Link to="/universities/$id" params={{ id: universityId }} className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 no-underline hover:text-indigo-900">
                         Visit university <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />

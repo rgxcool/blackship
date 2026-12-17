@@ -67,7 +67,7 @@ export function Combobox({
   };
 
   return (
-    <div ref={rootRef} className="relative mt-1">
+    <div ref={rootRef} className="relative">
       <input
         id={id}
         type="text"
@@ -86,7 +86,7 @@ export function Combobox({
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-16 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+        className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-3 pr-16 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15"
       />
       <div className="absolute inset-y-0 right-2 flex items-center gap-1">
         {value ? (
@@ -120,7 +120,7 @@ export function Combobox({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg"
+          className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-pop"
         >
           {filtered.length === 0 ? (
             <li className="px-3 py-2 text-slate-400">No matches</li>

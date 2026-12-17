@@ -3,20 +3,22 @@ import { useEffect } from 'react';
 import { getToken, isAuthConfigured, login } from '@/shared/auth';
 import { Header } from '@/widgets/header';
 import { Sidebar } from '@/widgets/sidebar';
-import { Footer } from '@/widgets/footer';
 
 function RootLayout() {
+    const isDirectoryListPage = useLocation({
+        select: (location) => ['/universities', '/courses', '/activity-logs'].includes(location.pathname),
+    });
+
     return (
-        <div className="flex min-h-screen bg-slate-50 text-slate-900">
+        <div className={`flex ${isDirectoryListPage ? 'h-dvh overflow-hidden' : 'min-h-screen'} bg-slate-50 text-slate-900`}>
             <Sidebar />
-            <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-                <div className="lg:hidden">
+            <div className={`flex ${isDirectoryListPage ? 'h-full min-h-0 overflow-hidden' : 'min-h-screen'} min-w-0 flex-1 flex-col`}>
+                <div className="shrink-0 lg:hidden">
                     <Header />
                 </div>
-                <div className="flex-1">
+                <div className={isDirectoryListPage ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'flex-1'}>
                     <Outlet />
                 </div>
-                <Footer />
             </div>
         </div>
     );

@@ -54,6 +54,7 @@ export function UniversityDetailPage({ id }: UniversityDetailPageProps) {
 
   const countryLabel = university?.country_name || university?.country_iso;
   const partner = university ? universityPartner(university) : '';
+  const universityVersion = versionFor(university);
 
   return (
     <main className="min-h-[calc(100vh-7rem)] bg-slate-50 px-4 py-8 sm:px-6 lg:py-10">
@@ -73,13 +74,14 @@ export function UniversityDetailPage({ id }: UniversityDetailPageProps) {
           <>
             <header className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">University details</p>
+                <p className="mb-2 text-xs font-semibold tracking-wide text-indigo-600">University details</p>
                 <h1 className="m-0 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{university.name}</h1>
                 <p className="mb-0 mt-2 text-sm text-slate-500">{university.slug} · {countryLabel}</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Badge variant={statusVariant(university.status)}>{university.status || 'Unknown'}</Badge>
-                {partner ? <Badge variant="primary" dotColor="#4f46e5">{partner}</Badge> : null}
+                {partner ? <Badge variant="primary" dotColor="#6d28d9">{partner}</Badge> : null}
+                {universityVersion ? <Badge variant="outline">v{universityVersion}</Badge> : null}
                 <Badge variant="outline">Updated {formatDateTime(university.updated_at)}</Badge>
               </div>
             </header>
@@ -88,10 +90,11 @@ export function UniversityDetailPage({ id }: UniversityDetailPageProps) {
               record={university}
               simpleContent={(
                 <section className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-4" aria-label="Directory highlights">
-                  <h3 className="m-0 text-xs font-semibold uppercase tracking-wide text-indigo-800">Directory highlights</h3>
-                  <dl className="mb-0 mt-3 grid gap-3 sm:grid-cols-3">
+                  <h3 className="m-0 text-xs font-semibold tracking-wide text-indigo-800">Directory highlights</h3>
+                  <dl className="mb-0 mt-3 grid gap-3 sm:grid-cols-4">
                     <div><dt className="text-xs text-slate-500">Country</dt><dd className="m-0 mt-1 text-sm font-medium text-slate-800">{countryLabel || '—'}</dd></div>
                     <div><dt className="text-xs text-slate-500">Partner</dt><dd className="m-0 mt-1 text-sm font-medium text-slate-800">{partner || '—'}</dd></div>
+                    <div><dt className="text-xs text-slate-500">Version</dt><dd className="m-0 mt-1 text-sm font-medium text-slate-800">{universityVersion ? `v${universityVersion}` : '—'}</dd></div>
                     <div><dt className="text-xs text-slate-500">Updated at</dt><dd className="m-0 mt-1 text-sm font-medium text-slate-800">{formatDateTime(university.updated_at)}</dd></div>
                   </dl>
                 </section>
@@ -126,10 +129,19 @@ export function UniversityDetailPage({ id }: UniversityDetailPageProps) {
               ) : coursesQuery.isError ? (
                 <div className="px-5 py-10 text-center text-sm text-red-700" role="alert">{coursesQuery.error instanceof Error ? coursesQuery.error.message : 'Associated courses could not be loaded.'}</div>
               ) : coursesQuery.data?.length ? (
-                <div className="overflow-x-auto">
+                <div className="max-h-[70vh] overflow-auto">
                   <table className="w-full min-w-[900px] border-collapse text-left text-sm">
-                    <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      <tr><th className="px-5 py-3">Course</th><th className="px-4 py-3">Course ID</th><th className="px-4 py-3">Type / category</th><th className="px-4 py-3">Partner</th><th className="px-4 py-3">Version</th><th className="px-4 py-3">Updated at</th><th className="px-4 py-3">Status</th><th className="px-5 py-3 text-right">Action</th></tr>
+                    <thead className="bg-slate-50 text-xs font-semibold tracking-wide text-slate-600">
+                      <tr>
+                        <th className="sticky top-0 z-10 bg-slate-50 px-5 py-3">Course</th>
+                        <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Course ID</th>
+                        <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Type / category</th>
+                        <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Partner</th>
+                        <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Version</th>
+                        <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Updated at</th>
+                        <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Status</th>
+                        <th className="sticky top-0 z-10 bg-slate-50 px-5 py-3 text-right">Action</th>
+                      </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {coursesQuery.data.map((course) => {
@@ -137,14 +149,14 @@ export function UniversityDetailPage({ id }: UniversityDetailPageProps) {
                         const version = versionFor(course);
                         return (
                           <tr className="hover:bg-slate-50/80" key={course.id}>
-                            <td className="px-5 py-4 font-semibold text-slate-900">{course.title || 'Untitled course'}</td>
-                            <td className="px-4 py-4 text-xs text-slate-500">{course.id}</td>
-                            <td className="px-4 py-4 text-slate-600">{course.level || course.degree || course.stream || '—'}</td>
-                            <td className="px-4 py-4">{partnerName ? <Badge variant="primary" dotColor="#4f46e5">{partnerName}</Badge> : <span className="text-slate-400">—</span>}</td>
-                            <td className="px-4 py-4">{version ? <Badge variant="outline">v{version}</Badge> : <span className="text-slate-400">—</span>}</td>
-                            <td className="px-4 py-4 text-slate-600">{formatDateTime(course.updated_at)}</td>
-                            <td className="px-4 py-4"><Badge variant={statusVariant(course.status)}>{course.status || 'Unknown'}</Badge></td>
-                            <td className="px-5 py-4 text-right">
+                            <td className="px-5 py-2 align-middle font-semibold text-slate-900">{course.title || 'Untitled course'}</td>
+                            <td className="px-4 py-2 align-middle text-xs text-slate-500">{course.id}</td>
+                            <td className="px-4 py-2 align-middle text-slate-600">{course.level || course.degree || course.stream || '—'}</td>
+                            <td className="px-4 py-2 align-middle">{partnerName ? <Badge variant="primary" dotColor="#6d28d9">{partnerName}</Badge> : <span className="text-slate-400">—</span>}</td>
+                            <td className="px-4 py-2 align-middle">{version ? <Badge variant="outline">v{version}</Badge> : <span className="text-slate-400">—</span>}</td>
+                            <td className="whitespace-nowrap px-4 py-2 align-middle tabular-nums text-slate-600">{formatDateTime(course.updated_at)}</td>
+                            <td className="px-4 py-2 align-middle"><Badge variant={statusVariant(course.status)}>{course.status || 'Unknown'}</Badge></td>
+                            <td className="px-5 py-2 text-right align-middle">
                               <Link to="/courses/$id" params={{ id: course.id }} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 no-underline hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700">
                                 View details <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                               </Link>
