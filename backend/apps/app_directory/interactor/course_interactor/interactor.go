@@ -100,24 +100,22 @@ func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*models.C
 		Scholarship:           in.Scholarship,
 	}
 
-	var err error
-	for i := 0; i < 10; i++ {
+	for attempt := 1; ; attempt++ {
 		slug := baseSlug
-		if i > 0 {
-			slug = fmt.Sprintf("%s-%d", baseSlug, i+1)
+		if attempt > 1 {
+			slug = fmt.Sprintf("%s-%d", baseSlug, attempt)
 		}
-		err = s.repo.Insert(ctx, c, slug, private)
+
+		err := s.repo.Insert(ctx, c, slug, private)
 		if err == nil {
 			s.logger.Info("course created", "course_id", c.ID)
 			return c, nil
 		}
 		if !errors.Is(err, domainerror.ErrCourseSlugTaken) {
-			s.logger.Error("course create failed", "error", err)
+			s.logger.Error("course create failed", "base_slug", baseSlug, "error", err)
 			return nil, err
 		}
 	}
-	s.logger.Error("course create failed", "error", err)
-	return nil, err
 }
 
 func (s *Interactor) Get(ctx context.Context, v models.Viewer, id string) (*models.Course, error) {
