@@ -175,7 +175,8 @@ func (s *Interactor) Partners(ctx context.Context) ([]string, error) {
 }
 
 func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*models.University, error) {
-	if !validID(in.EnterpriseID) || in.ID == "" {
+	allowedID := validID(in.EnterpriseID) || (models.ActorFrom(ctx).IsAdmin && validReadID(in.EnterpriseID))
+	if !allowedID || in.ID == "" {
 		return nil, domainerror.ErrUniversityInvalidInput
 	}
 
@@ -187,7 +188,8 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*models.U
 	}
 
 	// Shared fields and status belong to the creator; Details belong to everyone.
-	isCreator := u.CreatedByEnterpriseID == in.EnterpriseID
+	isCreator := u.CreatedByEnterpriseID == in.EnterpriseID ||
+		(u.IsAsterconsult && models.ActorFrom(ctx).IsAdmin)
 	touchesShared := in.Name != nil || in.LogoURL != nil || in.Website != nil ||
 		in.BasicDescription != nil || in.Email != nil || in.Location != nil ||
 		in.State != nil || in.EducationLevels != nil || in.Campuses != nil ||
@@ -265,7 +267,9 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*models.U
 }
 
 func (s *Interactor) Delete(ctx context.Context, enterpriseID, id string) error {
-	if !validID(enterpriseID) || id == "" {
+	// Platform users may delete without an enterprise ID.
+	allowed := validID(enterpriseID) || (models.ActorFrom(ctx).IsAdmin && validReadID(enterpriseID))
+	if !allowed || id == "" {
 		return domainerror.ErrUniversityInvalidInput
 	}
 	if err := s.repo.Delete(ctx, enterpriseID, id); err != nil {

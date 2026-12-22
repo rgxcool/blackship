@@ -17,7 +17,7 @@ export const DELETE_UNIVERSITY_PATH = '/delete-university-by-id';
 export function updateCourse(id: string, body: unknown, enterpriseID?: string): Promise<unknown> {
   return apiFetch(updateCoursePath(id), {
     method: 'POST',
-    headers: requiredEnterpriseHeaders(enterpriseID),
+    headers: enterpriseID ? requiredEnterpriseHeaders(enterpriseID) : undefined,
     body: JSON.stringify(body),
   });
 }
@@ -25,7 +25,7 @@ export function updateCourse(id: string, body: unknown, enterpriseID?: string): 
 export function deleteCourse(id: string, enterpriseID?: string): Promise<unknown> {
   return apiFetch(deleteCoursePath(id), {
     method: 'POST',
-    headers: requiredEnterpriseHeaders(enterpriseID),
+    headers: enterpriseID ? requiredEnterpriseHeaders(enterpriseID) : undefined,
   });
 }
 
@@ -39,7 +39,7 @@ export function createCourse(body: unknown): Promise<unknown> {
 export function updateUniversity(body: unknown, enterpriseID?: string): Promise<unknown> {
   return apiFetch(UPDATE_UNIVERSITY_PATH, {
     method: 'POST',
-    headers: requiredEnterpriseHeaders(enterpriseID),
+    headers: enterpriseID ? requiredEnterpriseHeaders(enterpriseID) : undefined,
     body: JSON.stringify(body),
   });
 }
@@ -47,7 +47,7 @@ export function updateUniversity(body: unknown, enterpriseID?: string): Promise<
 export function deleteUniversity(id: string, enterpriseID?: string): Promise<unknown> {
   return apiFetch(DELETE_UNIVERSITY_PATH, {
     method: 'POST',
-    headers: requiredEnterpriseHeaders(enterpriseID),
+    headers: enterpriseID ? requiredEnterpriseHeaders(enterpriseID) : undefined,
     body: JSON.stringify({ id }),
   });
 }
