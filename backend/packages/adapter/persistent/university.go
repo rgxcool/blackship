@@ -310,7 +310,9 @@ func (r *UniversityRepository) Delete(ctx context.Context, enterpriseID, id stri
 			return err
 		}
 		q := tx.Model(&universityModel{}).Where("university_id = ?", id)
-		if enterpriseID == "" {
+		if models.ActorFrom(ctx).IsAdmin {
+			q = q.Where("(is_asterconsult OR created_by_enterprise_id = ?) AND deleted_at IS NULL", enterpriseID)
+		} else if enterpriseID == "" {
 			q = q.Where("(created_by_enterprise_id IS NULL OR created_by_enterprise_id = '')")
 		} else {
 			q = q.Where("created_by_enterprise_id = ?", enterpriseID)

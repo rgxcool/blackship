@@ -21,9 +21,10 @@ func NewActivityLogRepository(pool *pgxpool.Pool) *ActivityLogRepository {
 func (r *ActivityLogRepository) List(ctx context.Context, filter models.ActivityLogFilter) ([]models.ActivityLog, int64, error) {
 	where, args := activityLogWhere(filter)
 	var total int64
-	if err := r.pool.QueryRow(ctx, "SELECT count(*) FROM directory_log l"+where, args...).Scan(&total); err != nil {
-		return nil, 0, err
-	}
+	countErr := make(chan error, 1)
+	go func(countArgs []any) {
+		countErr <- r.pool.QueryRow(ctx, "SELECT count(*) FROM directory_log l"+where, countArgs...).Scan(&total)
+	}(args)
 
 	args = append(args, filter.Limit, (filter.Page-1)*filter.Limit)
 	limitPlaceholder := len(args) - 1
@@ -73,6 +74,9 @@ LEFT JOIN enterprise pe ON pe.enterprise_id = l.owner_enterprise_id` + where +
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	if err := <-countErr; err != nil {
 		return nil, 0, err
 	}
 	return items, total, nil
