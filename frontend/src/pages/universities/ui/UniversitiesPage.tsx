@@ -28,6 +28,7 @@ import {
   drawerLinkClass,
   type DataTableColumn,
 } from "@/shared/ui";
+import { RecordCount } from '@/shared/ui/RecordCount';
 import { UniversityCreate, UniversityDelete, UniversityUpdate } from "@/pages/universities/ui/UniversityEditors";
 import { useDebouncedValue } from "@/shared/lib";
 
@@ -230,7 +231,7 @@ export function UniversitiesPage({
           actions={
             universitiesQuery.isError || universitiesQuery.isPending ? null : (
               <div className="flex items-center gap-2">
-                <Badge variant="outline">{total} records</Badge>
+                <RecordCount total={total} />
                 <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
                   Add university
                 </Button>

@@ -15,6 +15,7 @@ import {
   ToolbarField,
   type DataTableColumn,
 } from '@/shared/ui';
+import { RecordCount } from '@/shared/ui/RecordCount';
 import { useDebouncedValue } from '@/shared/lib';
 import {
   actionLabel,
@@ -177,21 +178,19 @@ export function ActivityLogsPage({
         <PageHeader
           title="Activity logs"
           description="Every change made to universities and courses. Select a row to see what changed."
-          meta={
-            logsQuery.isError || logsQuery.isPending
-              ? null
-              : `${total.toLocaleString()} ${hasFilters ? "matching" : "total"}`
-          }
           actions={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void logsQuery.refetch()}
-              disabled={logsQuery.isFetching}
-              leftIcon={<RefreshCw className={`h-3.5 w-3.5 ${logsQuery.isFetching ? 'animate-spin' : ''}`} />}
-            >
-              Refresh
-            </Button>
+            <div className="flex items-center gap-2">
+              {logsQuery.isError || logsQuery.isPending ? null : <RecordCount total={total} />}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void logsQuery.refetch()}
+                disabled={logsQuery.isFetching}
+                leftIcon={<RefreshCw className={`h-3.5 w-3.5 ${logsQuery.isFetching ? 'animate-spin' : ''}`} />}
+              >
+                Refresh
+              </Button>
+            </div>
           }
         />
 

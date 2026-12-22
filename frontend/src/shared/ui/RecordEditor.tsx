@@ -177,43 +177,57 @@ export function UpdatePanel({ recordLabel, actor, path, initialBody, fields, onS
   );
 }
 
-export function DeletePanel({ recordLabel, actor, path, body, confirmText, onDelete, onSuccess }: PanelProps & DeleteRequest) {
+export function DeletePanel({ recordLabel, actor, confirmText, onDelete, onSuccess }: PanelProps & DeleteRequest) {
   const confirmId = useId();
+  const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const { sending, result, send } = useRequest();
 
   return (
-    <section className="flex flex-col gap-3" aria-label={`Delete ${recordLabel}`}>
-      <Endpoint path={path} />
-      <p className="m-0 text-xs text-slate-500">
-        It is removed from the directory.
+    <section className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50/50 p-4" aria-label={`Delete ${recordLabel}`}>
+      <h3 className="m-0 text-base font-semibold text-slate-900">Delete this {recordLabel}</h3>
+      <p className="m-0 text-sm text-slate-600">
+        <strong className="break-words">{confirmText}</strong> will be removed from the directory.
       </p>
-      {body ? (
-        <pre className="m-0 overflow-auto rounded-xl bg-slate-900 p-4 text-xs leading-6 text-slate-100">
-          <code>{pretty(body)}</code>
-        </pre>
+      {!open ? (
+        <Button variant="outline" className="self-start text-red-700!" onClick={() => setOpen(true)}>
+          Delete {recordLabel}
+        </Button>
+      ) : (
+        <>
+          <label htmlFor={confirmId} className="text-sm text-slate-700">
+            Type <strong className="select-all break-words">{confirmText}</strong> to confirm
+          </label>
+          <input
+            id={confirmId}
+            autoFocus
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+            autoComplete="off"
+            className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100"
+          />
+          {actor}
+          <div className="flex gap-2">
+            <Button
+              className="bg-red-600! hover:bg-red-700!"
+              loading={sending}
+              disabled={typed.trim() !== confirmText.trim() || result?.ok}
+              leftIcon={<Trash2 className="h-4 w-4" />}
+              onClick={() => void send(onDelete, onSuccess)}
+            >
+              Delete {recordLabel}
+            </Button>
+            <Button variant="ghost" disabled={sending || result?.ok} onClick={() => { setOpen(false); setTyped(''); }}>
+              Cancel
+            </Button>
+          </div>
+        </>
+      )}
+      {result ? (
+        <p role="status" className={`m-0 text-sm ${result.ok ? 'text-emerald-700' : 'text-red-700'}`}>
+          {result.ok ? 'Deleted.' : `Could not delete the ${recordLabel}. ${result.status ? `Error ${result.status}.` : 'Check your connection.'}`}
+        </p>
       ) : null}
-      <label htmlFor={confirmId} className="text-xs font-medium text-slate-700">
-        Type <strong className="select-all break-words text-slate-900">{confirmText}</strong> to confirm
-      </label>
-      <input
-        id={confirmId}
-        value={typed}
-        onChange={(event) => setTyped(event.target.value)}
-        autoComplete="off"
-        className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100"
-      />
-      <RecordedAs actor={actor} />
-      <Button
-        className="self-start bg-red-600! hover:bg-red-700!"
-        loading={sending}
-        disabled={typed.trim() !== confirmText.trim() || result?.ok}
-        leftIcon={<Trash2 className="h-4 w-4" />}
-        onClick={() => void send(onDelete, onSuccess)}
-      >
-        Delete {recordLabel}
-      </Button>
-      <ResponseView result={result} />
     </section>
   );
 }

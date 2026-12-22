@@ -15,9 +15,27 @@ import {
 } from '@/shared/api';
 import { getProfile } from '@/shared/auth';
 import { ActorChip, DeletePanel, UpdatePanel } from '@/shared/ui';
+import { RecordForm, type FormField } from '@/shared/ui/RecordForm';
 
 /** How long the "200" response stays visible before the page moves on. */
 const AFTER_DELETE_MS = 1200;
+
+const COURSE_FORM: FormField[] = [
+  { name: 'title', label: 'Course title', required: true, wide: true },
+  { name: 'code', label: 'Course code' },
+  { name: 'status', label: 'Status', type: 'select', options: ['DRAFT', 'PUBLISHED'] },
+  { name: 'level', label: 'Level' },
+  { name: 'degree', label: 'Degree' },
+  { name: 'stream', label: 'Stream' },
+  { name: 'faculty', label: 'Faculty' },
+  { name: 'language', label: 'Language' },
+  { name: 'fee_currency', label: 'Fee currency' },
+  { name: 'duration', label: 'Duration', type: 'number' },
+  { name: 'duration_unit', label: 'Duration unit' },
+  { name: 'intakes', label: 'Intakes', type: 'list', wide: true },
+  { name: 'is_online', label: 'Offered online', type: 'checkbox' },
+  { name: 'interview_required', label: 'Interview required', type: 'checkbox' },
+];
 
 function useRefreshDirectory() {
   const queryClient = useQueryClient();
@@ -45,20 +63,30 @@ export function CourseCreate() {
   );
 }
 
-/** Editable JSON for course updates, sent to the existing endpoint. */
+/** Form for common fields, with the JSON editor kept for nested data. */
 export function CourseUpdate({ course }: { course: CourseDetailRecord }) {
   const refresh = useRefreshDirectory();
   return (
-    <UpdatePanel
-      key={course.id}
-      recordLabel="course"
-      actor={<CurrentActor />}
-      path={updateCoursePath(course.id)}
-      initialBody={buildCourseUpdateBody(course)}
-      fields={COURSE_UPDATE_FIELDS}
-      onSend={(body) => updateCourse(course.id, body, course.created_by_enterprise_id)}
-      onSuccess={refresh}
-    />
+    <div key={course.id} className="flex flex-col gap-4">
+      <RecordForm
+        record={course}
+        fields={COURSE_FORM}
+        onSave={(changes) => updateCourse(course.id, changes, course.created_by_enterprise_id)}
+        onSuccess={refresh}
+      />
+      <details>
+        <summary className="cursor-pointer text-sm font-medium text-slate-600">Advanced: edit as JSON</summary>
+        <UpdatePanel
+          recordLabel="course"
+          actor={<CurrentActor />}
+          path={updateCoursePath(course.id)}
+          initialBody={buildCourseUpdateBody(course)}
+          fields={COURSE_UPDATE_FIELDS}
+          onSend={(body) => updateCourse(course.id, body, course.created_by_enterprise_id)}
+          onSuccess={refresh}
+        />
+      </details>
+    </div>
   );
 }
 

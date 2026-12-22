@@ -15,9 +15,23 @@ import {
 } from '@/shared/api';
 import { getProfile } from '@/shared/auth';
 import { ActorChip, DeletePanel, UpdatePanel } from '@/shared/ui';
+import { RecordForm, type FormField } from '@/shared/ui/RecordForm';
 
 /** How long the "200" response stays visible before the page moves on. */
 const AFTER_DELETE_MS = 1200;
+
+const UNIVERSITY_FORM: FormField[] = [
+  { name: 'name', label: 'University name', required: true, wide: true },
+  { name: 'status', label: 'Status', type: 'select', options: ['DRAFT', 'PUBLISHED'] },
+  { name: 'created_by_enterprise_name', label: 'Partner name' },
+  { name: 'website', label: 'Website' },
+  { name: 'email', label: 'Email' },
+  { name: 'logo_url', label: 'Logo URL', wide: true },
+  { name: 'location', label: 'Location' },
+  { name: 'state', label: 'State' },
+  { name: 'education_levels', label: 'Education levels', type: 'list', wide: true },
+  { name: 'basic_description', label: 'Description', type: 'textarea', wide: true },
+];
 
 function useRefreshDirectory() {
   const queryClient = useQueryClient();
@@ -45,20 +59,30 @@ export function UniversityCreate() {
   );
 }
 
-/** Editable JSON for university updates, sent to the existing endpoint. */
+/** Form for common fields, with the JSON editor kept for nested data. */
 export function UniversityUpdate({ university }: { university: UniversityRecord }) {
   const refresh = useRefreshDirectory();
   return (
-    <UpdatePanel
-      key={university.id}
-      recordLabel="university"
-      actor={<CurrentActor />}
-      path={UPDATE_UNIVERSITY_PATH}
-      initialBody={buildUniversityUpdateBody(university)}
-      fields={UNIVERSITY_UPDATE_FIELDS}
-      onSend={(body) => updateUniversity(body, university.created_by_enterprise_id)}
-      onSuccess={refresh}
-    />
+    <div key={university.id} className="flex flex-col gap-4">
+      <RecordForm
+        record={university}
+        fields={UNIVERSITY_FORM}
+        onSave={(changes) => updateUniversity({ id: university.id, ...changes }, university.created_by_enterprise_id)}
+        onSuccess={refresh}
+      />
+      <details>
+        <summary className="cursor-pointer text-sm font-medium text-slate-600">Advanced: edit as JSON</summary>
+        <UpdatePanel
+          recordLabel="university"
+          actor={<CurrentActor />}
+          path={UPDATE_UNIVERSITY_PATH}
+          initialBody={buildUniversityUpdateBody(university)}
+          fields={UNIVERSITY_UPDATE_FIELDS}
+          onSend={(body) => updateUniversity(body, university.created_by_enterprise_id)}
+          onSuccess={refresh}
+        />
+      </details>
+    </div>
   );
 }
 

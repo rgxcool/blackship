@@ -29,6 +29,7 @@ import {
   drawerLinkClass,
   type DataTableColumn,
 } from "@/shared/ui";
+import { RecordCount } from '@/shared/ui/RecordCount';
 import { CourseCreate, CourseDelete, CourseUpdate } from "@/pages/courses/ui/CourseEditors";
 
 const PAGE_SIZE = 20;
@@ -258,7 +259,7 @@ export function CourseManagementPage({
           actions={
             coursesQuery.isError || coursesQuery.isPending ? null : (
               <div className="flex items-center gap-2">
-                <Badge variant="outline">{total} records</Badge>
+                <RecordCount total={total} />
                 <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
                   Add course
                 </Button>
