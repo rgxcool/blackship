@@ -1,12 +1,11 @@
 package commands
 
 import (
-	"context"
 	"log"
 	"os"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/cobra"
+	"gorm.io/gorm"
 
 	"pkg/framework"
 )
@@ -24,12 +23,13 @@ func (s *SeedCommand) Setup(cmd *cobra.Command) {
 }
 
 func (s *SeedCommand) Run() framework.CommandRunner {
-	return func(pool *pgxpool.Pool) {
+	return func(db *gorm.DB) {
 		sql, err := os.ReadFile(s.file)
 		if err != nil {
 			log.Fatal(err)
 		}
-		if _, err := pool.Exec(context.Background(), string(sql)); err != nil {
+		// No args: the driver sends it as one simple-protocol query, so multi-statement files work.
+		if err := db.Exec(string(sql)).Error; err != nil {
 			log.Fatal(err)
 		}
 		log.Printf("seeded from %s", s.file)

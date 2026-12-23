@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -25,20 +24,19 @@ func NewUniversityRepository(db *gorm.DB) *UniversityRepository { return &Univer
 
 // translate turns database errors into domain errors.
 func translate(err error) error {
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	if isNoRows(err) {
 		return domainerror.ErrUniversityNotFound
 	}
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		switch pgErr.Code {
-		case "23505": // unique violation
-			switch pgErr.ConstraintName {
+	if code, constraint, ok := constraintError(err); ok {
+		switch code {
+		case pgUniqueViolation:
+			switch constraint {
 			case "university_slug_key":
 				return domainerror.ErrUniversitySlugTaken
 			case "university_match_key_key":
 				return domainerror.ErrUniversityDuplicate
 			}
-		case "23503": // foreign key violation, e.g. unknown country_iso
+		case pgForeignKeyViolation: // e.g. unknown country_iso
 			return domainerror.ErrUniversityInvalidInput
 		}
 	}

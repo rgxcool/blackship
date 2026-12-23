@@ -6,9 +6,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
+	"gorm.io/gorm"
 
 	"pkg/infrastructure/config"
 )
@@ -19,46 +18,42 @@ VALUES ($1, $2, $3, nullif($4, ''), $5::jsonb, nullif($6, ''), nullif($7, ''), $
 
 const purgeAppLogSQL = `DELETE FROM app_log WHERE logged_at < now() - make_interval(days => $1)`
 
-type pgStore struct{ pool *pgxpool.Pool }
+type pgStore struct{ db *gorm.DB }
 
 func (s pgStore) insert(ctx context.Context, batch []Entry) error {
-	b := &pgx.Batch{}
-	for _, e := range batch {
-		b.Queue(insertAppLogSQL, e.Level, e.LevelNo, e.Message, e.Error,
-			string(e.Attributes), e.Source, e.Env, e.Time)
-	}
-	res := s.pool.SendBatch(ctx, b)
-	defer res.Close()
-	for range batch {
-		if _, err := res.Exec(); err != nil {
-			return err
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for _, e := range batch {
+			if err := tx.Exec(insertAppLogSQL, e.Level, e.LevelNo, e.Message, e.Error,
+				string(e.Attributes), e.Source, e.Env, e.Time).Error; err != nil {
+				return fmt.Errorf("insert app_log: %w", err)
+			}
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 func (s pgStore) purge(ctx context.Context, days int) (int64, error) {
-	tag, err := s.pool.Exec(ctx, purgeAppLogSQL, days)
-	if err != nil {
-		return 0, err
+	res := s.db.WithContext(ctx).Exec(purgeAppLogSQL, days)
+	if res.Error != nil {
+		return 0, fmt.Errorf("purge app_log: %w", res.Error)
 	}
-	return tag.RowsAffected(), nil
+	return res.RowsAffected, nil
 }
 
 // NewWithDB builds the application logger: console + daily file as before,
 // plus every record at or above LOG_DB_LEVEL saved to the app_log table.
 // It also becomes the slog default, so slog.Error(...) and log.Printf(...)
 // calls elsewhere in the app end up in the same places.
-func NewWithDB(lc fx.Lifecycle, cfg *config.Config, pool *pgxpool.Pool) Logger {
+func NewWithDB(lc fx.Lifecycle, cfg *config.Config, db *gorm.DB) Logger {
 	base := newBaseHandler(cfg, openOutput(cfg))
 
-	if cfg == nil || !cfg.LogDBEnabled || pool == nil {
+	if cfg == nil || !cfg.LogDBEnabled || db == nil {
 		l := &sloglogger{logger: slog.New(base)}
 		slog.SetDefault(l.logger)
 		return l
 	}
 
-	store := pgStore{pool: pool}
+	store := pgStore{db: db}
 	writer := newDBWriter(store.insert, 0, 0, 0)
 	dbh := newDBHandler(writer.Enqueue, parseLevel(cfg.LogDBLevel), cfg.AppEnv)
 	l := &sloglogger{logger: slog.New(fanoutHandler{base, dbh})}
