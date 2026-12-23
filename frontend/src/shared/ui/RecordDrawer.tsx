@@ -57,18 +57,23 @@ export function RecordDrawer({
   const [view, setView] = useState('simple');
   const tabs = [{ key: 'simple', label: 'Simple view' }, { key: 'json', label: 'JSON view' }, ...extraViews];
   const extra = extraViews.find((item) => item.key === view);
+  // Another record always opens read-only, never straight on Update or Delete.
+  const fromSimpleView = (action: () => void) => () => {
+    setView('simple');
+    action();
+  };
 
   return (
     <Drawer
       open={open}
-      onClose={onClose}
+      onClose={fromSimpleView(onClose)}
       eyebrow={eyebrow}
       title={title}
       description={description}
       headerActions={
         <DrawerNav
-          onPrevious={onPrevious}
-          onNext={onNext}
+          onPrevious={onPrevious && fromSimpleView(onPrevious)}
+          onNext={onNext && fromSimpleView(onNext)}
           previousLabel={`Previous ${recordLabel}`}
           nextLabel={`Next ${recordLabel}`}
         />

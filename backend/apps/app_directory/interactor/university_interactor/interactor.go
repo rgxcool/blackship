@@ -281,14 +281,14 @@ func (s *Interactor) Delete(ctx context.Context, enterpriseID, id string) error 
 }
 
 // CopyToAsterconsult is for platform admins only.
-func (s *Interactor) CopyToAsterconsult(ctx context.Context, sourceID string, courseIDs []string) (*models.UniversityCopyResult, error) {
+func (s *Interactor) CopyToAsterconsult(ctx context.Context, sourceID string, courseIDs, skipFields []string) (*models.UniversityCopyResult, error) {
 	if !models.ActorFrom(ctx).IsAdmin {
 		return nil, domainerror.ErrUniversityForbidden
 	}
 	if sourceID == "" {
 		return nil, domainerror.ErrUniversityInvalidInput
 	}
-	res, err := s.repo.CopyToAsterconsult(ctx, sourceID, courseIDs)
+	res, err := s.repo.CopyToAsterconsult(ctx, sourceID, courseIDs, skipFields)
 	if err != nil {
 		s.logger.Error("university copy failed", "university_id", sourceID, "error", err)
 		return nil, err

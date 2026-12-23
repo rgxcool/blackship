@@ -11,7 +11,7 @@ import {
   universityPartnersQueryOptions,
   type CourseRecord,
 } from "@/shared/api";
-import { useDebouncedValue } from "@/shared/lib";
+import { useDebouncedValue, useLastPageFallback } from "@/shared/lib";
 import {
   Badge,
   Button,
@@ -119,6 +119,7 @@ export function CourseManagementPage({
   const visibleItems = coursesQuery.data?.items ?? [];
   const total = coursesQuery.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  useLastPageFallback(page, pageCount, coursesQuery.isSuccess && !coursesQuery.isPlaceholderData, onPageChange);
   const currentPage = Math.min(page, pageCount);
   const errorMessage =
     coursesQuery.error instanceof Error

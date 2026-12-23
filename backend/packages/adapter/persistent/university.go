@@ -331,6 +331,17 @@ func (r *UniversityRepository) Delete(ctx context.Context, enterpriseID, id stri
 		if res.RowsAffected == 0 {
 			return domainerror.ErrUniversityNotFound
 		}
+		// a deleted university takes its courses with it
+		var courseIDs []string
+		if err := tx.Raw(`UPDATE course SET deleted_at = now(), updated_at = now(), updated_version = updated_version + 1
+			WHERE university_id = ? AND deleted_at IS NULL RETURNING course_id`, id).Scan(&courseIDs).Error; err != nil {
+			return err
+		}
+		for _, courseID := range courseIDs {
+			if err := gormLog(tx, "course", courseID, actionDelete, nil, enterpriseID, false); err != nil {
+				return err
+			}
+		}
 		return gormLog(tx, "university", id, actionDelete, old, enterpriseID, false)
 	})
 }

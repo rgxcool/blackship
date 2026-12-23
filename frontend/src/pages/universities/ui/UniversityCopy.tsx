@@ -12,10 +12,34 @@ interface CopyResult {
   courses_skipped: number;
 }
 
+const UNIVERSITY_FIELDS = [
+  ["logo_url", "Logo"],
+  ["website", "Website"],
+  ["basic_description", "Description"],
+  ["email", "Email"],
+  ["location", "Location"],
+  ["state", "State"],
+  ["campuses", "Campuses"],
+  ["education_levels", "Education levels"],
+  ["university_info", "University info"],
+  ["properties", "Properties"],
+  ["requirements", "Requirements"],
+  ["english_requirements", "English requirements"],
+  ["financial_requirements", "Financial requirements"],
+  ["key_dates", "Key dates"],
+  ["intakes", "Intakes"],
+] as const;
+
 function CopyForm({ university }: { university: UniversitySummary }) {
   const queryClient = useQueryClient();
   // Everything starts selected, so only the unticked IDs are remembered.
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  const toggleField = (field: string) => {
+    const next = new Set(skipped);
+    if (!next.delete(field)) next.add(field);
+    setSkipped(next);
+  };
   const courses = useQuery({
     queryKey: ["copy-university-courses", university.id],
     queryFn: ({ signal }) => fetchCoursesByUniversity(university.name ?? "", university.id, signal),
@@ -26,7 +50,7 @@ function CopyForm({ university }: { university: UniversitySummary }) {
     mutationFn: () =>
       apiFetch<CopyResult>("/copy-university", {
         method: "POST",
-        body: JSON.stringify({ id: university.id, course_ids: selected }),
+        body: JSON.stringify({ id: university.id, course_ids: selected, skip_fields: [...skipped] }),
       }),
     onSuccess: () => queryClient.invalidateQueries(),
   });
@@ -54,6 +78,21 @@ function CopyForm({ university }: { university: UniversitySummary }) {
         {university.name} ({university.country_name || university.country_iso}). The copy is saved
         as a draft under Asterconsult. The source record is not changed.
       </p>
+      <fieldset className="m-0 border-0 p-0">
+        <legend className="mb-2 font-semibold">University data</legend>
+        <p className="mt-0 mb-2 text-slate-500">
+          Name and country are always copied. These choices do not change a university that
+          Asterconsult already has.
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          {UNIVERSITY_FIELDS.map(([field, label]) => (
+            <label key={field} className="flex cursor-pointer items-start gap-2">
+              <input type="checkbox" checked={!skipped.has(field)} onChange={() => toggleField(field)} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       {courses.isPending ? <p>Loading courses…</p> : null}
       {courses.isError ? (
         <p role="alert" className="text-red-600">

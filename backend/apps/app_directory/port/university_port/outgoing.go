@@ -37,5 +37,5 @@ type UniversityStore interface {
 	MatchKeyExists(ctx context.Context, ownerID, matchKey string) (bool, error)
 
 	// CopyToAsterconsult copies a university and the chosen courses in one transaction.
-	CopyToAsterconsult(ctx context.Context, sourceID string, courseIDs []string) (*models.UniversityCopyResult, error)
+	CopyToAsterconsult(ctx context.Context, sourceID string, courseIDs, skipFields []string) (*models.UniversityCopyResult, error)
 }

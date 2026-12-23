@@ -16,7 +16,7 @@ import {
   type DataTableColumn,
 } from '@/shared/ui';
 import { RecordCount } from '@/shared/ui/RecordCount';
-import { useDebouncedValue } from '@/shared/lib';
+import { useDebouncedValue, useLastPageFallback } from '@/shared/lib';
 import {
   actionLabel,
   actionVariant,
@@ -58,6 +58,7 @@ export function ActivityLogsPage({
   const items = logsQuery.data?.items ?? [];
   const total = logsQuery.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  useLastPageFallback(page, pageCount, logsQuery.isSuccess && !logsQuery.isPlaceholderData, onPageChange);
   const hasFilters = Boolean(entityType || action || enterprise || startDate || endDate);
 
   const selectedIndex = selected ? items.findIndex((item) => item.id === selected.id) : -1;

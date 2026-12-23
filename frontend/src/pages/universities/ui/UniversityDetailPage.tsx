@@ -121,10 +121,10 @@ export function UniversityDetailPage({ id }: UniversityDetailPageProps) {
                     <p className="m-0 mt-1 text-xs text-slate-500">Courses connected to this university record.</p>
                   </div>
                 </div>
-                {!coursesQuery.isPending && <Badge variant="outline">{coursesQuery.data?.length ?? 0} courses</Badge>}
+                {!coursesQuery.isLoading && <Badge variant="outline">{coursesQuery.data?.length ?? 0} courses</Badge>}
               </div>
 
-              {coursesQuery.isPending ? (
+              {coursesQuery.isLoading ? (
                 <div className="px-5 py-10 text-center text-sm text-slate-500" role="status">Loading associated courses…</div>
               ) : coursesQuery.isError ? (
                 <div className="px-5 py-10 text-center text-sm text-red-700" role="alert">{coursesQuery.error instanceof Error ? coursesQuery.error.message : 'Associated courses could not be loaded.'}</div>

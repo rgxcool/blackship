@@ -20,6 +20,28 @@ var (
 	emptyCoursePrivate  = []string{"is_feature", "is_publish_to_provider_hub", "marquee", "notes", "commission", "admission", "contacts", "document_checklist"}
 )
 
+// optionalUniversityFields are the fields an admin may leave out, with the
+// empty value each one gets. Name and country are always copied.
+var optionalUniversityFields = map[string]string{
+	"logo_url": "NULL", "website": "NULL", "basic_description": "NULL", "email": "NULL", "location": "NULL", "state": "NULL",
+	"education_levels": "'[]'::jsonb", "campuses": "'[]'::jsonb", "university_info": "'{}'::jsonb", "properties": "'{}'::jsonb",
+	"requirements": "'{}'::jsonb", "english_requirements": "'{}'::jsonb", "financial_requirements": "'{}'::jsonb",
+	"key_dates": "'{}'::jsonb", "intakes": "'{}'::jsonb",
+}
+
+// skipped blanks the chosen fields. Only names found in the map above reach the SQL.
+func skipped(fields []string) (string, error) {
+	out := ""
+	for _, f := range fields {
+		empty, ok := optionalUniversityFields[f]
+		if !ok {
+			return "", domainerror.ErrUniversityInvalidInput
+		}
+		out += " || jsonb_build_object('" + f + "', " + empty + ")"
+	}
+	return out, nil
+}
+
 // overrides builds the jsonb that replaces columns of the source row "s".
 // Private values move from the source owner's key to Asterconsult's key ("").
 // The column names are the fixed lists above, never user input.
@@ -40,9 +62,13 @@ func overrides(idColumn string, copied, empty []string) string {
 	return strings.Join(parts, " || ")
 }
 
-func (r *UniversityRepository) CopyToAsterconsult(ctx context.Context, sourceID string, courseIDs []string) (*models.UniversityCopyResult, error) {
+func (r *UniversityRepository) CopyToAsterconsult(ctx context.Context, sourceID string, courseIDs, skipFields []string) (*models.UniversityCopyResult, error) {
+	blank, err := skipped(skipFields)
+	if err != nil {
+		return nil, err
+	}
 	res := &models.UniversityCopyResult{}
-	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var src universityModel
 		if err := tx.Where("university_id = ?", sourceID).Take(&src).Error; err != nil {
 			return translate(err)
@@ -53,16 +79,27 @@ func (r *UniversityRepository) CopyToAsterconsult(ctx context.Context, sourceID 
 
 		// reuse Asterconsult's record if it already has this university
 		if err := tx.Raw(`SELECT university_id FROM university
-			WHERE deleted_at IS NULL AND COALESCE(created_by_enterprise_id, '') = '' AND (slug = ? OR match_key = ?)
-			ORDER BY (slug = ?) DESC LIMIT 1`, src.Slug, src.MatchKey, src.Slug).Scan(&res.UniversityID).Error; err != nil {
+			WHERE deleted_at IS NULL AND COALESCE(created_by_enterprise_id, '') = '' AND country_iso = ? AND (slug = ? OR match_key = ?)
+			ORDER BY (slug = ?) DESC LIMIT 1`, src.CountryISO, src.Slug, src.MatchKey, src.Slug).Scan(&res.UniversityID).Error; err != nil {
 			return err
 		}
 		if res.UniversityID == "" {
+			// same name in another country: add the country code, as create does
+			var taken int64
+			if err := tx.Raw(`SELECT count(*) FROM university
+				WHERE deleted_at IS NULL AND COALESCE(created_by_enterprise_id, '') = '' AND slug = ?`, src.Slug).
+				Scan(&taken).Error; err != nil {
+				return err
+			}
+			slug := src.Slug
+			if taken > 0 {
+				slug += "-" + strings.ToLower(src.CountryISO)
+			}
 			q := `INSERT INTO university SELECT (jsonb_populate_record(s, ` +
 				overrides("university_id", copiedUniversityPrivate, emptyUniversityPrivate) +
-				` || jsonb_build_object('created_by_enterprise_name', ''))).* 
+				` || jsonb_build_object('created_by_enterprise_name', '', 'slug', CAST(? AS text))` + blank + `)).*
 				FROM university s WHERE s.university_id = ? RETURNING university_id`
-			if err := tx.Raw(q, sourceID).Scan(&res.UniversityID).Error; err != nil {
+			if err := tx.Raw(q, slug, sourceID).Scan(&res.UniversityID).Error; err != nil {
 				return translate(err)
 			}
 			res.UniversityCreated = true

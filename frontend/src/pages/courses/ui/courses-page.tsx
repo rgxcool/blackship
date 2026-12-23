@@ -334,7 +334,7 @@ export const CoursesPage: React.FC = () => {
                 {selectedCourses.map((course) => (
                   <span
                     key={course.id}
-                    className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-2.5 py-1.5 text-xs font-medium text-white"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[rgb(255_255_255_/_0.1)] px-2.5 py-1.5 text-xs font-medium text-white"
                   >
                     <span className="rounded bg-indigo-500/30 px-1.5 py-0.5 text-[10px] font-bold text-indigo-200">
                       {course.code || course.id.slice(0, 3).toUpperCase()}
