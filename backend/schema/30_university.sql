@@ -59,10 +59,10 @@ CREATE TABLE university (
 );
 
 CREATE UNIQUE INDEX university_slug_key
-    ON university (slug) WHERE deleted_at IS NULL;
+    ON university ((COALESCE(created_by_enterprise_id, '')), slug) WHERE deleted_at IS NULL;
 
 CREATE UNIQUE INDEX university_match_key_key
-    ON university (match_key) WHERE deleted_at IS NULL;
+    ON university ((COALESCE(created_by_enterprise_id, '')), match_key) WHERE deleted_at IS NULL;
 
 CREATE INDEX university_country_iso_idx
     ON university (country_iso);

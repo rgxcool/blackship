@@ -85,6 +85,10 @@ func (r *UniversityRepository) GetBySlug(ctx context.Context, enterpriseID, slug
 	var m universityModel
 	err := r.db.WithContext(ctx).
 		Where("slug = ?", slug).
+		Order(clause.OrderBy{Expression: clause.Expr{
+			SQL:  "CASE COALESCE(created_by_enterprise_id, '') WHEN ? THEN 0 WHEN '' THEN 1 ELSE 2 END, created_at",
+			Vars: []any{enterpriseID},
+		}}).
 		Take(&m).Error
 
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -331,10 +335,12 @@ func (r *UniversityRepository) Delete(ctx context.Context, enterpriseID, id stri
 	})
 }
 
-func (r *UniversityRepository) SlugExists(ctx context.Context, slug string) (bool, error) {
+const sameOwnerSQL = "COALESCE(created_by_enterprise_id, '') = ?"
+
+func (r *UniversityRepository) SlugExists(ctx context.Context, ownerID, slug string) (bool, error) {
 	var n int64
 	if err := r.db.WithContext(ctx).Model(&universityModel{}).
-		Where("slug = ?", slug).Count(&n).Error; err != nil {
+		Where(sameOwnerSQL, ownerID).Where("slug = ?", slug).Count(&n).Error; err != nil {
 		return false, err
 	}
 	if n > 0 {
@@ -342,16 +348,17 @@ func (r *UniversityRepository) SlugExists(ctx context.Context, slug string) (boo
 	}
 	// old slugs still resolve, so they count as taken too
 	if err := r.db.WithContext(ctx).Table("university_slug_alias").
-		Where("slug = ?", slug).Count(&n).Error; err != nil {
+		Where("slug = ? AND university_id IN (SELECT university_id FROM university WHERE "+sameOwnerSQL+")", slug, ownerID).
+		Count(&n).Error; err != nil {
 		return false, err
 	}
 	return n > 0, nil
 }
 
-func (r *UniversityRepository) MatchKeyExists(ctx context.Context, matchKey string) (bool, error) {
+func (r *UniversityRepository) MatchKeyExists(ctx context.Context, ownerID, matchKey string) (bool, error) {
 	var n int64
 	err := r.db.WithContext(ctx).Model(&universityModel{}).
-		Where("match_key = ?", matchKey).Count(&n).Error
+		Where(sameOwnerSQL, ownerID).Where("match_key = ?", matchKey).Count(&n).Error
 	return n > 0, err
 }
 
