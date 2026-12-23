@@ -488,6 +488,21 @@ func (r *CourseRepository) Insert(ctx context.Context, c *models.Course, slug st
 		strings.Join(ph, ", ") + ") RETURNING course_id, created_at, updated_at, updated_version"
 
 	return mapError(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+		// same for a course: restore the deleted one instead of adding a new ID
+		if c.CreatedByEnterpriseID != "" {
+			err := tx.QueryRow(ctx, `UPDATE course SET deleted_at = NULL, updated_at = now(), updated_version = updated_version + 1
+				WHERE course_id = (SELECT course_id FROM course WHERE university_id = $1 AND slug = $2
+					AND created_by_enterprise_id = $3 AND deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 1)
+				AND NOT EXISTS (SELECT 1 FROM course WHERE university_id = $1 AND slug = $2 AND deleted_at IS NULL)
+				RETURNING course_id, created_at, updated_at, updated_version`,
+				c.UniversityID, slug, c.CreatedByEnterpriseID).Scan(&c.ID, &c.CreatedAt, &c.UpdatedAt, &c.UpdatedVersion)
+			if err == nil {
+				return pgxLog(ctx, tx, "course", c.ID, actionUpdate, nil, c.CreatedByEnterpriseID, c.IsAsterconsult)
+			}
+			if !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+		}
 		if err := tx.QueryRow(ctx, sql, vals...).Scan(&c.ID, &c.CreatedAt, &c.UpdatedAt, &c.UpdatedVersion); err != nil {
 			return err
 		}
