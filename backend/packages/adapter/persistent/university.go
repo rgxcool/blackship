@@ -71,6 +71,15 @@ func (r *UniversityRepository) Create(ctx context.Context, u *models.University)
 					WHERE university_id = ?`, id).Error; err != nil {
 					return translate(err)
 				}
+				var old universityModel
+				if err := tx.Where("university_id = ?", id).Take(&old).Error; err != nil {
+					return err
+				}
+				// Updates skips zero fields, so only what the sync sent is overwritten
+				if err := tx.Model(&universityModel{}).Where("university_id = ?", id).
+					Updates(resyncChanges(u, old)).Error; err != nil {
+					return translate(err)
+				}
 				m = universityModel{}
 				if err := tx.Where("university_id = ?", id).Take(&m).Error; err != nil {
 					return err

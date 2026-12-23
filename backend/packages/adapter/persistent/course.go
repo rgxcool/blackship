@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -468,6 +470,37 @@ func (r *CourseRepository) distinctColumn(ctx context.Context, col, where string
 	return out, nil
 }
 
+// resyncColumns builds the SET list for a restored course from the values a sync
+// sent. Empty values are left out, so the stored ones stay. vals is courseValues
+// and used is the number of placeholders already taken.
+func resyncColumns(vals []any, used int) (string, []any) {
+	var set strings.Builder
+	var args []any
+	for i, col := range insertColumns {
+		private := privateColumns[col]
+		shared := col != "status" && col != "is_verified" && slices.Contains(updateColumns, col)
+		if (!private && !shared) || isUnsent(vals[i]) {
+			continue
+		}
+		args = append(args, vals[i])
+		ph := "$" + strconv.Itoa(used+len(args))
+		if private { // merge, so other enterprises' keys are kept
+			ph = col + " || " + ph + "::jsonb"
+		}
+		set.WriteString(", " + col + " = " + ph)
+	}
+	return set.String(), args
+}
+
+// isUnsent reports whether a courseValues entry is the default for "not sent".
+func isUnsent(v any) bool {
+	if b, ok := v.([]byte); ok {
+		return string(b) == "{}" || string(b) == "[]" || string(b) == "null"
+	}
+	r := reflect.ValueOf(v)
+	return !r.IsValid() || r.IsZero() || (r.Kind() == reflect.Slice && r.Len() == 0)
+}
+
 func (r *CourseRepository) Insert(ctx context.Context, c *models.Course, slug string, provided map[string]json.RawMessage) error {
 	priv, err := privateInsertValues(c, provided)
 	if err != nil {
@@ -490,12 +523,14 @@ func (r *CourseRepository) Insert(ctx context.Context, c *models.Course, slug st
 	return mapError(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		// same for a course: restore the deleted one instead of adding a new ID
 		if c.CreatedByEnterpriseID != "" {
-			err := tx.QueryRow(ctx, `UPDATE course SET deleted_at = NULL, updated_at = now(), updated_version = updated_version + 1
+			set, sentArgs := resyncColumns(courseValues(c, slug, priv), 3)
+			err := tx.QueryRow(ctx, `UPDATE course SET deleted_at = NULL, updated_at = now(), updated_version = updated_version + 1`+set+`
 				WHERE course_id = (SELECT course_id FROM course WHERE university_id = $1 AND slug = $2
 					AND created_by_enterprise_id = $3 AND deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 1)
 				AND NOT EXISTS (SELECT 1 FROM course WHERE university_id = $1 AND slug = $2 AND deleted_at IS NULL)
 				RETURNING course_id, created_at, updated_at, updated_version`,
-				c.UniversityID, slug, c.CreatedByEnterpriseID).Scan(&c.ID, &c.CreatedAt, &c.UpdatedAt, &c.UpdatedVersion)
+				append([]any{c.UniversityID, slug, c.CreatedByEnterpriseID}, sentArgs...)...).
+				Scan(&c.ID, &c.CreatedAt, &c.UpdatedAt, &c.UpdatedVersion)
 			if err == nil {
 				return pgxLog(ctx, tx, "course", c.ID, actionUpdate, nil, c.CreatedByEnterpriseID, c.IsAsterconsult)
 			}

@@ -4,6 +4,7 @@ import (
 	"database/sql/driver"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
 	"time"
 
@@ -283,4 +284,55 @@ func toModel(u *models.University, base universityModel, eid string) universityM
 	m.Documents = put(m.Documents, eid, d.Documents)
 
 	return m
+}
+
+// resyncChanges holds only the values a sync sent for a restored university.
+// Everything else stays zero, which GORM's Updates leaves as stored.
+func resyncChanges(u *models.University, old universityModel) universityModel {
+	eid, d := u.CreatedByEnterpriseID, u.Details
+	c := universityModel{
+		LogoURL:          nilIfEmpty(u.LogoURL),
+		Website:          nilIfEmpty(u.Website),
+		BasicDescription: nilIfEmpty(u.BasicDescription),
+		Email:            nilIfEmpty(u.Email),
+		Location:         nilIfEmpty(u.Location),
+		State:            nilIfEmpty(u.State),
+
+		OwnershipType:          sent(old.OwnershipType, eid, d.OwnershipType),
+		AgreementType:          sent(old.AgreementType, eid, d.AgreementType),
+		MarqueeStatus:          sent(old.MarqueeStatus, eid, d.MarqueeStatus),
+		IsPublishToProviderHub: sent(old.IsPublishToProviderHub, eid, d.IsPublishToProviderHub),
+		Indirect:               sent(old.Indirect, eid, d.Indirect),
+		DirectContract:         sent(old.DirectContract, eid, d.DirectContract),
+		AgreementDetails:       sent(old.AgreementDetails, eid, d.AgreementDetails),
+		MarqueeDetails:         sent(old.MarqueeDetails, eid, d.MarqueeDetails),
+		Requirements:           sent(old.Requirements, eid, d.Requirements),
+		EnglishRequirements:    sent(old.EnglishRequirements, eid, d.EnglishRequirements),
+		FinancialRequirements:  sent(old.FinancialRequirements, eid, d.FinancialRequirements),
+		KeyDates:               sent(old.KeyDates, eid, d.KeyDates),
+		Resources:              sent(old.Resources, eid, d.Resources),
+		CounsellingTerritories: sent(old.CounsellingTerritories, eid, d.CounsellingTerritories),
+		Contacts:               sent(old.Contacts, eid, d.Contacts),
+		Admission:              sent(old.Admission, eid, d.Admission),
+		Intakes:                sent(old.Intakes, eid, d.Intakes),
+		Profile:                sent(old.Profile, eid, d.Profile),
+		Contract:               sent(old.Contract, eid, d.Contract),
+		Documents:              sent(old.Documents, eid, d.Documents),
+	}
+	if len(u.EducationLevels) > 0 {
+		c.EducationLevels = pq.StringArray(u.EducationLevels)
+	}
+	if len(u.Campuses) > 0 {
+		c.Campuses = jsonCol[[]models.Campus]{V: u.Campuses}
+	}
+	return c
+}
+
+// sent puts one enterprise's value into a copy of the stored map, keeping other
+// enterprises' keys. A value that was not sent gives nil, so the column is skipped.
+func sent[T any](old jsonMap, enterpriseID string, v T) jsonMap {
+	if reflect.ValueOf(&v).Elem().IsZero() {
+		return nil
+	}
+	return put(maps.Clone(old), enterpriseID, v)
 }
