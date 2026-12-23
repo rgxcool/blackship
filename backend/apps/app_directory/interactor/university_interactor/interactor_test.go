@@ -13,6 +13,10 @@ type readRepositoryStub struct {
 	listEnterpriseID string
 	getEnterpriseID  string
 	listFilter       port.ListFilter
+	copySourceID     string
+	copyCourseIDs    []string
+	copySkipFields   []string
+	copyCalls        int
 }
 
 func (r *readRepositoryStub) Create(context.Context, *models.University) error { return nil }
@@ -36,8 +40,19 @@ func (r *readRepositoryStub) Partners(context.Context) ([]string, error) { retur
 
 func (r *readRepositoryStub) Update(context.Context, string, *models.University) error { return nil }
 func (r *readRepositoryStub) Delete(context.Context, string, string) error             { return nil }
-func (r *readRepositoryStub) SlugExists(context.Context, string) (bool, error)         { return false, nil }
-func (r *readRepositoryStub) MatchKeyExists(context.Context, string) (bool, error)     { return false, nil }
+func (r *readRepositoryStub) SlugExists(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+func (r *readRepositoryStub) MatchKeyExists(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+func (r *readRepositoryStub) CopyToAsterconsult(_ context.Context, sourceID string, courseIDs, skipFields []string) (*models.UniversityCopyResult, error) {
+	r.copyCalls++
+	r.copySourceID = sourceID
+	r.copyCourseIDs = courseIDs
+	r.copySkipFields = skipFields
+	return &models.UniversityCopyResult{UniversityID: "aster-id"}, nil
+}
 
 func TestPublicUniversityReadsAllowMissingEnterpriseID(t *testing.T) {
 	repo := &readRepositoryStub{}
@@ -77,5 +92,34 @@ func TestListTrimsSearchFilters(t *testing.T) {
 	}
 	if repo.listFilter.Search != "Name" || repo.listFilter.Query != "Canada" || repo.listFilter.Partner != "Partner" {
 		t.Fatalf("list filters = (%q, %q, %q), want trimmed values", repo.listFilter.Search, repo.listFilter.Query, repo.listFilter.Partner)
+	}
+}
+
+func TestCopyToAsterconsultRequiresAdminAndForwardsInput(t *testing.T) {
+	repo := &readRepositoryStub{}
+	svc := NewInteractor(repo, applogger.NewNop())
+
+	if _, err := svc.CopyToAsterconsult(context.Background(), "source-id", nil, nil); err == nil {
+		t.Fatal("copy without admin actor succeeded")
+	}
+	if repo.copyCalls != 0 {
+		t.Fatalf("copy repository calls = %d, want 0 for non-admin", repo.copyCalls)
+	}
+
+	courseIDs := []string{"course-1", "course-2"}
+	skipFields := []string{"logo_url", "requirements"}
+	ctx := models.WithActor(context.Background(), models.Actor{IsAdmin: true})
+	result, err := svc.CopyToAsterconsult(ctx, "source-id", courseIDs, skipFields)
+	if err != nil {
+		t.Fatalf("admin copy: %v", err)
+	}
+	if result.UniversityID != "aster-id" || repo.copySourceID != "source-id" || repo.copyCalls != 1 {
+		t.Fatalf("copy result/input/calls = (%q, %q, %d), want (aster-id, source-id, 1)", result.UniversityID, repo.copySourceID, repo.copyCalls)
+	}
+	if len(repo.copyCourseIDs) != len(courseIDs) || repo.copyCourseIDs[0] != courseIDs[0] || repo.copyCourseIDs[1] != courseIDs[1] {
+		t.Fatalf("course IDs = %v, want %v", repo.copyCourseIDs, courseIDs)
+	}
+	if len(repo.copySkipFields) != len(skipFields) || repo.copySkipFields[0] != skipFields[0] || repo.copySkipFields[1] != skipFields[1] {
+		t.Fatalf("skip fields = %v, want %v", repo.copySkipFields, skipFields)
 	}
 }

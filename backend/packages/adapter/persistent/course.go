@@ -372,6 +372,9 @@ func (r *CourseRepository) GetBySlug(ctx context.Context, v models.Viewer, slug 
 	}
 	args = append(args, slug)
 	where += fmt.Sprintf(" AND c.slug = $%d", len(args))
+	// copies share a slug: the caller's own course first, then Asterconsult's
+	args = append(args, v.EnterpriseID)
+	where += fmt.Sprintf(" ORDER BY CASE COALESCE(c.created_by_enterprise_id, '') WHEN $%d THEN 0 WHEN '' THEN 1 ELSE 2 END, c.created_at LIMIT 1", len(args))
 	return r.scanOne(ctx, v, where, args)
 }
 

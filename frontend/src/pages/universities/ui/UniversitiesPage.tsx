@@ -28,8 +28,10 @@ import {
   drawerLinkClass,
   type DataTableColumn,
 } from "@/shared/ui";
+import { RecordCount } from '@/shared/ui/RecordCount';
 import { UniversityCreate, UniversityDelete, UniversityUpdate } from "@/pages/universities/ui/UniversityEditors";
-import { useDebouncedValue } from "@/shared/lib";
+import { UniversityCopyDrawer } from "@/pages/universities/ui/UniversityCopy";
+import { useDebouncedValue, useLastPageFallback } from "@/shared/lib";
 
 const PAGE_SIZE = 20;
 
@@ -53,6 +55,7 @@ export function UniversitiesPage({
   const [partnerQuery, setPartnerQuery] = useState("");
   const [asterconsultOnly, setAsterconsultOnly] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [copying, setCopying] = useState<UniversitySummary | null>(null);
   const [selected, setSelected] = useState<UniversitySummary | null>(null);
   // Search and partner filtering run in the API, so wait for typing to pause
   // instead of sending a request on every keystroke.
@@ -93,6 +96,7 @@ export function UniversitiesPage({
   const pageItems = universitiesQuery.data?.items ?? [];
   const total = universitiesQuery.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  useLastPageFallback(page, pageCount, universitiesQuery.isSuccess && !universitiesQuery.isPlaceholderData, onPageChange);
   const currentPage = Math.min(page, pageCount);
   const recordQuery = useQuery({
     queryKey: ["management-university", selected?.id],
@@ -129,7 +133,7 @@ export function UniversitiesPage({
     {
       key: "university",
       header: "University",
-      width: "25%",
+      width: "22%",
       cell: (university) => {
         const name = university.name || "Unnamed university";
         return (
@@ -204,9 +208,22 @@ export function UniversitiesPage({
       key: "action",
       header: <span className="sr-only">Open full page</span>,
       align: "right",
-      width: "9%",
-      hideOnMobile: true,
+      width: "12%",
       cell: (university) => (
+        <span className="inline-flex items-center justify-end gap-1">
+        {university.created_by_enterprise_id ? (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`Copy ${university.name || "university"} to Asterconsult`}
+            onClick={(event) => {
+              event.stopPropagation();
+              setCopying(university);
+            }}
+          >
+            Copy
+          </Button>
+        ) : null}
         <Link
           to="/universities/$id"
           params={{ id: university.id }}
@@ -217,6 +234,7 @@ export function UniversitiesPage({
         >
           <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
         </Link>
+        </span>
       ),
     },
   ];
@@ -230,7 +248,7 @@ export function UniversitiesPage({
           actions={
             universitiesQuery.isError || universitiesQuery.isPending ? null : (
               <div className="flex items-center gap-2">
-                <Badge variant="outline">{total} records</Badge>
+                <RecordCount total={total} />
                 <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
                   Add university
                 </Button>
@@ -407,6 +425,8 @@ export function UniversitiesPage({
           ) : null
         }
       />
+
+      <UniversityCopyDrawer university={copying} onClose={() => setCopying(null)} />
 
       <Drawer
         open={creating}

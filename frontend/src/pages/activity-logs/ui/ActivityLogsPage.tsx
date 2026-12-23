@@ -15,7 +15,8 @@ import {
   ToolbarField,
   type DataTableColumn,
 } from '@/shared/ui';
-import { useDebouncedValue } from '@/shared/lib';
+import { RecordCount } from '@/shared/ui/RecordCount';
+import { useDebouncedValue, useLastPageFallback } from '@/shared/lib';
 import {
   actionLabel,
   actionVariant,
@@ -57,6 +58,7 @@ export function ActivityLogsPage({
   const items = logsQuery.data?.items ?? [];
   const total = logsQuery.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  useLastPageFallback(page, pageCount, logsQuery.isSuccess && !logsQuery.isPlaceholderData, onPageChange);
   const hasFilters = Boolean(entityType || action || enterprise || startDate || endDate);
 
   const selectedIndex = selected ? items.findIndex((item) => item.id === selected.id) : -1;
@@ -177,21 +179,19 @@ export function ActivityLogsPage({
         <PageHeader
           title="Activity logs"
           description="Every change made to universities and courses. Select a row to see what changed."
-          meta={
-            logsQuery.isError || logsQuery.isPending
-              ? null
-              : `${total.toLocaleString()} ${hasFilters ? "matching" : "total"}`
-          }
           actions={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void logsQuery.refetch()}
-              disabled={logsQuery.isFetching}
-              leftIcon={<RefreshCw className={`h-3.5 w-3.5 ${logsQuery.isFetching ? 'animate-spin' : ''}`} />}
-            >
-              Refresh
-            </Button>
+            <div className="flex items-center gap-2">
+              {logsQuery.isError || logsQuery.isPending ? null : <RecordCount total={total} />}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void logsQuery.refetch()}
+                disabled={logsQuery.isFetching}
+                leftIcon={<RefreshCw className={`h-3.5 w-3.5 ${logsQuery.isFetching ? 'animate-spin' : ''}`} />}
+              >
+                Refresh
+              </Button>
+            </div>
           }
         />
 

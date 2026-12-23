@@ -4,14 +4,15 @@
 @theme {
   --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
+  /* Day values. Night values are under :root[data-theme='dark']. Background, text and
+     border are set separately so that, for example, text-white stays white on purple. */
   --color-brand: #6d28d9;
   --color-brand-hover: #5b21b6;
-  --color-brand-tint: #f5f3ff;
-  --color-canvas: #f8fafc;
-  --color-ink: #0f172a;
-  --color-muted: #64748b;
-  --color-line: #e2e8f0;
-
+  --color-brand-tint: #f1ebfe;
+  --color-canvas: #f7f5fc;
+  --color-ink: #1f1a2e;
+  --color-muted: #585070;
+  --color-line: #e2dcef;
   --color-indigo-50: #f5f3ff;
   --color-indigo-100: #ede9fe;
   --color-indigo-200: #ddd6fe;
@@ -23,12 +24,146 @@
   --color-indigo-800: #5b21b6;
   --color-indigo-900: #4c1d95;
   --color-indigo-950: #2e1065;
+  --background-color-white: #ffffff;
+  --background-color-slate-50: #f8f7fc;
+  --background-color-slate-100: #f1eef8;
+  --background-color-slate-200: #e5e0f0;
+  --background-color-slate-400: #6b6285;
+  --background-color-slate-800: #372c52;
+  --background-color-slate-900: #2a2140;
+  --background-color-slate-950: #1a1429;
+  --background-color-indigo-50: #f5f3ff;
+  --background-color-indigo-100: #ede9fe;
+  --background-color-indigo-200: #ddd6fe;
+  --background-color-red-50: #fef2f2;
+  --background-color-red-100: #fee2e2;
+  --background-color-emerald-50: #ecfdf5;
+  --background-color-emerald-100: #d1fae5;
+  --background-color-amber-50: #fffbeb;
+  --text-color-slate-900: #1f1a2e;
+  --text-color-slate-800: #2e2745;
+  --text-color-slate-700: #3f3759;
+  --text-color-slate-600: #514970;
+  --text-color-slate-500: #5d5578;
+  --text-color-slate-400: #6f678a;
+  --text-color-slate-300: #c9c2da;
+  --text-color-slate-100: #f1eef8;
+  --text-color-brand: #6d28d9;
+  --text-color-indigo-600: #7c3aed;
+  --text-color-indigo-700: #6d28d9;
+  --text-color-indigo-800: #5b21b6;
+  --text-color-indigo-900: #4c1d95;
+  --text-color-red-600: #dc2626;
+  --text-color-red-700: #b91c1c;
+  --text-color-red-800: #991b1b;
+  --text-color-red-900: #7f1d1d;
+  --text-color-emerald-700: #047857;
+  --text-color-emerald-800: #065f46;
+  --text-color-emerald-900: #064e3b;
+  --text-color-amber-700: #b45309;
+  --border-color-slate-50: #f8f7fc;
+  --border-color-slate-100: #eeebf6;
+  --border-color-slate-200: #e2dcef;
+  --border-color-slate-300: #cdc5e0;
+  --border-color-slate-800: #372c52;
+  --border-color-indigo-100: #ede9fe;
+  --border-color-indigo-200: #ddd6fe;
+  --border-color-indigo-300: #c4b5fd;
+  --border-color-red-100: #fee2e2;
+  --border-color-red-200: #fecaca;
+  --border-color-emerald-100: #d1fae5;
+  --border-color-emerald-200: #a7f3d0;
+  --color-thead: #efebf8;
+  --color-skeleton: #e5e0f0;
 
   --radius-lg: 0.5rem;
   --radius-xl: 0.75rem;
 
   --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.05);
   --shadow-pop: 0 12px 32px -8px rgb(15 23 42 / 0.18), 0 2px 6px rgb(15 23 42 / 0.06);
+}
+
+:root {
+  color-scheme: light;
+}
+
+/* Night theme: dark violet surfaces with purple accents. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-brand: #7c3aed;
+  --color-brand-hover: #6d28d9;
+  --color-brand-tint: #2b1d52;
+  --color-canvas: #0f0b1a;
+  --color-ink: #ece9f6;
+  --color-muted: #a99fc4;
+  --color-line: #33294d;
+  --background-color-white: #181227;
+  --background-color-slate-50: #100c1c;
+  --background-color-slate-100: #251d3b;
+  --background-color-slate-200: #342a50;
+  --background-color-slate-400: #8d83ab;
+  --background-color-slate-800: #4a3a78;
+  --background-color-slate-900: #3d3063;
+  --background-color-slate-950: #0b0714;
+  --background-color-indigo-50: #231942;
+  --background-color-indigo-100: #2f2157;
+  --background-color-indigo-200: #43307a;
+  --background-color-red-50: #35151f;
+  --background-color-red-100: #4a1d2a;
+  --background-color-emerald-50: #0d2b23;
+  --background-color-emerald-100: #123b2f;
+  --background-color-amber-50: #33250c;
+  --text-color-slate-900: #f1eefb;
+  --text-color-slate-800: #e4e0f2;
+  --text-color-slate-700: #d1cbe4;
+  --text-color-slate-600: #beb6d6;
+  --text-color-slate-500: #a99fc4;
+  --text-color-slate-400: #968cb3;
+  --text-color-slate-300: #5c5278;
+  --text-color-brand: #c4b5fd;
+  --text-color-indigo-600: #c4b5fd;
+  --text-color-indigo-700: #c4b5fd;
+  --text-color-indigo-800: #ddd6fe;
+  --text-color-indigo-900: #ede9fe;
+  --text-color-red-600: #fca5a5;
+  --text-color-red-700: #fca5a5;
+  --text-color-red-800: #fecaca;
+  --text-color-red-900: #fecaca;
+  --text-color-emerald-700: #6ee7b7;
+  --text-color-emerald-800: #a7f3d0;
+  --text-color-emerald-900: #a7f3d0;
+  --text-color-amber-700: #fcd34d;
+  --border-color-slate-50: #221a36;
+  --border-color-slate-100: #2a2142;
+  --border-color-slate-200: #33294d;
+  --border-color-slate-300: #4a3d6e;
+  --border-color-slate-800: #3d3063;
+  --border-color-indigo-100: #3a2a69;
+  --border-color-indigo-200: #4c3788;
+  --border-color-indigo-300: #6d4fc0;
+  --border-color-red-100: #5c2533;
+  --border-color-red-200: #7a2e3d;
+  --border-color-emerald-100: #1c4d3e;
+  --border-color-emerald-200: #276652;
+  --color-thead: #211936;
+  --color-skeleton: #2d2447;
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.4);
+  --shadow-pop: 0 14px 36px -8px rgb(0 0 0 / 0.7);
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+/* The selected tab has to stand out from its track on dark surfaces. */
+:root[data-theme='dark'] [role='tab'][aria-selected='true'] {
+  background: #44337a;
+}
+
+/* Code blocks and JSON editors sit below the surface at night. */
+:root[data-theme='dark'] :is(pre, textarea).bg-slate-900 {
+  background: #0b0714;
 }
 
 html {
@@ -48,8 +183,21 @@ body {
 }
 
 main h1 {
-  font-weight: 600;
   letter-spacing: -0.02em;
+}
+
+main thead th {
+  background: var(--color-thead);
+  color: var(--text-color-slate-800);
+  font-weight: 600;
+}
+
+main table {
+  font-variant-numeric: tabular-nums;
+}
+
+main tbody tr:hover {
+  background: var(--color-brand-tint);
 }
 
 @keyframes drawer-in {
@@ -73,7 +221,7 @@ main h1 {
 }
 
 .skeleton {
-  background: #e2e8f0;
+  background: var(--color-skeleton);
   border-radius: 0.375rem;
   animation: skeleton-pulse 1.4s ease-in-out infinite;
 }
@@ -87,4 +235,21 @@ main h1 {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* No highlight on search and filter fields when clicked. */
+main :is(input:not([type='checkbox']), select):focus {
+  outline: none;
+  border-color: var(--color-line);
+  box-shadow: none;
+}
+
+main :is(div, span, label, form):has(> input:not([type='checkbox']):focus) {
+  border-color: var(--color-line);
+  box-shadow: none;
+}
+
+/* The drawer body has bottom padding; the save bar sits over it so fields do not show underneath. */
+.drawer form > .sticky {
+  bottom: -1.25rem;
 }

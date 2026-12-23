@@ -16,6 +16,9 @@ type universityServiceStub struct {
 	getEnterpriseID  string
 	listFilter       port.ListFilter
 	partnerNames     []string
+	copySourceID     string
+	copyCourseIDs    []string
+	copySkipFields   []string
 }
 
 func (s *universityServiceStub) Create(context.Context, port.CreateInput) (*models.University, error) {
@@ -54,6 +57,13 @@ func (s *universityServiceStub) Update(context.Context, port.UpdateInput) (*mode
 
 func (s *universityServiceStub) Delete(context.Context, string, string) error { return nil }
 
+func (s *universityServiceStub) CopyToAsterconsult(_ context.Context, sourceID string, courseIDs, skipFields []string) (*models.UniversityCopyResult, error) {
+	s.copySourceID = sourceID
+	s.copyCourseIDs = courseIDs
+	s.copySkipFields = skipFields
+	return &models.UniversityCopyResult{UniversityID: "aster-id"}, nil
+}
+
 func TestPublicUniversityReadRoutesDoNotRequireEnterpriseHeader(t *testing.T) {
 	service := &universityServiceStub{partnerNames: []string{"Example Partner"}}
 	_, api := humatest.New(t)
@@ -87,5 +97,26 @@ func TestPublicUniversityReadRoutesDoNotRequireEnterpriseHeader(t *testing.T) {
 	}
 	if service.getEnterpriseID != "" {
 		t.Fatalf("detail enterprise ID = %q, want empty public scope", service.getEnterpriseID)
+	}
+}
+
+func TestCopyUniversityRouteForwardsSkipFields(t *testing.T) {
+	service := &universityServiceStub{}
+	_, api := humatest.New(t)
+	RegisterRoute(api, NewController(service))
+
+	response := api.Post("/copy-university", map[string]any{
+		"id":          "source-id",
+		"course_ids":  []string{"course-id"},
+		"skip_fields": []string{"logo_url", "requirements"},
+	})
+	if response.Code != 200 {
+		t.Fatalf("copy response: want 200, got %d: %s", response.Code, response.Body.String())
+	}
+	if service.copySourceID != "source-id" || len(service.copyCourseIDs) != 1 || service.copyCourseIDs[0] != "course-id" {
+		t.Fatalf("copy source/course IDs = (%q, %v)", service.copySourceID, service.copyCourseIDs)
+	}
+	if len(service.copySkipFields) != 2 || service.copySkipFields[0] != "logo_url" || service.copySkipFields[1] != "requirements" {
+		t.Fatalf("skip fields = %v, want [logo_url requirements]", service.copySkipFields)
 	}
 }

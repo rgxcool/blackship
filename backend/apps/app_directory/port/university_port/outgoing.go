@@ -32,6 +32,10 @@ type UniversityStore interface {
 	// Delete soft-deletes by setting deleted_at.
 	Delete(ctx context.Context, enterpriseID, id string) error
 
-	SlugExists(ctx context.Context, slug string) (bool, error)
-	MatchKeyExists(ctx context.Context, matchKey string) (bool, error)
+	// SlugExists and MatchKeyExists only look at one owner's rows ("" = Asterconsult).
+	SlugExists(ctx context.Context, ownerID, slug string) (bool, error)
+	MatchKeyExists(ctx context.Context, ownerID, matchKey string) (bool, error)
+
+	// CopyToAsterconsult copies a university and the chosen courses in one transaction.
+	CopyToAsterconsult(ctx context.Context, sourceID string, courseIDs, skipFields []string) (*models.UniversityCopyResult, error)
 }

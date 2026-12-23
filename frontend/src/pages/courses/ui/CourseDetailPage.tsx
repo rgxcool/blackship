@@ -1,4 +1,4 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useCanGoBack, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import {
@@ -28,6 +28,7 @@ export function CourseDetailPage({ id }: CourseDetailPageProps) {
   });
   const course = courseQuery.data;
   const navigate = useNavigate();
+  const canGoBack = useCanGoBack();
   const universityId = course?.university?.id ?? course?.university_id;
   const universityQuery = useQuery({
     queryKey: ['management-course-university', universityId],
@@ -50,7 +51,7 @@ export function CourseDetailPage({ id }: CourseDetailPageProps) {
     <main className="min-h-[calc(100vh-7rem)] bg-slate-50 px-4 py-8 sm:px-6 lg:py-10">
       <div className="mx-auto max-w-7xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <button type="button" onClick={() => window.history.back()} className="inline-flex items-center gap-2 border-0 bg-transparent p-0 text-sm font-medium text-slate-600 hover:text-indigo-700">
+          <button type="button" onClick={() => (canGoBack ? window.history.back() : void navigate({ to: '/courses' }))} className="inline-flex items-center gap-2 border-0 bg-transparent p-0 text-sm font-medium text-slate-600 hover:text-indigo-700">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
           </button>
           <Link to="/courses" className="text-xs font-medium text-slate-500 underline decoration-slate-300 underline-offset-4 hover:text-indigo-700">Courses list</Link>
@@ -96,7 +97,7 @@ export function CourseDetailPage({ id }: CourseDetailPageProps) {
                       </Link>
                     ) : null}
                   </div>
-                  {universityQuery.isPending ? (
+                  {universityQuery.isLoading ? (
                     <p className="mb-0 mt-2 text-sm text-slate-500" role="status">Loading university relationship…</p>
                   ) : university ? (
                     <dl className="mb-0 mt-3 grid gap-3 sm:grid-cols-4">
