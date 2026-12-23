@@ -102,6 +102,10 @@ func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*models.C
 		s.logger.Error("course create failed", "error", err)
 		return nil, err
 	}
+	// version above 1 means a deleted course was restored: apply what the sync sent
+	if c.UpdatedVersion > 1 {
+		return s.applyResync(ctx, c.ID, in)
+	}
 	s.logger.Info("course created", "course_id", c.ID)
 	return c, nil
 }
@@ -313,4 +317,54 @@ func (s *Interactor) FilterOptions(ctx context.Context, v models.Viewer, univers
 		s.logger.Error("course filter options lookup failed", "error", err)
 	}
 	return levels, faculties, err
+}
+
+// applyResync overwrites only the fields the sync sent. Empty values keep the old ones.
+func (s *Interactor) applyResync(ctx context.Context, id string, in port.CreateInput) (*models.Course, error) {
+	up := port.UpdateInput{
+		Viewer: in.Viewer, ID: id, Duration: in.Duration, DurationMonths: in.DurationMonths, StartDate: in.StartDate,
+		BasicCourseDetails: in.BasicCourseDetails, Info: in.Info, Specialization: in.Specialization,
+		CampusLocation: in.CampusLocation, Tags: in.Tags, Pathway: in.Pathway, CourseMetadata: in.CourseMetadata,
+	}
+	for _, f := range []struct {
+		value  string
+		target **string
+	}{
+		{in.Name, &up.Name}, {in.Code, &up.Code}, {in.Level, &up.Level}, {in.LevelCode, &up.LevelCode},
+		{in.Degree, &up.Degree}, {in.Stream, &up.Stream}, {in.Faculty, &up.Faculty}, {in.FacultyCode, &up.FacultyCode},
+		{in.Language, &up.Language}, {in.DurationUnit, &up.DurationUnit}, {in.CoursePeriod, &up.CoursePeriod},
+		{in.FeeCurrency, &up.FeeCurrency},
+	} {
+		if f.value != "" {
+			v := f.value
+			*f.target = &v
+		}
+	}
+	if in.IsOnline {
+		up.IsOnline = &in.IsOnline
+	}
+	if in.Interview {
+		up.Interview = &in.Interview
+	}
+	if len(in.IntakeMonths) > 0 {
+		up.IntakeMonths = &in.IntakeMonths
+	}
+	if len(in.TuitionFee) > 0 {
+		up.TuitionFee = &in.TuitionFee
+	}
+	if len(in.Scholarship) > 0 {
+		up.Scholarship = &in.Scholarship
+	}
+	if _, err := s.Update(ctx, up); err != nil {
+		return nil, err
+	}
+	for field, value := range in.Private {
+		if field == "tuition_fee" || field == "scholarship" || len(value) == 0 {
+			continue
+		}
+		if err := s.SetPrivate(ctx, in.Viewer, id, field, value); err != nil {
+			return nil, err
+		}
+	}
+	return s.repo.Get(ctx, in.Viewer, id)
 }

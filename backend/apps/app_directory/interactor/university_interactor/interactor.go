@@ -3,6 +3,7 @@ package universityinteractor
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"regexp"
 	"strings"
 
@@ -109,6 +110,10 @@ func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*models.U
 		return nil, err
 	}
 	s.logger.Info("university created", "university_id", u.ID, "slug", u.Slug)
+	// version above 1 means a deleted record was restored: apply what the sync sent
+	if u.UpdatedVersion > 1 {
+		return s.applyResync(ctx, u, in)
+	}
 	return u, nil
 }
 
@@ -294,4 +299,36 @@ func (s *Interactor) CopyToAsterconsult(ctx context.Context, sourceID string, co
 		return nil, err
 	}
 	return res, nil
+}
+
+// applyResync overwrites only the fields the sync sent. Empty values keep the old ones.
+func (s *Interactor) applyResync(ctx context.Context, u *models.University, in port.CreateInput) (*models.University, error) {
+	up := port.UpdateInput{EnterpriseID: u.CreatedByEnterpriseID, ID: u.ID}
+	for _, f := range []struct {
+		value  string
+		target **string
+	}{
+		{in.LogoURL, &up.LogoURL}, {in.Website, &up.Website}, {in.BasicDescription, &up.BasicDescription},
+		{in.Email, &up.Email}, {in.Location, &up.Location}, {in.State, &up.State},
+	} {
+		if f.value != "" {
+			v := f.value
+			*f.target = &v
+		}
+	}
+	if len(in.EducationLevels) > 0 {
+		up.EducationLevels = &in.EducationLevels
+	}
+	if len(in.Campuses) > 0 {
+		up.Campuses = &in.Campuses
+	}
+	details := u.Details
+	sent, merged := reflect.ValueOf(in.Details), reflect.ValueOf(&details).Elem()
+	for i := 0; i < sent.NumField(); i++ {
+		if !sent.Field(i).IsZero() {
+			merged.Field(i).Set(sent.Field(i))
+		}
+	}
+	up.Details = &details
+	return s.Update(ctx, up)
 }
