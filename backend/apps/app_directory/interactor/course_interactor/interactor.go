@@ -3,8 +3,6 @@ package courseinteractor
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"regexp"
 	"strings"
 
@@ -48,8 +46,8 @@ func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*models.C
 		return nil, domainerror.ErrCourseInvalid
 	}
 
-	baseSlug := slugify(in.Name)
-	if baseSlug == "" {
+	slug := slugify(in.Name)
+	if slug == "" {
 		return nil, domainerror.ErrCourseInvalid
 	}
 
@@ -100,24 +98,12 @@ func (s *Interactor) Create(ctx context.Context, in port.CreateInput) (*models.C
 		Scholarship:           in.Scholarship,
 	}
 
-	var err error
-	for i := 0; i < 10; i++ {
-		slug := baseSlug
-		if i > 0 {
-			slug = fmt.Sprintf("%s-%d", baseSlug, i+1)
-		}
-		err = s.repo.Insert(ctx, c, slug, private)
-		if err == nil {
-			s.logger.Info("course created", "course_id", c.ID)
-			return c, nil
-		}
-		if !errors.Is(err, domainerror.ErrCourseSlugTaken) {
-			s.logger.Error("course create failed", "error", err)
-			return nil, err
-		}
+	if err := s.repo.Insert(ctx, c, slug, private); err != nil {
+		s.logger.Error("course create failed", "error", err)
+		return nil, err
 	}
-	s.logger.Error("course create failed", "error", err)
-	return nil, err
+	s.logger.Info("course created", "course_id", c.ID)
+	return c, nil
 }
 
 func (s *Interactor) Get(ctx context.Context, v models.Viewer, id string) (*models.Course, error) {
