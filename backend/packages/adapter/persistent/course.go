@@ -13,6 +13,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/lib/pq"
+	"gorm.io/gorm"
 
 	"common/domainerror"
 	"models"
@@ -20,9 +22,12 @@ import (
 
 type CourseRepository struct {
 	pool *pgxpool.Pool
+	db   *gorm.DB // shares the pool
 }
 
-func NewCourseRepository(pool *pgxpool.Pool) *CourseRepository { return &CourseRepository{pool: pool} }
+func NewCourseRepository(pool *pgxpool.Pool, db *gorm.DB) *CourseRepository {
+	return &CourseRepository{pool: pool, db: db}
+}
 
 // insertColumns are the writable columns, in courseValues order.
 var insertColumns = []string{
@@ -470,26 +475,61 @@ func (r *CourseRepository) distinctColumn(ctx context.Context, col, where string
 	return out, nil
 }
 
-// resyncColumns builds the SET list for a restored course from the values a sync
-// sent. Empty values are left out, so the stored ones stay. vals is courseValues
-// and used is the number of placeholders already taken.
-func resyncColumns(vals []any, used int) (string, []any) {
-	var set strings.Builder
-	var args []any
+// restore brings back a course the same partner deleted, overwriting only the
+// values the sync sent. It reports false when there is nothing to restore.
+// vals is courseValues, in insertColumns order.
+func (r *CourseRepository) restore(ctx context.Context, c *models.Course, slug string, vals []any) (bool, error) {
+	restored := false
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var id string
+		if err := tx.Table("course").Select("course_id").
+			Where("university_id = ? AND slug = ? AND created_by_enterprise_id = ? AND deleted_at IS NOT NULL",
+				c.UniversityID, slug, c.CreatedByEnterpriseID).
+			Where("NOT EXISTS (SELECT 1 FROM course live WHERE live.university_id = ? AND live.slug = ? AND live.deleted_at IS NULL)",
+				c.UniversityID, slug).
+			Order("deleted_at DESC").Limit(1).Scan(&id).Error; err != nil || id == "" {
+			return err
+		}
+		if err := tx.Table("course").Where("course_id = ?", id).Updates(courseResyncChanges(vals)).Error; err != nil {
+			return err
+		}
+		if err := tx.Table("course").Select("course_id, created_at, updated_at, updated_version").Where("course_id = ?", id).
+			Row().Scan(&c.ID, &c.CreatedAt, &c.UpdatedAt, &c.UpdatedVersion); err != nil {
+			return err
+		}
+		restored = true
+		return gormLog(tx, "course", id, actionUpdate, nil, c.CreatedByEnterpriseID, c.IsAsterconsult)
+	})
+	return restored, mapError(err)
+}
+
+// courseResyncChanges undeletes a course and sets only the values that were sent.
+func courseResyncChanges(vals []any) map[string]any {
+	changes := map[string]any{
+		"deleted_at":      nil,
+		"updated_at":      gorm.Expr("now()"),
+		"updated_version": gorm.Expr("updated_version + 1"),
+	}
 	for i, col := range insertColumns {
 		private := privateColumns[col]
 		shared := col != "status" && col != "is_verified" && slices.Contains(updateColumns, col)
 		if (!private && !shared) || isUnsent(vals[i]) {
 			continue
 		}
-		args = append(args, vals[i])
-		ph := "$" + strconv.Itoa(used+len(args))
-		if private { // merge, so other enterprises' keys are kept
-			ph = col + " || " + ph + "::jsonb"
+		switch v := vals[i].(type) {
+		case []byte: // jsonb
+			if private { // merge, so other enterprises' keys are kept
+				changes[col] = gorm.Expr(col+" || ?::jsonb", string(v))
+			} else {
+				changes[col] = string(v)
+			}
+		case []string:
+			changes[col] = pq.StringArray(v)
+		default:
+			changes[col] = v
 		}
-		set.WriteString(", " + col + " = " + ph)
 	}
-	return set.String(), args
+	return changes
 }
 
 // isUnsent reports whether a courseValues entry is the default for "not sent".
@@ -520,24 +560,14 @@ func (r *CourseRepository) Insert(ctx context.Context, c *models.Course, slug st
 	sql := "INSERT INTO course (" + strings.Join(cols, ", ") + ") VALUES (" +
 		strings.Join(ph, ", ") + ") RETURNING course_id, created_at, updated_at, updated_version"
 
-	return mapError(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		// same for a course: restore the deleted one instead of adding a new ID
-		if c.CreatedByEnterpriseID != "" {
-			set, sentArgs := resyncColumns(courseValues(c, slug, priv), 3)
-			err := tx.QueryRow(ctx, `UPDATE course SET deleted_at = NULL, updated_at = now(), updated_version = updated_version + 1`+set+`
-				WHERE course_id = (SELECT course_id FROM course WHERE university_id = $1 AND slug = $2
-					AND created_by_enterprise_id = $3 AND deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 1)
-				AND NOT EXISTS (SELECT 1 FROM course WHERE university_id = $1 AND slug = $2 AND deleted_at IS NULL)
-				RETURNING course_id, created_at, updated_at, updated_version`,
-				append([]any{c.UniversityID, slug, c.CreatedByEnterpriseID}, sentArgs...)...).
-				Scan(&c.ID, &c.CreatedAt, &c.UpdatedAt, &c.UpdatedVersion)
-			if err == nil {
-				return pgxLog(ctx, tx, "course", c.ID, actionUpdate, nil, c.CreatedByEnterpriseID, c.IsAsterconsult)
-			}
-			if !errors.Is(err, pgx.ErrNoRows) {
-				return err
-			}
+	// a partner sending a deleted course again restores it instead of adding a new ID
+	if c.CreatedByEnterpriseID != "" {
+		if restored, err := r.restore(ctx, c, slug, courseValues(c, slug, priv)); restored || err != nil {
+			return err
 		}
+	}
+
+	return mapError(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, sql, vals...).Scan(&c.ID, &c.CreatedAt, &c.UpdatedAt, &c.UpdatedVersion); err != nil {
 			return err
 		}
