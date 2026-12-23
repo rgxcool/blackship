@@ -54,6 +54,39 @@ func (r *UniversityRepository) Create(ctx context.Context, u *models.University)
 				return err
 			}
 		}
+		// a partner sending a deleted university again undoes the delete: same ID and slug
+		if u.CreatedByEnterpriseID != "" {
+			var id string
+			if err := tx.Raw(`SELECT university_id FROM university WHERE created_by_enterprise_id = ? AND match_key = ?
+				AND deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 1`, u.CreatedByEnterpriseID, m.MatchKey).
+				Scan(&id).Error; err != nil {
+				return err
+			}
+			if id != "" {
+				if err := tx.Exec(`UPDATE course SET deleted_at = NULL, updated_at = now(), updated_version = updated_version + 1
+					WHERE university_id = ? AND deleted_at = (SELECT deleted_at FROM university WHERE university_id = ?)`, id, id).Error; err != nil {
+					return err
+				}
+				if err := tx.Exec(`UPDATE university SET deleted_at = NULL, updated_at = now(), updated_version = updated_version + 1
+					WHERE university_id = ?`, id).Error; err != nil {
+					return translate(err)
+				}
+				var old universityModel
+				if err := tx.Where("university_id = ?", id).Take(&old).Error; err != nil {
+					return err
+				}
+				// Updates skips zero fields, so only what the sync sent is overwritten
+				if err := tx.Model(&universityModel{}).Where("university_id = ?", id).
+					Updates(resyncChanges(u, old)).Error; err != nil {
+					return translate(err)
+				}
+				m = universityModel{}
+				if err := tx.Where("university_id = ?", id).Take(&m).Error; err != nil {
+					return err
+				}
+				return gormLog(tx, "university", id, actionUpdate, nil, u.CreatedByEnterpriseID, false)
+			}
+		}
 		if err := tx.Create(&m).Error; err != nil {
 			return translate(err)
 		}
@@ -333,8 +366,8 @@ func (r *UniversityRepository) Delete(ctx context.Context, enterpriseID, id stri
 		}
 		// a deleted university takes its courses with it
 		var courseIDs []string
-		if err := tx.Raw(`UPDATE course SET deleted_at = now(), updated_at = now(), updated_version = updated_version + 1
-			WHERE university_id = ? AND deleted_at IS NULL RETURNING course_id`, id).Scan(&courseIDs).Error; err != nil {
+		if err := tx.Raw(`UPDATE course SET deleted_at = (SELECT deleted_at FROM university WHERE university_id = ?), updated_at = now(), updated_version = updated_version + 1
+			WHERE university_id = ? AND deleted_at IS NULL RETURNING course_id`, id, id).Scan(&courseIDs).Error; err != nil {
 			return err
 		}
 		for _, courseID := range courseIDs {
