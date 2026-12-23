@@ -3,16 +3,12 @@ package persistent
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/lib/pq"
 	"gorm.io/gorm"
 
@@ -21,12 +17,11 @@ import (
 )
 
 type CourseRepository struct {
-	pool *pgxpool.Pool
-	db   *gorm.DB // shares the pool
+	db *gorm.DB
 }
 
-func NewCourseRepository(pool *pgxpool.Pool, db *gorm.DB) *CourseRepository {
-	return &CourseRepository{pool: pool, db: db}
+func NewCourseRepository(db *gorm.DB) *CourseRepository {
+	return &CourseRepository{db: db}
 }
 
 // insertColumns are the writable columns, in courseValues order.
@@ -106,6 +101,7 @@ func updateValues(c *models.Course) []any {
 }
 
 // buildSearch turns a filter into a WHERE clause, its args and an ORDER BY.
+// The returned args include the ORDER BY arg, if any, as the last element.
 func buildSearch(v models.Viewer, f models.CourseFilter) (string, []any, string, error) {
 	var args []any
 	clauses := []string{"c.deleted_at IS NULL"}
@@ -114,13 +110,7 @@ func buildSearch(v models.Viewer, f models.CourseFilter) (string, []any, string,
 		return fmt.Sprintf("$%d", len(args))
 	}
 
-	// enterpriseKey is the placeholder holding the caller's enterprise ID, used
-	// to key the private tuition column when sorting. Drafts are visible to
-	// everyone, so there is intentionally no status filter here.
-	enterpriseKey := ""
-	if !v.IsPlatform && (f.Sort == models.SortTuitionLow || f.Sort == models.SortTuitionHigh) {
-		enterpriseKey = add(v.EnterpriseID)
-	}
+	// Drafts are visible to everyone, so there is intentionally no status filter here.
 	if f.Query != "" {
 		p := add("%" + f.Query + "%")
 		clauses = append(clauses, "c.course_name ILIKE "+p)
@@ -260,7 +250,13 @@ func buildSearch(v models.Viewer, f models.CourseFilter) (string, []any, string,
 
 	where := " WHERE " + strings.Join(clauses, " AND ")
 
+	// The tuition sort keys the private column by the caller's enterprise. Its
+	// arg goes last and only into the list query: count(*) has no ORDER BY.
 	orderBy := "ORDER BY c.created_at DESC, c.course_id"
+	enterpriseKey := ""
+	if !v.IsPlatform && (f.Sort == models.SortTuitionLow || f.Sort == models.SortTuitionHigh) {
+		enterpriseKey = add(v.EnterpriseID)
+	}
 	switch f.Sort {
 	case "", models.SortRelevance:
 		// default order
@@ -299,25 +295,24 @@ func mapError(err error) error {
 	if err == nil {
 		return nil
 	}
-	if errors.Is(err, pgx.ErrNoRows) {
+	if isNoRows(err) {
 		return domainerror.ErrCourseNotFound
 	}
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
-		switch pgErr.Code {
-		case "23505":
-			if pgErr.ConstraintName == "course_university_slug_key" {
+	if code, constraint, ok := constraintError(err); ok {
+		switch code {
+		case pgUniqueViolation:
+			if constraint == "course_university_slug_key" {
 				return domainerror.ErrCourseSlugTaken
 			}
-		case "23503":
-			switch pgErr.ConstraintName {
+		case pgForeignKeyViolation:
+			switch constraint {
 			case "course_university_id_fkey":
 				return domainerror.ErrCourseUniversityNotFound
 			case "course_created_by_enterprise_id_fkey":
 				return domainerror.ErrEnterpriseNotFound
 			}
-		case "23514":
-			if pgErr.ConstraintName == "course_status_check" {
+		case pgCheckViolation:
+			if constraint == "course_status_check" {
 				return domainerror.ErrCourseInvalidStatus
 			}
 		}
@@ -352,7 +347,7 @@ const courseListColumns = `, u.name, u.country_iso,
 func (r *CourseRepository) scanOne(ctx context.Context, v models.Viewer, where string, args []any) (*models.Course, error) {
 	sql := "SELECT " + courseSelectColumns + courseFrom + where
 	var row courseRow
-	if err := r.pool.QueryRow(ctx, sql, args...).Scan(row.dest()...); err != nil {
+	if err := r.db.WithContext(ctx).Raw(sql, args...).Row().Scan(row.dest()...); err != nil {
 		return nil, mapError(err)
 	}
 	c, err := row.toDomain(v)
@@ -392,8 +387,12 @@ func (r *CourseRepository) Search(ctx context.Context, v models.Viewer, f models
 	}
 	limit, offset := pageBounds(f)
 
+	whereArgs := args
+	if strings.Contains(orderBy, "$") {
+		whereArgs = args[:len(args)-1]
+	}
 	var total int64
-	if err := r.pool.QueryRow(ctx, "SELECT count(*)"+courseFrom+where, args...).Scan(&total); err != nil {
+	if err := r.db.WithContext(ctx).Raw("SELECT count(*)"+courseFrom+where, whereArgs...).Row().Scan(&total); err != nil {
 		return nil, 0, mapError(err)
 	}
 
@@ -406,7 +405,7 @@ func (r *CourseRepository) Search(ctx context.Context, v models.Viewer, f models
 	sql := "SELECT " + courseSelectColumns + courseListColumns + courseFrom + where + " " + orderBy +
 		fmt.Sprintf(" LIMIT $%d OFFSET $%d", limitPos, offsetPos)
 
-	rows, err := r.pool.Query(ctx, sql, queryArgs...)
+	rows, err := r.db.WithContext(ctx).Raw(sql, queryArgs...).Rows()
 	if err != nil {
 		return nil, 0, mapError(err)
 	}
@@ -453,7 +452,7 @@ func (r *CourseRepository) FilterOptions(ctx context.Context, v models.Viewer, u
 func (r *CourseRepository) distinctColumn(ctx context.Context, col, where string, args []any) ([]string, error) {
 	sql := "SELECT DISTINCT " + col + courseFrom + where +
 		" AND " + col + " IS NOT NULL AND " + col + " <> '' ORDER BY " + col
-	rows, err := r.pool.Query(ctx, sql, args...)
+	rows, err := r.db.WithContext(ctx).Raw(sql, args...).Rows()
 	if err != nil {
 		return nil, mapError(err)
 	}
@@ -567,11 +566,11 @@ func (r *CourseRepository) Insert(ctx context.Context, c *models.Course, slug st
 		}
 	}
 
-	return mapError(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, sql, vals...).Scan(&c.ID, &c.CreatedAt, &c.UpdatedAt, &c.UpdatedVersion); err != nil {
+	return mapError(r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Raw(sql, vals...).Row().Scan(&c.ID, &c.CreatedAt, &c.UpdatedAt, &c.UpdatedVersion); err != nil {
 			return err
 		}
-		return pgxLog(ctx, tx, "course", c.ID, actionCreate, nil, c.CreatedByEnterpriseID, c.IsAsterconsult)
+		return gormLog(tx, "course", c.ID, actionCreate, nil, c.CreatedByEnterpriseID, c.IsAsterconsult)
 	}))
 }
 
@@ -591,17 +590,16 @@ func (r *CourseRepository) Update(ctx context.Context, v models.Viewer, c *model
 	}
 	sql := "UPDATE course SET " + strings.Join(set, ", ") + ", updated_version = updated_version + 1, updated_at = now()" +
 		fmt.Sprintf(" WHERE course_id = $%d AND (COALESCE(created_by_enterprise_id, '') = $%d OR $%d) RETURNING updated_version", idPos, ownerPos, ownerPos+1)
-	return mapError(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		old, err := pgxSnapshot(ctx, tx, "course", c.ID)
+	return mapError(r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		old, err := gormSnapshot(tx, "course", c.ID)
 		if err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx, sql, args...).Scan(&c.UpdatedVersion); err != nil {
+		if err := tx.Raw(sql, args...).Row().Scan(&c.UpdatedVersion); err != nil {
 			return err
 		}
-		return pgxLog(ctx, tx, "course", c.ID, actionUpdate, old, v.EnterpriseID, v.IsPlatform)
+		return gormLog(tx, "course", c.ID, actionUpdate, old, v.EnterpriseID, v.IsPlatform)
 	}))
-
 }
 
 func (r *CourseRepository) SetPrivate(ctx context.Context, v models.Viewer, id, field string, value json.RawMessage) error {
@@ -617,14 +615,12 @@ func (r *CourseRepository) SetPrivate(ctx context.Context, v models.Viewer, id, 
 		field, field,
 	)
 	return r.execAndLog(ctx, v, id, actionUpdate, sql, v.EnterpriseID, []byte(value), id, v.IsPlatform)
-
 }
 
 func (r *CourseRepository) Publish(ctx context.Context, v models.Viewer, id string) error {
 	sql := "UPDATE course SET status = 'PUBLISHED', updated_version = updated_version + 1, updated_at = now() " +
 		"WHERE course_id = $1 AND deleted_at IS NULL AND (COALESCE(created_by_enterprise_id, '') = $2 OR $3)"
 	return r.execAndLog(ctx, v, id, actionUpdate, sql, id, v.EnterpriseID, v.IsPlatform)
-
 }
 
 func (r *CourseRepository) SoftDelete(ctx context.Context, v models.Viewer, id string) error {
@@ -633,18 +629,18 @@ func (r *CourseRepository) SoftDelete(ctx context.Context, v models.Viewer, id s
 	return r.execAndLog(ctx, v, id, actionDelete, sql, id, v.EnterpriseID, v.IsPlatform)
 }
 func (r *CourseRepository) execAndLog(ctx context.Context, v models.Viewer, id, action, query string, args ...any) error {
-	return mapError(pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		old, err := pgxSnapshot(ctx, tx, "course", id)
+	return mapError(r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		old, err := gormSnapshot(tx, "course", id)
 		if err != nil {
 			return err
 		}
-		ct, err := tx.Exec(ctx, query, args...)
-		if err != nil {
-			return err
+		res := tx.Exec(query, args...)
+		if res.Error != nil {
+			return res.Error
 		}
-		if ct.RowsAffected() == 0 {
+		if res.RowsAffected == 0 {
 			return domainerror.ErrCourseNotFound
 		}
-		return pgxLog(ctx, tx, "course", id, action, old, v.EnterpriseID, v.IsPlatform)
+		return gormLog(tx, "course", id, action, old, v.EnterpriseID, v.IsPlatform)
 	}))
 }

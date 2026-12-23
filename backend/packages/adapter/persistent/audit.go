@@ -1,14 +1,10 @@
 package persistent
 
 import (
-	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 
 	"models"
 
-	"github.com/jackc/pgx/v5"
 	"gorm.io/gorm"
 )
 
@@ -50,8 +46,8 @@ WHERE $2::text <> 'UPDATE' OR diff <> '{}'`, table)
 // For GORM. Call these only with a transaction.
 func gormSnapshot(tx *gorm.DB, table, id string) (*string, error) {
 	var old string
-	err := tx.Statement.ConnPool.QueryRowContext(tx.Statement.Context, snapshotSQL(table), id).Scan(&old)
-	if errors.Is(err, sql.ErrNoRows) {
+	err := tx.Raw(snapshotSQL(table), id).Row().Scan(&old)
+	if isNoRows(err) {
 		return nil, nil // the write itself reports "not found"
 	}
 	if err != nil {
@@ -65,29 +61,6 @@ func gormLog(tx *gorm.DB, table, id, action string, old *string, actor string, p
 	if who.IsAdmin {
 		actor, platform = "", true
 	}
-	_, err := tx.Statement.ConnPool.ExecContext(tx.Statement.Context, logSQL(table), id, action, old, actor, platform,
-		who.Name, who.Email, who.Avatar, who.BulkImport)
-	return err
-}
-
-// For pgx.
-func pgxSnapshot(ctx context.Context, tx pgx.Tx, table, id string) (*string, error) {
-	var old string
-	err := tx.QueryRow(ctx, snapshotSQL(table), id).Scan(&old)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &old, nil
-}
-
-func pgxLog(ctx context.Context, tx pgx.Tx, table, id, action string, old *string, actor string, platform bool) error {
-	who := models.ActorFrom(ctx)
-	if who.IsAdmin {
-		actor, platform = "", true
-	}
-	_, err := tx.Exec(ctx, logSQL(table), id, action, old, actor, platform, who.Name, who.Email, who.Avatar, who.BulkImport)
-	return err
+	return tx.Exec(logSQL(table), id, action, old, actor, platform,
+		who.Name, who.Email, who.Avatar, who.BulkImport).Error
 }

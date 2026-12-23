@@ -1,6 +1,7 @@
 package persistent
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,8 +14,8 @@ import (
 	"common/domainerror"
 	"models"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"gorm.io/gorm"
 )
 
 func TestBuildSearchFrontendFilters(t *testing.T) {
@@ -269,7 +270,8 @@ func TestMapError(t *testing.T) {
 		err  error
 		want error
 	}{
-		{"no rows", pgx.ErrNoRows, domainerror.ErrCourseNotFound},
+		{"no rows", sql.ErrNoRows, domainerror.ErrCourseNotFound},
+		{"record not found", gorm.ErrRecordNotFound, domainerror.ErrCourseNotFound},
 		{
 			"slug",
 			&pgconn.PgError{Code: "23505", ConstraintName: "course_university_slug_key"},

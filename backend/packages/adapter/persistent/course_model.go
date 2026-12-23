@@ -1,6 +1,8 @@
 package persistent
 
 import (
+	"github.com/lib/pq"
+
 	"encoding/json"
 	"fmt"
 	"time"
@@ -88,7 +90,7 @@ func (r *courseRow) dest() []any {
 		&r.IsAsterconsult, &r.CourseName, &r.CourseCode, &r.Slug, &r.Status, &r.IsOnline,
 		&r.IsVerified, &r.Level, &r.LevelCode, &r.Degree, &r.Stream, &r.Faculty, &r.FacultyCode,
 		&r.CourseLanguage, &r.Duration, &r.DurationUnit, &r.DurationMonths, &r.CoursePeriod,
-		&r.InterviewRequired, &r.IntakeMonths, &r.FeeCurrency, &r.StartDate, &r.NextStartDate,
+		&r.InterviewRequired, (*pq.StringArray)(&r.IntakeMonths), &r.FeeCurrency, &r.StartDate, &r.NextStartDate,
 		&r.Deadline, &r.WaiverValidUntil, &r.CountryServiceID, &r.BasicCourseDetails, &r.Info,
 		&r.Specialization, &r.CampusLocation, &r.Tags, &r.Pathway, &r.CourseMetadata, &r.IsFeature,
 		&r.IsPublishToProviderHub, &r.Marquee, &r.Intakes, &r.TuitionFee, &r.ApplicationFeeWaiver,

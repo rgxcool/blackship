@@ -5,17 +5,17 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"gorm.io/gorm"
 
 	"models"
 )
 
 type ActivityLogRepository struct {
-	pool *pgxpool.Pool
+	db *gorm.DB
 }
 
-func NewActivityLogRepository(pool *pgxpool.Pool) *ActivityLogRepository {
-	return &ActivityLogRepository{pool: pool}
+func NewActivityLogRepository(db *gorm.DB) *ActivityLogRepository {
+	return &ActivityLogRepository{db: db}
 }
 
 func (r *ActivityLogRepository) List(ctx context.Context, filter models.ActivityLogFilter) ([]models.ActivityLog, int64, error) {
@@ -23,7 +23,7 @@ func (r *ActivityLogRepository) List(ctx context.Context, filter models.Activity
 	var total int64
 	countErr := make(chan error, 1)
 	go func(countArgs []any) {
-		countErr <- r.pool.QueryRow(ctx, "SELECT count(*) FROM directory_log l"+where, countArgs...).Scan(&total)
+		countErr <- r.db.WithContext(ctx).Raw("SELECT count(*) FROM directory_log l"+where, countArgs...).Row().Scan(&total)
 	}(args)
 
 	args = append(args, filter.Limit, (filter.Page-1)*filter.Limit)
@@ -43,9 +43,10 @@ LEFT JOIN course c ON l.entity_type = 'course' AND c.course_id = l.entity_id
 LEFT JOIN enterprise pe ON pe.enterprise_id = l.owner_enterprise_id` + where +
 		fmt.Sprintf(" ORDER BY l.changed_at DESC, l.log_id DESC LIMIT $%d OFFSET $%d", limitPlaceholder, offsetPlaceholder)
 
-	rows, err := r.pool.Query(ctx, query, args...)
+	rows, err := r.db.WithContext(ctx).Raw(query, args...).Rows()
 	if err != nil {
-		return nil, 0, err
+		<-countErr
+		return nil, 0, fmt.Errorf("list activity logs: %w", err)
 	}
 	defer rows.Close()
 
@@ -66,18 +67,20 @@ LEFT JOIN enterprise pe ON pe.enterprise_id = l.owner_enterprise_id` + where +
 			&item.PartnerName,
 			&item.UniversityID,
 			&item.UniversityName,
-			&item.Changes,
+			(*[]byte)(&item.Changes),
 			&item.ChangedAt,
 		); err != nil {
-			return nil, 0, err
+			<-countErr
+			return nil, 0, fmt.Errorf("scan activity log: %w", err)
 		}
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, 0, err
+		<-countErr
+		return nil, 0, fmt.Errorf("list activity logs: %w", err)
 	}
 	if err := <-countErr; err != nil {
-		return nil, 0, err
+		return nil, 0, fmt.Errorf("count activity logs: %w", err)
 	}
 	return items, total, nil
 }
