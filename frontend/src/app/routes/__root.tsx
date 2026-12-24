@@ -5,18 +5,20 @@ import { Header } from '@/widgets/header';
 import { Sidebar } from '@/widgets/sidebar';
 
 function RootLayout() {
-    const isDirectoryListPage = useLocation({
-        select: (location) => ['/universities', '/courses', '/activity-logs'].includes(location.pathname),
+    const isDirectoryWorkspacePage = useLocation({
+        select: (location) =>
+            ['/universities', '/courses', '/activity-logs'].includes(location.pathname) ||
+            location.pathname.startsWith('/universities/'),
     });
 
     return (
-        <div className={`flex ${isDirectoryListPage ? 'h-dvh overflow-hidden' : 'min-h-screen'} bg-slate-50 text-slate-900`}>
+        <div className={`flex ${isDirectoryWorkspacePage ? 'h-dvh overflow-hidden' : 'min-h-screen'} bg-slate-50 text-slate-900`}>
             <Sidebar />
-            <div className={`flex ${isDirectoryListPage ? 'h-full min-h-0 overflow-hidden' : 'min-h-screen'} min-w-0 flex-1 flex-col`}>
+            <div className={`flex ${isDirectoryWorkspacePage ? 'h-full min-h-0 overflow-hidden' : 'min-h-screen'} min-w-0 flex-1 flex-col`}>
                 <div className="shrink-0 lg:hidden">
                     <Header />
                 </div>
-                <div className={isDirectoryListPage ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'flex-1'}>
+                <div className={isDirectoryWorkspacePage ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'flex-1'}>
                     <Outlet />
                 </div>
             </div>

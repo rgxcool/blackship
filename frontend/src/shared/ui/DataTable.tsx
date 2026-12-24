@@ -31,6 +31,7 @@ type DataTableProps<T> = {
   activeRowKey?: string | null;
   /** Dims the rows while a new page is loading. */
   isRefreshing?: boolean;
+  className?: string;
 };
 
 export function DataTable<T>({
@@ -48,6 +49,7 @@ export function DataTable<T>({
   onRowClick,
   activeRowKey,
   isRefreshing = false,
+  className,
 }: DataTableProps<T>) {
   const last = columns.length - 1;
   const cellClass = (index: number, column: DataTableColumn<T>) =>
@@ -68,7 +70,7 @@ export function DataTable<T>({
 
   return (
     <section
-      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card"
+      className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card ${className ?? ''}`}
       aria-label={ariaLabel}
     >
       {/* Phones: one card per row. */}

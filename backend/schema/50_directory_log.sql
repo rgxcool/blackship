@@ -1,9 +1,9 @@
 CREATE TABLE directory_log (
     log_id                bigserial PRIMARY KEY,
-    entity_type           text NOT NULL
+    entity_type           text NOT NULL CHECK (entity_type IN ('university', 'course')),
     entity_id             varchar(16) NOT NULL,
     university_id         varchar(16) NOT NULL,
-    action                text NOT NULL
+    action                text NOT NULL CHECK (action IN ('CREATE', 'UPDATE', 'DELETE', 'IMPORT', 'COPY')),
     version               bigint NOT NULL,
     owner_enterprise_id   varchar(16),
     actor_enterprise_id   varchar(16),
