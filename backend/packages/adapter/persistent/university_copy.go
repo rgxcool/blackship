@@ -276,11 +276,19 @@ func jsonRows(tx *gorm.DB, table, where string, args ...any) ([]map[string]any, 
 func normalizeCopyRecord(table string, row map[string]any) (map[string]any, error) {
 	row = normalizeRecord(row)
 	arrayColumns := []string{}
+	jsonColumns := universityJSONColumns
 	switch table {
 	case "university":
 		arrayColumns = []string{"education_levels"}
 	case "course":
 		arrayColumns = []string{"intake_months"}
+		jsonColumns = courseJSONColumns
+	}
+	// jsonb scans into a map as a string; decode it or it gets encoded twice on write
+	for column := range jsonColumns {
+		if text, ok := row[column].(string); ok {
+			row[column] = normalizeRecordValue([]byte(text))
+		}
 	}
 	for _, column := range arrayColumns {
 		var values []string
@@ -474,7 +482,7 @@ func copyCourses(tx *gorm.DB, sourceID, partner string, courseIDs []string, comb
 			if err != nil {
 				return err
 			}
-			if err := tx.Model(&courseRow{}).Create(values).Error; err != nil {
+			if err := tx.Table("course").Create(values).Error; err != nil {
 				return mapError(err)
 			}
 			added = append(added, name)
