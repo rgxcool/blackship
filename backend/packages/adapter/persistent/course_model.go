@@ -83,6 +83,8 @@ type courseRow struct {
 	DeletedAt              *time.Time
 }
 
+func (courseRow) TableName() string { return "course" }
+
 // dest returns one pointer per column in courseSelectColumns order.
 func (r *courseRow) dest() []any {
 	return []any{

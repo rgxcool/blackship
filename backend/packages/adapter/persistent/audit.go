@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"reflect"
 	"slices"
-	"strings"
 
 	"models"
 
@@ -96,7 +95,7 @@ func gormLog(tx *gorm.DB, table, id, action string, old *string, actor string, p
 	log := directoryLogModel{
 		EntityType: table, EntityID: id,
 		UniversityID: recordString(current, "university_id"),
-		Action: logAction, Version: recordInt64(current["updated_version"]),
+		Action:       logAction, Version: recordInt64(current["updated_version"]),
 		OwnerEnterpriseID: recordStringPointer(current["created_by_enterprise_id"]),
 		ActorEnterpriseID: stringPointer(actor), ActorEnterpriseName: stringPointer(actorEnterpriseName),
 		ActorIsPlatform: platform, ActorUserName: stringPointer(who.Name),
@@ -109,7 +108,7 @@ func gormLog(tx *gorm.DB, table, id, action string, old *string, actor string, p
 var auditIgnoredColumns = []string{"created_at", "updated_at", "updated_version", "match_key", "match_text"}
 
 func stringPointer(value string) *string {
-	if strings.TrimSpace(value) == "" {
+	if value == "" {
 		return nil
 	}
 	return &value

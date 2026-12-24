@@ -95,7 +95,7 @@ func (r *ActivityLogRepository) activityLogItems(ctx context.Context, records []
 	uniNames := make(map[string]activityUniversityName)
 	if ids := sortedKeys(universityIDs); len(ids) > 0 {
 		var universities []activityUniversityName
-		if err := r.db.WithContext(ctx).Model(&universityModel{}).
+		if err := r.db.WithContext(ctx).Unscoped().Model(&universityModel{}).
 			Select("university_id, name, created_by_enterprise_id, created_by_enterprise_name").
 			Where("university_id IN ?", ids).Find(&universities).Error; err != nil {
 			return nil, err
@@ -245,4 +245,3 @@ func withCopySourcePartner(action string, changes json.RawMessage, partnerName s
 	}
 	return updated
 }
-

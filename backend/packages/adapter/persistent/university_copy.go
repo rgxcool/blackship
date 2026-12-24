@@ -8,7 +8,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/lib/pq"
 	"gorm.io/gorm"
@@ -164,92 +163,57 @@ func createCopy(tx *gorm.DB, src universityModel, partner string, skippedFields 
 	if taken > 0 {
 		slug += "-" + strings.ToLower(src.CountryISO)
 	}
-	copy := asterconsultUniversity(src, partner, slug, skippedFields)
-	if err := tx.Create(&copy).Error; err != nil {
+	sourceRows, err := jsonRows(tx, "university", "university_id = ? AND deleted_at IS NULL", src.ID)
+	if err != nil {
+		return err
+	}
+	if len(sourceRows) == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	values, err := copiedUniversityValues(sourceRows[0], partner, slug, skippedFields)
+	if err != nil {
+		return err
+	}
+	if err := tx.Model(&universityModel{}).Create(values).Error; err != nil {
 		return translate(err)
 	}
-	res.UniversityID = copy.ID
+	if err := tx.Model(&universityModel{}).Select("university_id").
+		Where("deleted_at IS NULL AND COALESCE(created_by_enterprise_id, '') = '' AND country_iso = ? AND slug = ?", src.CountryISO, slug).
+		Take(&res.UniversityID).Error; err != nil {
+		return err
+	}
 	res.UniversityCreated = true
 	return nil
 }
 
-func asterconsultUniversity(source universityModel, partner, slug string, skippedFields []string) universityModel {
-	copy := source
-	copy.ID = ""
-	copy.CreatedByEnterpriseID = nil
-	copy.CreatedByEnterpriseName = ""
-	copy.IsAsterconsult = true
-	copy.Slug = slug
-	copy.Status = string(models.StatusDraft)
-	copy.IsVerified = false
-	copy.UpdatedVersion = 1
-	copy.CreatedAt = time.Time{}
-	copy.UpdatedAt = time.Time{}
-	copy.DeletedAt = gorm.DeletedAt{}
-
-	copy.OwnershipType = jsonMap{}
-	copy.AgreementType = jsonMap{}
-	copy.MarqueeStatus = jsonMap{}
-	copy.IsPublishToProviderHub = jsonMap{}
-	copy.Indirect = jsonMap{}
-	copy.DirectContract = jsonMap{}
-	copy.AgreementDetails = jsonMap{}
-	copy.MarqueeDetails = jsonMap{}
-	copy.Requirements = asterconsultPrivateValue(source.Requirements, partner)
-	copy.EnglishRequirements = asterconsultPrivateValue(source.EnglishRequirements, partner)
-	copy.FinancialRequirements = asterconsultPrivateValue(source.FinancialRequirements, partner)
-	copy.KeyDates = asterconsultPrivateValue(source.KeyDates, partner)
-	copy.Resources = jsonMap{}
-	copy.CounsellingTerritories = jsonMap{}
-	copy.Contacts = jsonMap{}
-	copy.Admission = jsonMap{}
-	copy.Intakes = asterconsultPrivateValue(source.Intakes, partner)
-	copy.Profile = jsonMap{}
-	copy.Contract = jsonMap{}
-	copy.Documents = jsonMap{}
+func copiedUniversityValues(source map[string]any, partner, slug string, skippedFields []string) (map[string]any, error) {
+	values := maps.Clone(source)
+	for _, column := range []string{"university_id", "created_at", "updated_at", "updated_version", "deleted_at"} {
+		delete(values, column)
+	}
+	values["created_by_enterprise_id"] = nil
+	values["created_by_enterprise_name"] = ""
+	values["is_asterconsult"] = true
+	values["slug"] = slug
+	values["status"] = string(models.StatusDraft)
+	values["is_verified"] = false
+	for _, column := range copiedUniversityPrivate {
+		values[column] = copyPrivateValue(source[column], partner)
+	}
+	for _, column := range emptyUniversityPrivate {
+		values[column] = map[string]any{}
+	}
 	for _, field := range skippedFields {
 		switch field {
-		case "logo_url":
-			copy.LogoURL = nil
-		case "website":
-			copy.Website = nil
-		case "basic_description":
-			copy.BasicDescription = nil
-		case "email":
-			copy.Email = nil
-		case "location":
-			copy.Location = nil
-		case "state":
-			copy.State = nil
-		case "education_levels":
-			copy.EducationLevels = pq.StringArray{}
-		case "campuses":
-			copy.Campuses = jsonCol[[]models.Campus]{V: []models.Campus{}}
-		case "university_info":
-			copy.UniversityInfo = jsonCol[map[string]any]{V: map[string]any{}}
-		case "properties":
-			copy.Properties = jsonCol[map[string]any]{V: map[string]any{}}
-		case "requirements":
-			copy.Requirements = jsonMap{}
-		case "english_requirements":
-			copy.EnglishRequirements = jsonMap{}
-		case "financial_requirements":
-			copy.FinancialRequirements = jsonMap{}
-		case "key_dates":
-			copy.KeyDates = jsonMap{}
-		case "intakes":
-			copy.Intakes = jsonMap{}
+		case "logo_url", "website", "basic_description", "email", "location", "state":
+			values[field] = nil
+		case "education_levels", "campuses":
+			values[field] = []any{}
+		case "university_info", "properties", "requirements", "english_requirements", "financial_requirements", "key_dates", "intakes":
+			values[field] = map[string]any{}
 		}
 	}
-	return copy
-}
-
-func asterconsultPrivateValue(source jsonMap, partner string) jsonMap {
-	value, ok := source[partner]
-	if !ok || len(value) == 0 {
-		return jsonMap{}
-	}
-	return jsonMap{"": value}
+	return databaseCopyValues("university", values)
 }
 
 // change is one field in an activity entry.

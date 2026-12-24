@@ -30,7 +30,7 @@ func recordByID(tx *gorm.DB, table, id string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return normalizeRecord(row), nil
+	return normalizeCopyRecord(table, row)
 }
 
 func lockedRecord(tx *gorm.DB, table, id string) (map[string]any, error) {
@@ -44,7 +44,7 @@ func lockedRecord(tx *gorm.DB, table, id string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return normalizeRecord(row), nil
+	return normalizeCopyRecord(table, row)
 }
 
 func normalizeRecord(row map[string]any) map[string]any {
