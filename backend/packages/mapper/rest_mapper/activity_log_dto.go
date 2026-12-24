@@ -188,13 +188,22 @@ func copyMessage(actor string, entry models.ActivityLog) string {
 	if name == "" {
 		name = "Untitled"
 	}
+	var partner string
+	_ = json.Unmarshal(changes["source_partner"].New, &partner)
+	partner = strings.TrimSpace(partner)
+	withPartner := func(message string) string {
+		if partner != "" {
+			message += " from " + partner
+		}
+		return message + "."
+	}
 	added, updated := count("courses_added"), count("courses_updated")
 
 	if _, created := changes["university_created"]; created {
 		if added == 0 {
-			return fmt.Sprintf("%s copied the university %s to Asterconsult.", actor, name)
+			return withPartner(fmt.Sprintf("%s copied the university %s to Asterconsult", actor, name))
 		}
-		return fmt.Sprintf("%s copied the university %s with %s to Asterconsult.", actor, name, courses(added, ""))
+		return withPartner(fmt.Sprintf("%s copied the university %s with %s to Asterconsult", actor, name, courses(added, "")))
 	}
 
 	universityChanged := false
@@ -212,11 +221,11 @@ func copyMessage(actor string, entry models.ActivityLog) string {
 	}
 	switch {
 	case added == 0:
-		return fmt.Sprintf("%s updated %s of %s in Asterconsult.", actor, strings.Join(what, " and "), name)
+		return withPartner(fmt.Sprintf("%s updated %s of %s in Asterconsult", actor, strings.Join(what, " and "), name))
 	case len(what) == 0:
-		return fmt.Sprintf("%s copied %s to %s in Asterconsult.", actor, courses(added, "additional "), name)
+		return withPartner(fmt.Sprintf("%s copied %s to %s in Asterconsult", actor, courses(added, "additional "), name))
 	}
-	return fmt.Sprintf("%s copied %s to %s in Asterconsult and updated %s.", actor, courses(added, "additional "), name, strings.Join(what, " and "))
+	return withPartner(fmt.Sprintf("%s copied %s to %s in Asterconsult and updated %s", actor, courses(added, "additional "), name, strings.Join(what, " and ")))
 }
 
 func displayActivityValue(value any) string {

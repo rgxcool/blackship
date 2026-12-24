@@ -9,7 +9,6 @@ import {
   formatDateTime,
   statusVariant,
   universityPartnersQueryOptions,
-  updateCourse,
   type CourseRecord,
 } from "@/shared/api";
 import { useDebouncedValue, useLastPageFallback } from "@/shared/lib";
@@ -17,18 +16,16 @@ import {
   Badge,
   Button,
   Combobox,
-  DataTable,
+  CourseTable,
   DirectoryToolbar,
   Drawer,
   EmptyState,
   ErrorState,
   PageHeader,
   RecordDrawer,
-  StatusSelect,
   TableSkeleton,
   ToolbarField,
   drawerLinkClass,
-  type DataTableColumn,
 } from "@/shared/ui";
 import { RecordCount } from '@/shared/ui/RecordCount';
 import { CourseCreate, CourseDelete, CourseUpdate } from "@/pages/courses/ui/CourseEditors";
@@ -158,104 +155,6 @@ export function CourseManagementPage({
       ? visibleItems[selectedIndex + 1]
       : undefined;
 
-  const columns: DataTableColumn<CourseRecord>[] = [
-    {
-      key: "course",
-      header: "Course",
-      width: "20%",
-      cell: (course) => (
-        <div className="min-w-0">
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              setSelected(course);
-            }}
-            className="block max-w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left font-[inherit] text-sm font-semibold text-slate-900 hover:text-brand"
-          >
-            {course.title || "Untitled course"}
-          </button>
-          <p className="m-0 truncate text-xs text-slate-500">
-            {course.code || course.id}
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: "university",
-      header: "University",
-      width: "20%",
-      cell: (course) => (
-        <div className="min-w-0">
-          <p className="m-0 truncate font-medium text-slate-700">
-            {course.university_name || course.university_id}
-          </p>
-          {countryFor(course) ? (
-            <p className="m-0 truncate text-xs text-slate-500">{countryFor(course)}</p>
-          ) : null}
-        </div>
-      ),
-    },
-    {
-      key: "partner",
-      header: "Partner",
-      width: "14%",
-      cell: (course) => {
-        const partner = partnerFor(course);
-        return partner ? (
-          <span className="text-slate-700">{partner}</span>
-        ) : (
-          <span className="text-slate-400">—</span>
-        );
-      },
-    },
-    {
-      key: "updated",
-      header: "Updated",
-      width: "15%",
-      className: "whitespace-nowrap tabular-nums text-slate-600",
-      cell: (course) => formatDateTime(course.updated_at),
-    },
-    {
-      key: "type",
-      header: "Type",
-      width: "11%",
-      className: "text-slate-600",
-      cell: (course) => course.level || course.degree || course.stream || "—",
-    },
-    {
-      key: "status",
-      header: "Status",
-      width: "11%",
-      cell: (course) => (
-        <StatusSelect
-          status={course.status}
-          recordName={course.title || "course"}
-          onSave={(status) => updateCourse(course.id, { status }, course.created_by_enterprise_id)}
-        />
-      ),
-    },
-    {
-      key: "action",
-      header: <span className="sr-only">Open full page</span>,
-      align: "right",
-      width: "9%",
-      hideOnMobile: true,
-      cell: (course) => (
-        <Link
-          to="/courses/$id"
-          params={{ id: course.id }}
-          onClick={(event) => event.stopPropagation()}
-          aria-label={`Open ${course.title || "course"} page`}
-          title="Open full page"
-          className="inline-grid h-8 w-8 place-items-center rounded-lg text-slate-400 no-underline transition hover:bg-brand-tint hover:text-brand"
-        >
-          <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
-      ),
-    },
-  ];
-
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-50 px-3 py-3 sm:px-6 sm:py-5">
       <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-3">
@@ -351,10 +250,8 @@ export function CourseManagementPage({
             }
           />
         ) : (
-          <DataTable
-            columns={columns}
+          <CourseTable
             rows={visibleItems}
-            getRowKey={(course) => course.id}
             minWidth={1040}
             ariaLabel="Course results"
             page={currentPage}
@@ -362,8 +259,9 @@ export function CourseManagementPage({
             pageSize={PAGE_SIZE}
             total={total}
             onPageChange={onPageChange}
+            onSelectCourse={setSelected}
             onRowClick={setSelected}
-            activeRowKey={selected?.id ?? null}
+            activeCourseId={selected?.id ?? null}
             isRefreshing={coursesQuery.isPlaceholderData}
           />
         )}

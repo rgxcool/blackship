@@ -2,6 +2,7 @@ package persistent
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -35,12 +36,16 @@ func (r *ActivityLogRepository) List(ctx context.Context, filter models.Activity
        l.actor_is_platform, COALESCE(l.actor_email, ''), COALESCE(l.actor_avatar, ''),
        COALESCE(NULLIF(eu.name, ''), NULLIF(c.course_name, ''), l.entity_id),
        COALESCE(pe.name, CASE WHEN l.owner_enterprise_id IS NULL THEN 'Asterconsult' ELSE '' END),
-       l.university_id, COALESCE(u.name, ''), l.changes, l.changed_at
+       l.university_id, COALESCE(u.name, ''), l.changes, l.changed_at,
+       COALESCE(NULLIF(source_u.created_by_enterprise_name, ''), source_e.name, '')
 FROM directory_log l
 LEFT JOIN university u ON u.university_id = l.university_id
 LEFT JOIN university eu ON l.entity_type = 'university' AND eu.university_id = l.entity_id
 LEFT JOIN course c ON l.entity_type = 'course' AND c.course_id = l.entity_id
-LEFT JOIN enterprise pe ON pe.enterprise_id = l.owner_enterprise_id` + where +
+LEFT JOIN enterprise pe ON pe.enterprise_id = l.owner_enterprise_id
+LEFT JOIN university source_u ON source_u.university_id = l.changes #>> '{source_university_id,new}'
+LEFT JOIN enterprise source_e ON source_e.enterprise_id = COALESCE(
+	NULLIF(l.changes #>> '{source_enterprise_id,new}', ''), source_u.created_by_enterprise_id)` + where +
 		fmt.Sprintf(" ORDER BY l.changed_at DESC, l.log_id DESC LIMIT $%d OFFSET $%d", limitPlaceholder, offsetPlaceholder)
 
 	rows, err := r.db.WithContext(ctx).Raw(query, args...).Rows()
@@ -53,6 +58,7 @@ LEFT JOIN enterprise pe ON pe.enterprise_id = l.owner_enterprise_id` + where +
 	items := make([]models.ActivityLog, 0, filter.Limit)
 	for rows.Next() {
 		var item models.ActivityLog
+		var sourcePartnerName string
 		if err := rows.Scan(
 			&item.ID,
 			&item.EntityType,
@@ -69,10 +75,12 @@ LEFT JOIN enterprise pe ON pe.enterprise_id = l.owner_enterprise_id` + where +
 			&item.UniversityName,
 			(*[]byte)(&item.Changes),
 			&item.ChangedAt,
+			&sourcePartnerName,
 		); err != nil {
 			<-countErr
 			return nil, 0, fmt.Errorf("scan activity log: %w", err)
 		}
+		item.Changes = withCopySourcePartner(item.Action, item.Changes, sourcePartnerName)
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
@@ -83,6 +91,46 @@ LEFT JOIN enterprise pe ON pe.enterprise_id = l.owner_enterprise_id` + where +
 		return nil, 0, fmt.Errorf("count activity logs: %w", err)
 	}
 	return items, total, nil
+}
+
+func withCopySourcePartner(action string, changes json.RawMessage, partnerName string) json.RawMessage {
+	partnerName = strings.TrimSpace(partnerName)
+	if action != "COPY" || partnerName == "" {
+		return changes
+	}
+
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(changes, &fields); err != nil || fields == nil {
+		return changes
+	}
+	var partnerChange map[string]json.RawMessage
+	if raw, ok := fields["source_partner"]; ok {
+		if err := json.Unmarshal(raw, &partnerChange); err != nil {
+			return changes
+		}
+	}
+	var existing string
+	if err := json.Unmarshal(partnerChange["new"], &existing); err == nil && strings.TrimSpace(existing) != "" {
+		return changes
+	}
+	if partnerChange == nil {
+		partnerChange = map[string]json.RawMessage{}
+	}
+	encodedName, err := json.Marshal(partnerName)
+	if err != nil {
+		return changes
+	}
+	partnerChange["new"] = encodedName
+	encodedChange, err := json.Marshal(partnerChange)
+	if err != nil {
+		return changes
+	}
+	fields["source_partner"] = encodedChange
+	updated, err := json.Marshal(fields)
+	if err != nil {
+		return changes
+	}
+	return updated
 }
 
 func activityLogWhere(filter models.ActivityLogFilter) (string, []any) {

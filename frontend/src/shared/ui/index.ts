@@ -32,3 +32,4 @@ export {
 export { EmptyState, ErrorState } from './States';
 export { StatusBadge } from './StatusBadge';
 export { StatusSelect } from './StatusSelect';
+export { CourseTable } from './CourseTable';
