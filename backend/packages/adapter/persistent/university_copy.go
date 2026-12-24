@@ -327,7 +327,7 @@ func copyCourses(tx *gorm.DB, sourceID, partner string, courseIDs []string, comb
 		` || jsonb_build_object(
 			'university_id', CAST(@target AS text),
 			'course_metadata', s.course_metadata - 'partner' - 'partners'
-		) AS copied
+		)) AS copied
 		WHERE s.course_id = @id`
 
 	var added, updated []string
