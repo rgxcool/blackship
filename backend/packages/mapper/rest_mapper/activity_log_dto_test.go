@@ -82,3 +82,42 @@ func TestActivityLogActionMessages(t *testing.T) {
 		})
 	}
 }
+
+func TestActivityLogCopyMessages(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		changes string
+		want    string
+	}{
+		{
+			name:    "new university and courses",
+			changes: `{"university_created":{"new":true},"courses_added":{"new":["MBA","Nursing"]},"source_enterprise_id":{"new":"partner"},"source_partner":{"new":"Example Partner"}}`,
+			want:    "Jordan Smith copied the university Example University with 2 courses to Asterconsult from Example Partner.",
+		},
+		{
+			name:    "additional courses",
+			changes: `{"courses_added":{"new":["MBA"]},"source_enterprise_id":{"new":"partner"},"source_partner":{"new":"Example Partner"}}`,
+			want:    "Jordan Smith copied 1 additional course to Example University in Asterconsult from Example Partner.",
+		},
+		{
+			name:    "course and university updates",
+			changes: `{"website":{"old":"https://old.example","new":"https://new.example"},"courses_updated":{"new":["MBA"]},"source_enterprise_id":{"new":"partner"},"source_partner":{"new":"Example Partner"}}`,
+			want:    "Jordan Smith updated 1 course and the university details of Example University in Asterconsult from Example Partner.",
+		},
+		{
+			name:    "missing partner name",
+			changes: `{"university_created":{"new":true},"courses_added":{"new":["MBA"]}}`,
+			want:    "Jordan Smith copied the university Example University with 1 course to Asterconsult.",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			response := ToActivityLogListResponse([]models.ActivityLog{{
+				Action: "COPY", ActorName: "Jordan Smith", EntityType: "university",
+				TargetName: "Example University", Changes: []byte(test.changes),
+			}}, 1, 1, 20)
+			if got := response.Items[0].Message; got != test.want {
+				t.Fatalf("message = %q, want %q", got, test.want)
+			}
+		})
+	}
+}

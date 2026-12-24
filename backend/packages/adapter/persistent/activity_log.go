@@ -29,9 +29,9 @@ func (r *ActivityLogRepository) List(ctx context.Context, filter models.Activity
 		query = query.Where("action = ?", filter.Action)
 	}
 	if enterprise := strings.TrimSpace(filter.Enterprise); enterprise != "" {
-		pattern := "%" + enterprise + "%"
-		query = query.Where(`COALESCE(actor_user_name, '') ILIKE ? OR COALESCE(actor_enterprise_name, '') ILIKE ? OR
-			COALESCE(actor_email, '') ILIKE ? OR COALESCE(actor_enterprise_id, '') ILIKE ?`, pattern, pattern, pattern, pattern)
+		pattern := activityLogSearchPattern(enterprise)
+		query = query.Where(`COALESCE(actor_user_name, '') ILIKE ? ESCAPE E'\\' OR COALESCE(actor_enterprise_name, '') ILIKE ? ESCAPE E'\\' OR
+			COALESCE(actor_email, '') ILIKE ? ESCAPE E'\\' OR COALESCE(actor_enterprise_id, '') ILIKE ? ESCAPE E'\\'`, pattern, pattern, pattern, pattern)
 	}
 	if filter.StartDate != "" {
 		query = query.Where("changed_at >= ?::date", filter.StartDate)
@@ -53,6 +53,11 @@ func (r *ActivityLogRepository) List(ctx context.Context, filter models.Activity
 		return nil, 0, fmt.Errorf("enrich activity logs: %w", err)
 	}
 	return items, total, nil
+}
+
+func activityLogSearchPattern(value string) string {
+	escaped := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(value)
+	return "%" + escaped + "%"
 }
 
 func (r *ActivityLogRepository) activityLogItems(ctx context.Context, records []directoryLogModel) ([]models.ActivityLog, error) {
