@@ -6,6 +6,7 @@ const ACTIONS: Record<ActivityLog['action'], { past: string; variant: BadgeVaria
   UPDATE: { past: 'updated', variant: 'warning' },
   DELETE: { past: 'deleted', variant: 'danger' },
   IMPORT: { past: 'imported', variant: 'primary' },
+  COPY: { past: 'copied', variant: 'primary' },
 };
 
 export function entityLabel(type: ActivityLog['entity_type']): string {
@@ -84,6 +85,12 @@ export function describeLog(log: ActivityLog): LogSentence {
   const noun = entityLabel(log.entity_type).toLowerCase();
   const article = `the ${noun}`;
   const object = `“${log.target_name || 'Untitled'}”`;
+
+  // The server writes the whole sentence: it depends on what the copy changed.
+  if (log.action === 'COPY') {
+    const sentence = log.message.startsWith(actor) ? log.message.slice(actor.length) : log.message;
+    return { actor, verb: '', object: sentence.trim().replace(/\.$/, '') };
+  }
 
   if (log.action === 'CREATE') return { actor, verb: `created ${article}`, object };
   if (log.action === 'DELETE') return { actor, verb: `deleted ${article}`, object };

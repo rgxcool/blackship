@@ -8,7 +8,9 @@ import { Button, Drawer } from "@/shared/ui";
 interface CopyResult {
   university_id: string;
   university_created: boolean;
+  university_updated: boolean;
   courses_copied: number;
+  courses_updated: number;
   courses_skipped: number;
 }
 
@@ -66,8 +68,11 @@ function CopyForm({ university }: { university: UniversitySummary }) {
       <p role="status" className="text-sm text-slate-700">
         {copy.data.university_created
           ? "University saved as Asterconsult (draft)."
-          : "Asterconsult already had this university."}{" "}
-        Courses copied: {copy.data.courses_copied}. Skipped: {copy.data.courses_skipped}.
+          : copy.data.university_updated
+            ? "Asterconsult's university was updated."
+            : "Asterconsult already had this university."}{" "}
+        Courses added: {copy.data.courses_copied}. Updated: {copy.data.courses_updated}. Unchanged:{" "}
+        {copy.data.courses_skipped}.
       </p>
     );
   }
@@ -76,13 +81,13 @@ function CopyForm({ university }: { university: UniversitySummary }) {
     <div className="flex flex-col gap-3 text-sm text-slate-700">
       <p className="m-0">
         {university.name} ({university.country_name || university.country_iso}). The copy is saved
-        as a draft under Asterconsult. The source record is not changed.
+        under Asterconsult (new records start as drafts). If Asterconsult already has it, the latest
+        data is merged into that record. The source record is not changed.
       </p>
       <fieldset className="m-0 border-0 p-0">
         <legend className="mb-2 font-semibold">University data</legend>
         <p className="mt-0 mb-2 text-slate-500">
-          Name and country are always copied. These choices do not change a university that
-          Asterconsult already has.
+          Name and country are always copied. Unticked fields are not copied or updated.
         </p>
         <div className="grid grid-cols-2 gap-2">
           {UNIVERSITY_FIELDS.map(([field, label]) => (

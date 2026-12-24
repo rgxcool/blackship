@@ -14,7 +14,7 @@ type ActivityLogListRequest struct {
 	Page       int    `query:"page" default:"1" minimum:"1" doc:"Page number, starting at 1"`
 	Limit      int    `query:"limit" default:"20" minimum:"1" maximum:"100" doc:"Number of log entries per page"`
 	EntityType string `query:"entity_type" enum:"university,course" doc:"Filter by logged section"`
-	Action     string `query:"action" enum:"CREATE,UPDATE,DELETE,IMPORT" doc:"Filter by database action"`
+	Action     string `query:"action" enum:"CREATE,UPDATE,DELETE,IMPORT,COPY" doc:"Filter by database action"`
 	Enterprise string `query:"enterprise" doc:"Filter by enterprise name or ID"`
 	StartDate  string `query:"start_date" format:"date" doc:"Include entries from this date"`
 	EndDate    string `query:"end_date" format:"date" doc:"Include entries through this date"`
@@ -116,6 +116,9 @@ func activityLogMessage(entry models.ActivityLog) string {
 	if legacyImport {
 		actorName = "The legacy directory"
 	}
+	if action == "COPY" {
+		return copyMessage(actorName, entry)
+	}
 	entity := strings.ToLower(strings.TrimSpace(entry.EntityType))
 	targetName := entry.TargetName
 	if strings.TrimSpace(targetName) == "" {
@@ -162,6 +165,58 @@ func activityLogMessage(entry models.ActivityLog) string {
 		message += fmt.Sprintf(" (at the university %q)", entry.UniversityName)
 	}
 	return message + "."
+}
+
+// copyMessage describes one copy of a university to Asterconsult.
+func copyMessage(actor string, entry models.ActivityLog) string {
+	var changes map[string]struct {
+		New json.RawMessage `json:"new"`
+	}
+	_ = json.Unmarshal(entry.Changes, &changes) // unreadable changes read as "nothing listed"
+	count := func(field string) int {
+		var names []string
+		_ = json.Unmarshal(changes[field].New, &names)
+		return len(names)
+	}
+	courses := func(n int, kind string) string {
+		if n == 1 {
+			return fmt.Sprintf("1 %scourse", kind)
+		}
+		return fmt.Sprintf("%d %scourses", n, kind)
+	}
+	name := strings.TrimSpace(entry.TargetName)
+	if name == "" {
+		name = "Untitled"
+	}
+	added, updated := count("courses_added"), count("courses_updated")
+
+	if _, created := changes["university_created"]; created {
+		if added == 0 {
+			return fmt.Sprintf("%s copied the university %s to Asterconsult.", actor, name)
+		}
+		return fmt.Sprintf("%s copied the university %s with %s to Asterconsult.", actor, name, courses(added, ""))
+	}
+
+	universityChanged := false
+	for field := range changes {
+		if !strings.HasPrefix(field, "course") && !strings.HasPrefix(field, "source_") {
+			universityChanged = true
+		}
+	}
+	var what []string
+	if updated > 0 {
+		what = append(what, courses(updated, ""))
+	}
+	if universityChanged {
+		what = append(what, "the university details")
+	}
+	switch {
+	case added == 0:
+		return fmt.Sprintf("%s updated %s of %s in Asterconsult.", actor, strings.Join(what, " and "), name)
+	case len(what) == 0:
+		return fmt.Sprintf("%s copied %s to %s in Asterconsult.", actor, courses(added, "additional "), name)
+	}
+	return fmt.Sprintf("%s copied %s to %s in Asterconsult and updated %s.", actor, courses(added, "additional "), name, strings.Join(what, " and "))
 }
 
 func displayActivityValue(value any) string {

@@ -61,7 +61,7 @@ function Changes({ log }: { log: ActivityLog }) {
   }
 
   const heading =
-    log.action === 'CREATE' ? 'Initial values' : log.action === 'IMPORT' && !hasOldValues(log) ? 'Imported values' : log.action === 'DELETE' ? 'Values before deletion' : 'What changed';
+    log.action === 'COPY' ? 'What was copied' : log.action === 'CREATE' ? 'Initial values' : log.action === 'IMPORT' && !hasOldValues(log) ? 'Imported values' : log.action === 'DELETE' ? 'Values before deletion' : 'What changed';
 
   return (
     <section aria-labelledby="log-changes">
@@ -75,12 +75,12 @@ function Changes({ log }: { log: ActivityLog }) {
           return (
             <li key={field} className="rounded-xl border border-slate-200 p-3">
               <p className="m-0 mb-2 text-sm font-medium text-slate-900">{fieldLabel(field)}</p>
-              {log.action === 'UPDATE' || (log.action === 'IMPORT' && hasOldValues(log)) ? (
+              {log.action === 'UPDATE' || (log.action === 'IMPORT' && hasOldValues(log)) || (log.action === 'COPY' && change.old != null) ? (
                 <div className="grid gap-2 sm:grid-cols-2">
                   <ValueBlock label="Before" value={change.old} tone="old" />
                   <ValueBlock label="After" value={change.new} tone="new" />
                 </div>
-              ) : log.action === 'CREATE' || log.action === 'IMPORT' ? (
+              ) : log.action === 'CREATE' || log.action === 'IMPORT' || log.action === 'COPY' ? (
                 <ValueBlock value={change.new} tone="plain" />
               ) : (
                 <ValueBlock value={change.old} tone="plain" />

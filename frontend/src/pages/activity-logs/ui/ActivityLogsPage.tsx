@@ -146,7 +146,7 @@ export function ActivityLogsPage({
         return (
           <p className="m-0 min-w-0 max-w-[32rem] whitespace-normal break-words text-slate-700">
             <span className="font-semibold text-slate-900">{s.actor}</span>{' '}
-            <span className="text-brand">{s.verb}</span>{' '}
+            {s.verb ? <><span className="text-brand">{s.verb}</span>{' '}</> : null}
             <span className="font-semibold text-slate-900">{s.object}</span>
             {s.detail ? (
               <span>{s.detail.startsWith('from ') ? ' ' : ' — '}{s.detail}</span>
@@ -229,6 +229,7 @@ export function ActivityLogsPage({
               <option value="UPDATE">Updated</option>
               <option value="DELETE">Deleted</option>
               <option value="IMPORT">Imported</option>
+              <option value="COPY">Copied</option>
             </select>
           </ToolbarField>
           <ToolbarField label="From" htmlFor="activity-from" className="lg:w-40">

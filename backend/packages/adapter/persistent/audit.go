@@ -12,6 +12,7 @@ const (
 	actionCreate = "CREATE"
 	actionUpdate = "UPDATE"
 	actionDelete = "DELETE"
+	actionCopy   = "COPY"
 )
 
 // snapshotSQL reads and locks the row before it is changed.
