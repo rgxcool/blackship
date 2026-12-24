@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 
 	"gorm.io/gorm"
@@ -20,77 +21,189 @@ func NewActivityLogRepository(db *gorm.DB) *ActivityLogRepository {
 }
 
 func (r *ActivityLogRepository) List(ctx context.Context, filter models.ActivityLogFilter) ([]models.ActivityLog, int64, error) {
-	where, args := activityLogWhere(filter)
+	query := r.db.WithContext(ctx).Model(&directoryLogModel{})
+	if filter.EntityType != "" {
+		query = query.Where("entity_type = ?", filter.EntityType)
+	}
+	if filter.Action != "" {
+		query = query.Where("action = ?", filter.Action)
+	}
+	if enterprise := strings.TrimSpace(filter.Enterprise); enterprise != "" {
+		pattern := "%" + enterprise + "%"
+		query = query.Where(`COALESCE(actor_user_name, '') ILIKE ? OR COALESCE(actor_enterprise_name, '') ILIKE ? OR
+			COALESCE(actor_email, '') ILIKE ? OR COALESCE(actor_enterprise_id, '') ILIKE ?`, pattern, pattern, pattern, pattern)
+	}
+	if filter.StartDate != "" {
+		query = query.Where("changed_at >= ?::date", filter.StartDate)
+	}
+	if filter.EndDate != "" {
+		query = query.Where("changed_at < (?::date + INTERVAL '1 day')", filter.EndDate)
+	}
 	var total int64
-	countErr := make(chan error, 1)
-	go func(countArgs []any) {
-		countErr <- r.db.WithContext(ctx).Raw("SELECT count(*) FROM directory_log l"+where, countArgs...).Row().Scan(&total)
-	}(args)
-
-	args = append(args, filter.Limit, (filter.Page-1)*filter.Limit)
-	limitPlaceholder := len(args) - 1
-	offsetPlaceholder := len(args)
-	query := `SELECT l.log_id, l.entity_type, l.entity_id, l.action,
-       COALESCE(l.actor_enterprise_id, ''),
-              COALESCE(NULLIF(l.actor_user_name, ''), NULLIF(l.actor_enterprise_name, ''), NULLIF(l.actor_enterprise_id, ''), 'Unknown user'),
-       l.actor_is_platform, COALESCE(l.actor_email, ''), COALESCE(l.actor_avatar, ''),
-       COALESCE(NULLIF(eu.name, ''), NULLIF(c.course_name, ''), l.entity_id),
-       COALESCE(pe.name, CASE WHEN l.owner_enterprise_id IS NULL THEN 'Asterconsult' ELSE '' END),
-       l.university_id, COALESCE(u.name, ''), l.changes, l.changed_at,
-       COALESCE(NULLIF(source_u.created_by_enterprise_name, ''), source_e.name, '')
-FROM directory_log l
-LEFT JOIN university u ON u.university_id = l.university_id
-LEFT JOIN university eu ON l.entity_type = 'university' AND eu.university_id = l.entity_id
-LEFT JOIN course c ON l.entity_type = 'course' AND c.course_id = l.entity_id
-LEFT JOIN enterprise pe ON pe.enterprise_id = l.owner_enterprise_id
-LEFT JOIN university source_u ON source_u.university_id = l.changes #>> '{source_university_id,new}'
-LEFT JOIN enterprise source_e ON source_e.enterprise_id = COALESCE(
-	NULLIF(l.changes #>> '{source_enterprise_id,new}', ''), source_u.created_by_enterprise_id)` + where +
-		fmt.Sprintf(" ORDER BY l.changed_at DESC, l.log_id DESC LIMIT $%d OFFSET $%d", limitPlaceholder, offsetPlaceholder)
-
-	rows, err := r.db.WithContext(ctx).Raw(query, args...).Rows()
-	if err != nil {
-		<-countErr
-		return nil, 0, fmt.Errorf("list activity logs: %w", err)
-	}
-	defer rows.Close()
-
-	items := make([]models.ActivityLog, 0, filter.Limit)
-	for rows.Next() {
-		var item models.ActivityLog
-		var sourcePartnerName string
-		if err := rows.Scan(
-			&item.ID,
-			&item.EntityType,
-			&item.EntityID,
-			&item.Action,
-			&item.ActorEnterpriseID,
-			&item.ActorName,
-			&item.ActorIsPlatform,
-			&item.ActorEmail,
-			&item.ActorAvatar,
-			&item.TargetName,
-			&item.PartnerName,
-			&item.UniversityID,
-			&item.UniversityName,
-			(*[]byte)(&item.Changes),
-			&item.ChangedAt,
-			&sourcePartnerName,
-		); err != nil {
-			<-countErr
-			return nil, 0, fmt.Errorf("scan activity log: %w", err)
-		}
-		item.Changes = withCopySourcePartner(item.Action, item.Changes, sourcePartnerName)
-		items = append(items, item)
-	}
-	if err := rows.Err(); err != nil {
-		<-countErr
-		return nil, 0, fmt.Errorf("list activity logs: %w", err)
-	}
-	if err := <-countErr; err != nil {
+	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, fmt.Errorf("count activity logs: %w", err)
 	}
+	var records []directoryLogModel
+	if err := query.Order("changed_at DESC").Order("log_id DESC").Limit(filter.Limit).
+		Offset((filter.Page - 1) * filter.Limit).Find(&records).Error; err != nil {
+		return nil, 0, fmt.Errorf("list activity logs: %w", err)
+	}
+	items, err := r.activityLogItems(ctx, records)
+	if err != nil {
+		return nil, 0, fmt.Errorf("enrich activity logs: %w", err)
+	}
 	return items, total, nil
+}
+
+func (r *ActivityLogRepository) activityLogItems(ctx context.Context, records []directoryLogModel) ([]models.ActivityLog, error) {
+	items := make([]models.ActivityLog, len(records))
+	if len(records) == 0 {
+		return items, nil
+	}
+
+	universityIDs, courseIDs, enterpriseIDs := map[string]struct{}{}, map[string]struct{}{}, map[string]struct{}{}
+	sourceUniversityIDs := make([]string, len(records))
+	sourceEnterpriseIDs := make([]string, len(records))
+	for i, record := range records {
+		universityIDs[record.UniversityID] = struct{}{}
+		if record.EntityType == "university" {
+			universityIDs[record.EntityID] = struct{}{}
+		} else if record.EntityType == "course" {
+			courseIDs[record.EntityID] = struct{}{}
+		}
+		if record.OwnerEnterpriseID != nil {
+			enterpriseIDs[*record.OwnerEnterpriseID] = struct{}{}
+		}
+		var sourceUniversity, sourceEnterprise struct {
+			New string `json:"new"`
+		}
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(record.Changes.V, &fields) == nil {
+			_ = json.Unmarshal(fields["source_university_id"], &sourceUniversity)
+			_ = json.Unmarshal(fields["source_enterprise_id"], &sourceEnterprise)
+		}
+		sourceUniversityIDs[i] = sourceUniversity.New
+		sourceEnterpriseIDs[i] = sourceEnterprise.New
+		if sourceUniversity.New != "" {
+			universityIDs[sourceUniversity.New] = struct{}{}
+		}
+		if sourceEnterprise.New != "" {
+			enterpriseIDs[sourceEnterprise.New] = struct{}{}
+		}
+	}
+
+	uniNames := make(map[string]activityUniversityName)
+	if ids := sortedKeys(universityIDs); len(ids) > 0 {
+		var universities []activityUniversityName
+		if err := r.db.WithContext(ctx).Model(&universityModel{}).
+			Select("university_id, name, created_by_enterprise_id, created_by_enterprise_name").
+			Where("university_id IN ?", ids).Find(&universities).Error; err != nil {
+			return nil, err
+		}
+		for _, university := range universities {
+			uniNames[university.ID] = university
+		}
+	}
+	courseNames := make(map[string]string)
+	if ids := sortedKeys(courseIDs); len(ids) > 0 {
+		var courses []struct {
+			ID   string `gorm:"column:course_id"`
+			Name string `gorm:"column:course_name"`
+		}
+		if err := r.db.WithContext(ctx).Table("course").Select("course_id, course_name").
+			Where("course_id IN ?", ids).Find(&courses).Error; err != nil {
+			return nil, err
+		}
+		for _, course := range courses {
+			courseNames[course.ID] = course.Name
+		}
+	}
+	enterpriseNames := make(map[string]string)
+	if ids := sortedKeys(enterpriseIDs); len(ids) > 0 {
+		var enterprises []struct {
+			ID   string `gorm:"column:enterprise_id"`
+			Name string `gorm:"column:name"`
+		}
+		if err := r.db.WithContext(ctx).Table("enterprise").Select("enterprise_id, name").
+			Where("enterprise_id IN ?", ids).Find(&enterprises).Error; err != nil {
+			return nil, err
+		}
+		for _, enterprise := range enterprises {
+			enterpriseNames[enterprise.ID] = enterprise.Name
+		}
+	}
+
+	for i, record := range records {
+		item := models.ActivityLog{
+			ID: record.ID, EntityType: record.EntityType, EntityID: record.EntityID, Action: record.Action,
+			ActorIsPlatform: record.ActorIsPlatform, UniversityID: record.UniversityID,
+			Changes: record.Changes.V, ChangedAt: record.ChangedAt,
+		}
+		if record.ActorEnterpriseID != nil {
+			item.ActorEnterpriseID = *record.ActorEnterpriseID
+		}
+		item.ActorName = firstNonBlank(deref(record.ActorUserName), deref(record.ActorEnterpriseName), item.ActorEnterpriseID, "Unknown user")
+		item.ActorEmail = deref(record.ActorEmail)
+		item.ActorAvatar = deref(record.ActorAvatar)
+		if university, ok := uniNames[record.UniversityID]; ok {
+			item.UniversityName = university.Name
+		}
+		item.TargetName = record.EntityID
+		if record.EntityType == "university" {
+			if university, ok := uniNames[record.EntityID]; ok && strings.TrimSpace(university.Name) != "" {
+				item.TargetName = university.Name
+			}
+		} else if record.EntityType == "course" {
+			if name := strings.TrimSpace(courseNames[record.EntityID]); name != "" {
+				item.TargetName = name
+			}
+		}
+		if record.OwnerEnterpriseID == nil {
+			item.PartnerName = "Asterconsult"
+		} else {
+			item.PartnerName = enterpriseNames[*record.OwnerEnterpriseID]
+		}
+		sourcePartnerName := ""
+		if university, ok := uniNames[sourceUniversityIDs[i]]; ok {
+			sourcePartnerName = strings.TrimSpace(university.CreatedByEnterpriseName)
+			if sourcePartnerName == "" && university.CreatedByEnterpriseID != nil {
+				sourcePartnerName = enterpriseNames[*university.CreatedByEnterpriseID]
+			}
+		}
+		if sourcePartnerName == "" {
+			sourcePartnerName = enterpriseNames[sourceEnterpriseIDs[i]]
+		}
+		item.Changes = withCopySourcePartner(item.Action, item.Changes, sourcePartnerName)
+		items[i] = item
+	}
+	return items, nil
+}
+
+type activityUniversityName struct {
+	ID                      string  `gorm:"column:university_id"`
+	Name                    string  `gorm:"column:name"`
+	CreatedByEnterpriseID   *string `gorm:"column:created_by_enterprise_id"`
+	CreatedByEnterpriseName string  `gorm:"column:created_by_enterprise_name"`
+}
+
+func sortedKeys(set map[string]struct{}) []string {
+	keys := make([]string, 0, len(set))
+	for key := range set {
+		if key != "" {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func firstNonBlank(values ...string) string {
+	for _, value := range values {
+		if strings.TrimSpace(value) != "" {
+			return value
+		}
+	}
+	return ""
 }
 
 func withCopySourcePartner(action string, changes json.RawMessage, partnerName string) json.RawMessage {
@@ -133,35 +246,3 @@ func withCopySourcePartner(action string, changes json.RawMessage, partnerName s
 	return updated
 }
 
-func activityLogWhere(filter models.ActivityLogFilter) (string, []any) {
-	conditions := make([]string, 0, 5)
-	args := make([]any, 0, 5)
-	if filter.EntityType != "" {
-		args = append(args, filter.EntityType)
-		conditions = append(conditions, fmt.Sprintf("l.entity_type = $%d", len(args)))
-	}
-	if filter.Action != "" {
-		args = append(args, filter.Action)
-		conditions = append(conditions, fmt.Sprintf("l.action = $%d", len(args)))
-	}
-	if enterprise := strings.TrimSpace(filter.Enterprise); enterprise != "" {
-		args = append(args, enterprise)
-		placeholder := len(args)
-		conditions = append(conditions, fmt.Sprintf(
-			"(strpos(lower(COALESCE(l.actor_user_name, '')), lower($%[1]d)) > 0 OR strpos(lower(COALESCE(l.actor_enterprise_name, '')), lower($%[1]d)) > 0 OR strpos(lower(COALESCE(l.actor_email, '')), lower($%[1]d)) > 0 OR strpos(lower(COALESCE(l.actor_enterprise_id, '')), lower($%[1]d)) > 0)",
-			placeholder,
-		))
-	}
-	if filter.StartDate != "" {
-		args = append(args, filter.StartDate)
-		conditions = append(conditions, fmt.Sprintf("l.changed_at >= $%d::date", len(args)))
-	}
-	if filter.EndDate != "" {
-		args = append(args, filter.EndDate)
-		conditions = append(conditions, fmt.Sprintf("l.changed_at < ($%d::date + INTERVAL '1 day')", len(args)))
-	}
-	if len(conditions) == 0 {
-		return "", args
-	}
-	return " WHERE " + strings.Join(conditions, " AND "), args
-}
