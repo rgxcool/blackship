@@ -31,3 +31,4 @@ export {
 } from './Directoryfilter_body_section';
 export { EmptyState, ErrorState } from './States';
 export { StatusBadge } from './StatusBadge';
+export { StatusSelect } from './StatusSelect';

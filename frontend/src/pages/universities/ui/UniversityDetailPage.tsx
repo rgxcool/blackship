@@ -7,9 +7,10 @@ import {
   formatDateTime,
   getPartnerName,
   statusVariant,
+  updateCourse,
   type UniversityRecord,
 } from '@/shared/api';
-import { Badge, RecordViewer } from '@/shared/ui';
+import { Badge, RecordViewer, StatusSelect } from '@/shared/ui';
 import { UniversityDelete, UniversityUpdate } from '@/pages/universities/ui/UniversityEditors';
 
 type UniversityDetailPageProps = { id: string };
@@ -155,7 +156,7 @@ export function UniversityDetailPage({ id }: UniversityDetailPageProps) {
                             <td className="px-4 py-2 align-middle">{partnerName ? <Badge variant="primary" dotColor="#6d28d9">{partnerName}</Badge> : <span className="text-slate-400">—</span>}</td>
                             <td className="px-4 py-2 align-middle">{version ? <Badge variant="outline">v{version}</Badge> : <span className="text-slate-400">—</span>}</td>
                             <td className="whitespace-nowrap px-4 py-2 align-middle tabular-nums text-slate-600">{formatDateTime(course.updated_at)}</td>
-                            <td className="px-4 py-2 align-middle"><Badge variant={statusVariant(course.status)}>{course.status || 'Unknown'}</Badge></td>
+                            <td className="px-4 py-2 align-middle"><StatusSelect status={course.status} recordName={course.title || 'course'} onSave={(status) => updateCourse(course.id, { status }, course.created_by_enterprise_id)} /></td>
                             <td className="px-5 py-2 text-right align-middle">
                               <Link to="/courses/$id" params={{ id: course.id }} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 no-underline hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700">
                                 View details <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />

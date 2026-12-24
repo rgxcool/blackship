@@ -9,6 +9,7 @@ import {
   formatDateTime,
   statusVariant,
   universityPartnersQueryOptions,
+  updateCourse,
   type CourseRecord,
 } from "@/shared/api";
 import { useDebouncedValue, useLastPageFallback } from "@/shared/lib";
@@ -23,7 +24,7 @@ import {
   ErrorState,
   PageHeader,
   RecordDrawer,
-  StatusBadge,
+  StatusSelect,
   TableSkeleton,
   ToolbarField,
   drawerLinkClass,
@@ -227,7 +228,11 @@ export function CourseManagementPage({
       header: "Status",
       width: "11%",
       cell: (course) => (
-        <StatusBadge label={course.status || "Unknown"} tone={statusVariant(course.status)} />
+        <StatusSelect
+          status={course.status}
+          recordName={course.title || "course"}
+          onSave={(status) => updateCourse(course.id, { status }, course.created_by_enterprise_id)}
+        />
       ),
     },
     {

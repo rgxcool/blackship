@@ -8,6 +8,7 @@ import {
   universityPartnersQueryOptions,
   formatDateTime,
   statusVariant,
+  updateUniversity,
   type UniversitySummary,
 } from "@/shared/api";
 import {
@@ -22,7 +23,7 @@ import {
   ErrorState,
   PageHeader,
   RecordDrawer,
-  StatusBadge,
+  StatusSelect,
   TableSkeleton,
   ToolbarField,
   drawerLinkClass,
@@ -198,9 +199,12 @@ export function UniversitiesPage({
       header: "Status",
       width: "12%",
       cell: (university) => (
-        <StatusBadge
-          label={university.status || "Unknown"}
-          tone={statusVariant(university.status)}
+        <StatusSelect
+          status={university.status}
+          recordName={university.name || "university"}
+          onSave={(status) =>
+            updateUniversity({ id: university.id, status }, university.created_by_enterprise_id)
+          }
         />
       ),
     },
