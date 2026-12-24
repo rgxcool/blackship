@@ -16,6 +16,9 @@ type ListCoursesBody struct {
 	PartnerSearch  string `json:"partner_search,omitempty" maxLength:"255" doc:"Partial partner name or partner ID"`
 	IsAsterconsult *bool  `json:"is_asterconsult,omitempty" doc:"Only courses with this is_asterconsult value"`
 
+	OwnerRegistryIDs []string `json:"owner_registry_ids,omitempty" maxItems:"50" doc:"GOD registry ids; only courses at universities those enterprises created or hold an agreement for"`
+	PublishedOnly    bool     `json:"published_only,omitempty" doc:"Only published courses at non-draft universities"`
+
 	Sort string `json:"sort,omitempty" enum:"relevance,tuition-low,tuition-high" doc:"Result ordering"`
 
 	Country        string `json:"country,omitempty" maxLength:"3" doc:"ISO-3 country code, e.g. AUS"`
@@ -288,7 +291,9 @@ func (b ListCoursesBody) ToFilter() models.CourseFilter {
 		Keyword:       strings.TrimSpace(b.Keyword),
 		PartnerSearch: strings.TrimSpace(b.PartnerSearch),
 
-		IsAsterconsult: b.IsAsterconsult,
+		IsAsterconsult:   b.IsAsterconsult,
+		OwnerRegistryIDs: b.OwnerRegistryIDs,
+		PublishedOnly:    b.PublishedOnly,
 
 		Sort:       b.Sort,
 		Country:    strings.ToUpper(strings.TrimSpace(b.Country)),

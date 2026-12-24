@@ -134,6 +134,18 @@ func buildSearch(v models.Viewer, f models.CourseFilter) (string, []any, string,
 		}
 		clauses = append(clauses, "("+strings.Join(matches, " OR ")+")")
 	}
+	if len(f.OwnerRegistryIDs) > 0 {
+		ids := make([]string, len(f.OwnerRegistryIDs))
+		for i, id := range f.OwnerRegistryIDs {
+			ids[i] = add(id)
+		}
+		owners := "(SELECT enterprise_id FROM enterprise WHERE god_registry_id IN (" + strings.Join(ids, ", ") + "))"
+		clauses = append(clauses, "(COALESCE(u.created_by_enterprise_id IN "+owners+", false)"+
+			" OR jsonb_exists_any(u.agreement_details, ARRAY"+owners+"))")
+	}
+	if f.PublishedOnly {
+		clauses = append(clauses, "c.status = 'PUBLISHED' AND u.status <> 'DRAFT' AND u.deleted_at IS NULL")
+	}
 	if f.Country != "" {
 		p := add(f.Country)
 		clauses = append(clauses, "u.country_iso = "+p)
