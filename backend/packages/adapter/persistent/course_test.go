@@ -356,3 +356,26 @@ func assertErrorIs(t *testing.T, err, want error) {
 		t.Fatalf("got error %v, want %v", err, want)
 	}
 }
+
+func TestBuildSearchOwnerAndPublishedFilters(t *testing.T) {
+	where, args, _, err := buildSearch(models.Viewer{IsPlatform: true}, models.CourseFilter{
+		OwnerRegistryIDs: []string{"REG1", "REG2"},
+		PublishedOnly:    true,
+	})
+	if err != nil {
+		t.Fatalf("buildSearch: %v", err)
+	}
+	for _, want := range []string{
+		"god_registry_id IN ($1, $2)",
+		"u.created_by_enterprise_id IN",
+		"jsonb_exists_any(u.agreement_details",
+		"c.status = 'PUBLISHED' AND u.status <> 'DRAFT'",
+	} {
+		if !strings.Contains(where, want) {
+			t.Fatalf("where missing %q:\n%s", want, where)
+		}
+	}
+	if !reflect.DeepEqual(args[:2], []any{"REG1", "REG2"}) {
+		t.Fatalf("args = %v", args)
+	}
+}

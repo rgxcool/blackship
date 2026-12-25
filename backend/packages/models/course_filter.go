@@ -54,6 +54,10 @@ type CourseFilter struct {
 
 	IsAsterconsult *bool // nil means no filter
 
+	// OwnerRegistryIDs keeps courses of universities those enterprises created or hold an agreement for.
+	OwnerRegistryIDs []string
+	PublishedOnly    bool // published course at a non-draft university
+
 	Verified        bool
 	InterviewNeeded bool
 
