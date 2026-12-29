@@ -586,7 +586,13 @@ func (r *CourseRepository) Insert(ctx context.Context, c *models.Course, slug st
 	}))
 }
 
-func (r *CourseRepository) Update(ctx context.Context, v models.Viewer, c *models.Course) error {
+// Update saves the shared fields, and the private values that were sent under the
+// course owner's key, so other enterprises' values are kept.
+func (r *CourseRepository) Update(ctx context.Context, v models.Viewer, c *models.Course, private map[string]json.RawMessage) error {
+	owned, err := privateInsertValues(c, private)
+	if err != nil {
+		return err
+	}
 	vals := updateValues(c)
 	ph := make([]string, len(vals))
 	for i := range vals {
@@ -599,6 +605,10 @@ func (r *CourseRepository) Update(ctx context.Context, v models.Viewer, c *model
 	set := make([]string, len(updateColumns))
 	for i, col := range updateColumns {
 		set[i] = col + " = " + ph[i]
+	}
+	for col, value := range owned {
+		args = append(args, string(value))
+		set = append(set, fmt.Sprintf("%s = %s || $%d::jsonb", col, col, len(args)))
 	}
 	sql := "UPDATE course SET " + strings.Join(set, ", ") + ", updated_version = updated_version + 1, updated_at = now()" +
 		fmt.Sprintf(" WHERE course_id = $%d AND (COALESCE(created_by_enterprise_id, '') = $%d OR $%d) RETURNING updated_version", idPos, ownerPos, ownerPos+1)

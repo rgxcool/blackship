@@ -78,9 +78,35 @@ func TestCourseRepositoryAgainstPostgres(t *testing.T) {
 
 	c.Name = "GORM Integration Course v2"
 	before := c.UpdatedVersion
-	if err := repo.Update(ctx, owner, &c); err != nil || c.UpdatedVersion <= before {
+	if err := repo.Update(ctx, owner, &c, nil); err != nil || c.UpdatedVersion <= before {
 		t.Fatalf("update: version %d -> %d, err=%v", before, c.UpdatedVersion, err)
 	}
+
+	// a fee is saved for the owner, also by an admin, and other enterprises' fees stay
+	fees := func(want string) {
+		t.Helper()
+		var same bool
+		if err := db.Raw("SELECT tuition_fee = ?::jsonb FROM course WHERE course_id = ?", want, c.ID).Scan(&same).Error; err != nil || !same {
+			t.Fatalf("tuition_fee is not %s (err %v)", want, err)
+		}
+	}
+	if err := db.Exec(`UPDATE course SET tuition_fee = '{"other": {"amount": 1}}' WHERE course_id = ?`, c.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Update(ctx, owner, &c, map[string]json.RawMessage{"tuition_fee": json.RawMessage(`{"amount": 2}`)}); err != nil {
+		t.Fatalf("update fee: %v", err)
+	}
+	fees(`{"other": {"amount": 1}, "ent0000000000001": {"amount": 2}}`)
+	admin := models.Viewer{IsPlatform: true}
+	if err := repo.Update(ctx, admin, &c, map[string]json.RawMessage{"tuition_fee": json.RawMessage(`{"amount": 3}`)}); err != nil {
+		t.Fatalf("admin update fee: %v", err)
+	}
+	fees(`{"other": {"amount": 1}, "ent0000000000001": {"amount": 3}}`)
+	if err := repo.Update(ctx, owner, &c, nil); err != nil {
+		t.Fatal(err)
+	}
+	fees(`{"other": {"amount": 1}, "ent0000000000001": {"amount": 3}}`)
+
 	if err := repo.SetPrivate(ctx, owner, c.ID, "notes", json.RawMessage(`"private note"`)); err != nil {
 		t.Fatalf("set private: %v", err)
 	}
