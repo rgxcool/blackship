@@ -89,6 +89,8 @@ export const COURSE_UPDATE_FIELDS: FieldReference[] = [
   { name: 'interview_required', type: 'boolean' },
   { name: 'intakes', type: 'string[]' },
   { name: 'fee_currency', type: 'string' },
+  { name: 'tuition_fee', type: 'object, replaces the whole fee' },
+  { name: 'scholarship', type: 'object, replaces the whole scholarship' },
   { name: 'basic_course_details', type: 'object' },
   { name: 'info', type: 'object' },
   { name: 'specialization', type: 'array' },

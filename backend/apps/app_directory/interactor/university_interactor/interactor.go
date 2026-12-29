@@ -280,17 +280,33 @@ func (s *Interactor) Delete(ctx context.Context, enterpriseID, id string) error 
 	return nil
 }
 
-// CopyToAsterconsult is for platform admins only.
-func (s *Interactor) CopyToAsterconsult(ctx context.Context, sourceID string, courseIDs, skipFields []string) (*models.UniversityCopyResult, error) {
+// Compare is for platform admins only: it shows every partner's private values.
+func (s *Interactor) Compare(ctx context.Context, id string) (*models.UniversityComparison, error) {
 	if !models.ActorFrom(ctx).IsAdmin {
 		return nil, domainerror.ErrUniversityForbidden
 	}
-	if sourceID == "" {
+	if id == "" {
 		return nil, domainerror.ErrUniversityInvalidInput
 	}
-	res, err := s.repo.CopyToAsterconsult(ctx, sourceID, courseIDs, skipFields)
+	res, err := s.repo.Compare(ctx, id)
 	if err != nil {
-		s.logger.Error("university copy failed", "university_id", sourceID, "error", err)
+		s.logger.Error("university compare failed", "university_id", id, "error", err)
+		return nil, err
+	}
+	return res, nil
+}
+
+// SaveMerged is for platform admins only.
+func (s *Interactor) SaveMerged(ctx context.Context, id, version string, skipCourseIDs []string, choices []models.MergeChoice) (*models.UniversityCopyResult, error) {
+	if !models.ActorFrom(ctx).IsAdmin {
+		return nil, domainerror.ErrUniversityForbidden
+	}
+	if id == "" || version == "" {
+		return nil, domainerror.ErrUniversityInvalidInput
+	}
+	res, err := s.repo.SaveMerged(ctx, id, version, skipCourseIDs, choices)
+	if err != nil {
+		s.logger.Error("university merge failed", "university_id", id, "error", err)
 		return nil, err
 	}
 	return res, nil

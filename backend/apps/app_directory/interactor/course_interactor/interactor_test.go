@@ -15,6 +15,7 @@ type courseStoreStub struct {
 	updated       bool
 	deleted       bool
 	privateEdited bool
+	updatedFields map[string]json.RawMessage
 }
 
 func (s *courseStoreStub) Insert(context.Context, *models.Course, string, map[string]json.RawMessage) error {
@@ -33,8 +34,9 @@ func (s *courseStoreStub) FilterOptions(context.Context, models.Viewer, string) 
 	return nil, nil, nil
 }
 
-func (s *courseStoreStub) Update(context.Context, models.Viewer, *models.Course) error {
+func (s *courseStoreStub) Update(_ context.Context, _ models.Viewer, _ *models.Course, private map[string]json.RawMessage) error {
 	s.updated = true
+	s.updatedFields = private
 	return nil
 }
 
@@ -79,6 +81,21 @@ func TestPlatformAdminCanMutateCourseWithoutEnterpriseID(t *testing.T) {
 	}
 	if !repo.deleted {
 		t.Fatal("platform delete did not reach persistence")
+	}
+}
+
+func TestUpdateSavesOnlyTheFeesThatWereSent(t *testing.T) {
+	repo := &courseStoreStub{course: &models.Course{ID: "course-id", CreatedByEnterpriseID: "ENT1", TuitionFee: json.RawMessage(`{"amount":1}`)}}
+	svc := NewInteractor(repo, nil)
+	in := port.UpdateInput{Viewer: models.Viewer{EnterpriseID: "ENT1"}, ID: "course-id"}
+
+	if _, err := svc.Update(context.Background(), in); err != nil || len(repo.updatedFields) != 0 {
+		t.Fatalf("update without fees saved %v, err %v", repo.updatedFields, err)
+	}
+	fee := json.RawMessage(`{"amount":2}`)
+	in.TuitionFee = &fee
+	if _, err := svc.Update(context.Background(), in); err != nil || len(repo.updatedFields) != 1 || string(repo.updatedFields["tuition_fee"]) != string(fee) {
+		t.Fatalf("update with a fee saved %s, err %v", repo.updatedFields, err)
 	}
 }
 

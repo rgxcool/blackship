@@ -31,7 +31,7 @@ import {
 } from "@/shared/ui";
 import { RecordCount } from '@/shared/ui/RecordCount';
 import { UniversityCreate, UniversityDelete, UniversityUpdate } from "@/pages/universities/ui/UniversityEditors";
-import { UniversityCopyDrawer } from "@/pages/universities/ui/UniversityCopy";
+import { UniversityCompareDrawer } from "@/pages/universities/ui/UniversityCompare";
 import { useDebouncedValue, useLastPageFallback } from "@/shared/lib";
 
 const PAGE_SIZE = 20;
@@ -56,8 +56,8 @@ export function UniversitiesPage({
   const [partnerQuery, setPartnerQuery] = useState("");
   const [asterconsultOnly, setAsterconsultOnly] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [copying, setCopying] = useState<UniversitySummary | null>(null);
-  const [selected, setSelected] = useState<UniversitySummary | null>(null);
+  const [comparing, setComparing] = useState<UniversitySummary | null>(null);
+  const [selected, setSelected] =useState<UniversitySummary | null>(null);
   // Search and partner filtering run in the API, so wait for typing to pause
   // instead of sending a request on every keystroke.
   const search = useDebouncedValue(query.trim());
@@ -161,7 +161,7 @@ export function UniversitiesPage({
     {
       key: "country",
       header: "Country",
-      width: "19%",
+      width: "17%",
       cell: (university) => {
         const country = university.country_name;
         return country ? (
@@ -177,7 +177,7 @@ export function UniversitiesPage({
     {
       key: "partner",
       header: "Partner",
-      width: "18%",
+      width: "16%",
       cell: (university) => {
         const partner = partnerName(university);
         return partner ? (
@@ -212,22 +212,20 @@ export function UniversitiesPage({
       key: "action",
       header: <span className="sr-only">Open full page</span>,
       align: "right",
-      width: "12%",
+      width: "16%",
       cell: (university) => (
         <span className="inline-flex items-center justify-end gap-1">
-        {university.created_by_enterprise_id ? (
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={`Copy ${university.name || "university"} to Asterconsult`}
-            onClick={(event) => {
-              event.stopPropagation();
-              setCopying(university);
-            }}
-          >
-            Copy
-          </Button>
-        ) : null}
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`Summary of ${university.name || "university"} across partners`}
+          onClick={(event) => {
+            event.stopPropagation();
+            setComparing(university);
+          }}
+        >
+          Summary
+        </Button>
         <Link
           to="/universities/$id"
           params={{ id: university.id }}
@@ -430,7 +428,7 @@ export function UniversitiesPage({
         }
       />
 
-      <UniversityCopyDrawer university={copying} onClose={() => setCopying(null)} />
+      <UniversityCompareDrawer university={comparing} onClose={() => setComparing(null)} />
 
       <Drawer
         open={creating}

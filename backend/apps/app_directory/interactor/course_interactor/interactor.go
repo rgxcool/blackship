@@ -250,14 +250,17 @@ func (s *Interactor) Update(ctx context.Context, in port.UpdateInput) (*models.C
 	if in.CourseMetadata != nil {
 		cur.CourseMetadata = in.CourseMetadata
 	}
+	private := map[string]json.RawMessage{}
 	if in.TuitionFee != nil {
 		cur.TuitionFee = *in.TuitionFee
+		private["tuition_fee"] = cur.TuitionFee
 	}
 	if in.Scholarship != nil {
 		cur.Scholarship = *in.Scholarship
+		private["scholarship"] = cur.Scholarship
 	}
 
-	if err := s.repo.Update(ctx, in.Viewer, cur); err != nil {
+	if err := s.repo.Update(ctx, in.Viewer, cur, private); err != nil {
 		s.logger.Error("course update failed", "course_id", cur.ID, "error", err)
 		return nil, err
 	}

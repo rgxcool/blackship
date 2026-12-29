@@ -36,6 +36,9 @@ type UniversityStore interface {
 	SlugExists(ctx context.Context, ownerID, slug string) (bool, error)
 	MatchKeyExists(ctx context.Context, ownerID, matchKey string) (bool, error)
 
-	// CopyToAsterconsult copies a university and the chosen courses in one transaction.
-	CopyToAsterconsult(ctx context.Context, sourceID string, courseIDs, skipFields []string) (*models.UniversityCopyResult, error)
+	// Compare returns every owner's version of a university side by side.
+	Compare(ctx context.Context, id string) (*models.UniversityComparison, error)
+
+	// SaveMerged writes the best values from every owner to Asterconsult's record.
+	SaveMerged(ctx context.Context, id, version string, skipCourseIDs []string, choices []models.MergeChoice) (*models.UniversityCopyResult, error)
 }

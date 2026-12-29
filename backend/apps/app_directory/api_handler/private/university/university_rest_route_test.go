@@ -2,6 +2,7 @@ package privateuniversity
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -16,9 +17,7 @@ type universityServiceStub struct {
 	getEnterpriseID  string
 	listFilter       port.ListFilter
 	partnerNames     []string
-	copySourceID     string
-	copyCourseIDs    []string
-	copySkipFields   []string
+	mergeInput       []string
 }
 
 func (s *universityServiceStub) Create(context.Context, port.CreateInput) (*models.University, error) {
@@ -57,11 +56,38 @@ func (s *universityServiceStub) Update(context.Context, port.UpdateInput) (*mode
 
 func (s *universityServiceStub) Delete(context.Context, string, string) error { return nil }
 
-func (s *universityServiceStub) CopyToAsterconsult(_ context.Context, sourceID string, courseIDs, skipFields []string) (*models.UniversityCopyResult, error) {
-	s.copySourceID = sourceID
-	s.copyCourseIDs = courseIDs
-	s.copySkipFields = skipFields
+func (s *universityServiceStub) Compare(_ context.Context, id string) (*models.UniversityComparison, error) {
+	return &models.UniversityComparison{Sources: []models.ComparisonSource{{UniversityID: id}}}, nil
+}
+
+func (s *universityServiceStub) SaveMerged(_ context.Context, id, version string, skipCourseIDs []string, choices []models.MergeChoice) (*models.UniversityCopyResult, error) {
+	s.mergeInput = append([]string{id, version}, skipCourseIDs...)
+	for _, c := range choices {
+		s.mergeInput = append(s.mergeInput, fmt.Sprint(c.CourseID, "/", c.Field, "/", c.Source))
+	}
 	return &models.UniversityCopyResult{UniversityID: "aster-id"}, nil
+}
+
+func TestSaveUniversitySummaryRoute(t *testing.T) {
+	service := &universityServiceStub{}
+	_, api := humatest.New(t)
+	RegisterRoute(api, NewController(service))
+
+	response := api.Post("/save-university-summary", map[string]any{"id": "source-id", "version": "v1", "skip_course_ids": []string{"c1"},
+		"choices": []map[string]any{{"field": "website", "source": 1}, {"course_id": "c2", "field": "level", "source": 0}}})
+	if response.Code != 200 || strings.Join(service.mergeInput, ",") != "source-id,v1,c1,/website/1,c2/level/0" {
+		t.Fatalf("save = %d %v: %s", response.Code, service.mergeInput, response.Body.String())
+	}
+}
+
+func TestCompareUniversityRoute(t *testing.T) {
+	_, api := humatest.New(t)
+	RegisterRoute(api, NewController(&universityServiceStub{}))
+
+	response := api.Get("/compare-university?id=university-id")
+	if response.Code != 200 || !strings.Contains(response.Body.String(), `"university_id":"university-id"`) {
+		t.Fatalf("compare response = %d: %s", response.Code, response.Body.String())
+	}
 }
 
 func TestPublicUniversityReadRoutesDoNotRequireEnterpriseHeader(t *testing.T) {
@@ -97,26 +123,5 @@ func TestPublicUniversityReadRoutesDoNotRequireEnterpriseHeader(t *testing.T) {
 	}
 	if service.getEnterpriseID != "" {
 		t.Fatalf("detail enterprise ID = %q, want empty public scope", service.getEnterpriseID)
-	}
-}
-
-func TestCopyUniversityRouteForwardsSkipFields(t *testing.T) {
-	service := &universityServiceStub{}
-	_, api := humatest.New(t)
-	RegisterRoute(api, NewController(service))
-
-	response := api.Post("/copy-university", map[string]any{
-		"id":          "source-id",
-		"course_ids":  []string{"course-id"},
-		"skip_fields": []string{"logo_url", "requirements"},
-	})
-	if response.Code != 200 {
-		t.Fatalf("copy response: want 200, got %d: %s", response.Code, response.Body.String())
-	}
-	if service.copySourceID != "source-id" || len(service.copyCourseIDs) != 1 || service.copyCourseIDs[0] != "course-id" {
-		t.Fatalf("copy source/course IDs = (%q, %v)", service.copySourceID, service.copyCourseIDs)
-	}
-	if len(service.copySkipFields) != 2 || service.copySkipFields[0] != "logo_url" || service.copySkipFields[1] != "requirements" {
-		t.Fatalf("skip fields = %v, want [logo_url requirements]", service.copySkipFields)
 	}
 }

@@ -12,7 +12,7 @@ export type { SelectOption } from './Select';
 export { SearchableSelect } from './SearchableSelect';
 export { SearchBar } from './SearchBar';
 export type { SearchBarProps } from './SearchBar';
-export { RecordViewer, RecordFields } from './RecordViewer';
+export { RecordViewer, RecordFields, ValueView } from './RecordViewer';
 export { RecordDrawer, drawerLinkClass, type RecordExtraView, type RecordHighlight } from './RecordDrawer';
 export { Avatar, ActorChip } from './Actor';
 export { UpdatePanel, DeletePanel, type DeleteRequest, type UpdateRequest } from './RecordEditor';

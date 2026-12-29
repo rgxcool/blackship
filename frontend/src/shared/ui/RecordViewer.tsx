@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { plainText } from '@/shared/lib';
 
 type RecordViewerProps = {
   record: unknown;
@@ -21,33 +22,45 @@ const labelFor = (key: string) =>
     })
     .join(' ');
 
-function ValueView({ value }: { value: unknown }) {
+/** The name or title shown as an item's heading, so it is not repeated as a row. */
+const headingKey = (item: object) =>
+  ['name', 'title'].find((key) => {
+    const heading = (item as Record<string, unknown>)[key];
+    return typeof heading === 'string' && heading.trim() !== '';
+  });
+
+export function ValueView({ value }: { value: unknown }) {
   if (value === null || value === undefined || value === '') {
     return <span className="text-slate-400">Not provided</span>;
   }
 
   if (Array.isArray(value)) {
     if (value.length === 0) return <span className="text-slate-400">No items</span>;
+    if (value.every((item) => item === null || typeof item !== 'object')) {
+      return <span className="whitespace-pre-line">{value.map((item) => plainText(String(item ?? ''))).join(', ')}</span>;
+    }
     return (
       <div className="space-y-2">
-        {value.map((item, index) => (
-          <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3" key={index}>
-            {item !== null && typeof item === 'object' ? (
-              <>
-                <p className="mb-2 text-xs font-medium text-slate-400">Item {index + 1}</p>
-                <ValueView value={item} />
-              </>
-            ) : (
-              <ValueView value={item} />
-            )}
-          </div>
-        ))}
+        {value.map((item, index) => {
+          if (item === null || typeof item !== 'object' || Array.isArray(item)) return <ValueView value={item} key={index} />;
+          const heading = headingKey(item);
+          const rest = Object.fromEntries(Object.entries(item).filter(([key]) => key !== heading));
+          return (
+            <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3" key={index}>
+              <p className="m-0 mb-2 text-sm font-medium text-slate-900">
+                {heading ? plainText(item[heading]) : `Item ${index + 1}`}
+              </p>
+              {Object.keys(rest).length > 0 ? <ValueView value={rest} /> : null}
+            </div>
+          );
+        })}
       </div>
     );
   }
 
   if (typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>);
+    // `raw` is the CRM's copy of the same details; JSON View still shows it
+    const entries = Object.entries(value).filter(([key]) => key !== 'raw');
     if (entries.length === 0) return <span className="text-slate-400">No details</span>;
     return (
       <dl className="divide-y divide-slate-100 rounded-lg border border-slate-100 bg-white">
@@ -64,7 +77,9 @@ function ValueView({ value }: { value: unknown }) {
   }
 
   if (typeof value === 'boolean') return <span>{value ? 'Yes' : 'No'}</span>;
-  return <span>{String(value)}</span>;
+  const text = plainText(String(value));
+  if (!text.trim()) return <span className="text-slate-400">Not provided</span>;
+  return <span className="whitespace-pre-line">{text}</span>;
 }
 
 export function RecordFields({ record, columns = 2 }: { record: unknown; columns?: 1 | 2 }) {
