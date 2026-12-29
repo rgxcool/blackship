@@ -19,14 +19,41 @@ type UniversityComparison struct {
 	Courses []CourseComparison `json:"courses"`
 	// Disagreements counts the columns, on the university and its courses, that conflict.
 	Disagreements int `json:"disagreements"`
+	// Merged is what saving writes to Asterconsult's record.
+	Merged []MergedValue `json:"merged"`
+	// Version identifies the records compared; saving needs it.
+	Version string `json:"version"`
+}
+
+// MergeReason says why a value was chosen.
+type MergeReason string
+
+const (
+	MergeNewest       MergeReason = "newest"
+	MergeMoreComplete MergeReason = "more_complete"
+	MergeOnly         MergeReason = "only"
+	MergeSame         MergeReason = "same"
+)
+
+type MergedValue struct {
+	Field    string      `json:"field"`
+	Value    any         `json:"value"`
+	Current  any         `json:"current" doc:"Asterconsult's value now"`
+	Changed  bool        `json:"changed"`
+	Source   int         `json:"source" doc:"Index of the source the value comes from"`
+	AlsoFrom []int       `json:"also_from" doc:"Sources that filled in keys the chosen value was missing"`
+	Reason   MergeReason `json:"reason" enum:"newest,more_complete,only,same"`
+	// ChangedAt is empty when the value came from an earlier copy.
+	ChangedAt *time.Time `json:"changed_at,omitempty"`
 }
 
 type ComparisonSource struct {
-	UniversityID string    `json:"university_id"`
-	Partner      string    `json:"partner"`
-	Status       string    `json:"status"`
-	UpdatedAt    time.Time `json:"updated_at"`
-	CourseCount  int       `json:"course_count"`
+	UniversityID   string    `json:"university_id"`
+	Partner        string    `json:"partner"`
+	IsAsterconsult bool      `json:"is_asterconsult"`
+	Status         string    `json:"status"`
+	UpdatedAt      time.Time `json:"updated_at"`
+	CourseCount    int       `json:"course_count"`
 }
 
 // ComparisonField has one value per source, in source order; null means not filled in.
@@ -37,9 +64,12 @@ type ComparisonField struct {
 	Values []any            `json:"values"`
 }
 
-// CourseComparison lists only the fields that are not the same everywhere.
+// CourseComparison lists only the fields that are not the same everywhere, and
+// only the merged values that change Asterconsult's course.
 type CourseComparison struct {
+	ID      string            `json:"id" doc:"Send it in skip_course_ids to leave the course out"`
 	Name    string            `json:"name"`
 	Sources []int             `json:"sources" doc:"Indexes of the sources that have this course"`
 	Fields  []ComparisonField `json:"fields"`
+	Merged  []MergedValue     `json:"merged"`
 }

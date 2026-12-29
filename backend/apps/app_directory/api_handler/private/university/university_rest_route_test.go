@@ -19,6 +19,7 @@ type universityServiceStub struct {
 	copySourceID     string
 	copyCourseIDs    []string
 	copySkipFields   []string
+	mergeInput       []string
 }
 
 func (s *universityServiceStub) Create(context.Context, port.CreateInput) (*models.University, error) {
@@ -66,6 +67,22 @@ func (s *universityServiceStub) CopyToAsterconsult(_ context.Context, sourceID s
 
 func (s *universityServiceStub) Compare(_ context.Context, id string) (*models.UniversityComparison, error) {
 	return &models.UniversityComparison{Sources: []models.ComparisonSource{{UniversityID: id}}}, nil
+}
+
+func (s *universityServiceStub) SaveMerged(_ context.Context, id, version string, skipCourseIDs []string) (*models.UniversityCopyResult, error) {
+	s.mergeInput = append([]string{id, version}, skipCourseIDs...)
+	return &models.UniversityCopyResult{UniversityID: "aster-id"}, nil
+}
+
+func TestSaveUniversitySummaryRoute(t *testing.T) {
+	service := &universityServiceStub{}
+	_, api := humatest.New(t)
+	RegisterRoute(api, NewController(service))
+
+	response := api.Post("/save-university-summary", map[string]any{"id": "source-id", "version": "v1", "skip_course_ids": []string{"c1"}})
+	if response.Code != 200 || strings.Join(service.mergeInput, ",") != "source-id,v1,c1" {
+		t.Fatalf("save = %d %v: %s", response.Code, service.mergeInput, response.Body.String())
+	}
 }
 
 func TestCompareUniversityRoute(t *testing.T) {

@@ -18,11 +18,11 @@ ON CONFLICT (enterprise_id) DO NOTHING;
 
 INSERT INTO university (university_id, created_by_enterprise_id, created_by_enterprise_name, is_asterconsult, country_iso,
     name, slug, match_version, match_text, match_key, status, website, email, location, basic_description,
-    education_levels, campuses, university_info, requirements, english_requirements, updated_at)
+    education_levels, campuses, university_info, requirements, english_requirements, created_at, updated_at)
 SELECT id, owner, owner_name, owner IS NULL, iso, name, trim(both '-' from regexp_replace(lower(name), '[^a-z0-9]+', '-', 'g')),
     1, lower(name), encode(sha256(convert_to('1|' || lower(name) || '|' || iso, 'UTF8')), 'hex'), status, website, email, location, description,
     levels::text[], campuses::jsonb, info::jsonb,
-    jsonb_build_object(COALESCE(owner, ''), requirements::jsonb), jsonb_build_object(COALESCE(owner, ''), english::jsonb), updated::timestamptz
+    jsonb_build_object(COALESCE(owner, ''), requirements::jsonb), jsonb_build_object(COALESCE(owner, ''), english::jsonb), updated::timestamptz, updated::timestamptz
 FROM (VALUES
     -- Coventry: many differences
     ('demo-cov-kef', 'ent0000000000007', 'KEF', 'GBR', 'Coventry University (Demo)', 'PUBLISHED',
@@ -56,11 +56,12 @@ FROM (VALUES
 ) AS v(id, owner, owner_name, iso, name, status, website, email, location, description, levels, campuses, info, requirements, english, updated);
 
 INSERT INTO course (course_id, university_id, created_by_enterprise_id, is_asterconsult, course_name, slug, status, level,
-    duration_months, fee_currency, intake_months, tuition_fee, scholarship)
+    duration_months, fee_currency, intake_months, tuition_fee, scholarship, created_at, updated_at)
 SELECT v.id, v.university_id, u.created_by_enterprise_id, u.is_asterconsult, v.name,
     trim(both '-' from regexp_replace(lower(v.name), '[^a-z0-9]+', '-', 'g')), u.status, v.level, v.months, v.currency, v.intakes::text[],
     jsonb_build_object(COALESCE(u.created_by_enterprise_id, ''), jsonb_build_object('amount', v.fee, 'currency', v.currency, 'period', 'per year')),
-    CASE WHEN v.scholarship IS NULL THEN '{}' ELSE jsonb_build_object(COALESCE(u.created_by_enterprise_id, ''), jsonb_build_object('amount', v.scholarship)) END
+    CASE WHEN v.scholarship IS NULL THEN '{}' ELSE jsonb_build_object(COALESCE(u.created_by_enterprise_id, ''), jsonb_build_object('amount', v.scholarship)) END,
+    u.created_at, u.updated_at
 FROM (VALUES
     -- different fee, combined intakes, scholarship from one partner only
     ('demo-c-01', 'demo-cov-kef',   'Master of Business Administration', 'Master',   12, 'GBP', '{January,September}', 18500, NULL::int),

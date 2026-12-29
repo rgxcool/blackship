@@ -57,6 +57,24 @@ func (r *readRepositoryStub) Compare(context.Context, string) (*models.Universit
 	return &models.UniversityComparison{}, nil
 }
 
+func (r *readRepositoryStub) SaveMerged(context.Context, string, string, []string) (*models.UniversityCopyResult, error) {
+	return &models.UniversityCopyResult{}, nil
+}
+
+func TestSaveMergedRequiresAdminAndVersion(t *testing.T) {
+	svc := NewInteractor(&readRepositoryStub{}, applogger.NewNop())
+	if _, err := svc.SaveMerged(context.Background(), "university-id", "v1", nil); err == nil {
+		t.Fatal("save without admin actor succeeded")
+	}
+	ctx := models.WithActor(context.Background(), models.Actor{IsAdmin: true})
+	if _, err := svc.SaveMerged(ctx, "university-id", "", nil); err == nil {
+		t.Fatal("save without a version succeeded")
+	}
+	if _, err := svc.SaveMerged(ctx, "university-id", "v1", nil); err != nil {
+		t.Fatalf("admin save: %v", err)
+	}
+}
+
 func TestCompareRequiresAdmin(t *testing.T) {
 	svc := NewInteractor(&readRepositoryStub{}, applogger.NewNop())
 	if _, err := svc.Compare(context.Background(), "university-id"); err == nil {

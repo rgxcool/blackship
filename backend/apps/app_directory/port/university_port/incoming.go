@@ -55,4 +55,5 @@ type UniversityUsecase interface {
 	Delete(ctx context.Context, enterpriseID, id string) error
 	CopyToAsterconsult(ctx context.Context, sourceID string, courseIDs, skipFields []string) (*models.UniversityCopyResult, error)
 	Compare(ctx context.Context, id string) (*models.UniversityComparison, error)
+	SaveMerged(ctx context.Context, id, version string, skipCourseIDs []string) (*models.UniversityCopyResult, error)
 }

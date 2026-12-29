@@ -25,54 +25,30 @@ func withoutColumns(columns []string, drop ...string) []string {
 }
 
 // Compare finds every owner's record of a university, with the same matching a
-// copy uses, and compares the details and courses. It only reads.
+// copy uses, compares them and shows what SaveMerged would save. It only reads.
 func (r *UniversityRepository) Compare(ctx context.Context, id string) (*models.UniversityComparison, error) {
-	db := r.db.WithContext(ctx)
-	var src universityModel
-	if err := db.Where("university_id = ?", id).Take(&src).Error; err != nil {
-		return nil, translate(err)
-	}
-	universities, err := readRows(db, "university", "country_iso = ? AND deleted_at IS NULL AND (slug = ? OR match_key = ?)",
-		src.CountryISO, src.Slug, src.MatchKey)
+	s, err := loadMergeSources(r.db.WithContext(ctx), id, readRows)
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]string, len(universities))
-	for i, u := range universities {
-		ids[i] = recordString(u, "university_id")
-	}
-	courses, err := readRows(db, "course", "university_id IN ? AND deleted_at IS NULL", ids)
-	if err != nil {
-		return nil, err
-	}
-	return compareUniversities(universities, courses), nil
+	out := compareUniversities(s)
+	out.Version = s.version()
+	return out, nil
 }
 
-func compareUniversities(universities, courses []map[string]any) *models.UniversityComparison {
-	owners := make([]string, len(universities))
-	coursesOf := make([][]map[string]any, len(universities))
+func compareUniversities(s *mergeSources) *models.UniversityComparison {
+	universities, owners, coursesOf := s.universities, s.owners, s.coursesOf()
 	out := &models.UniversityComparison{Sources: []models.ComparisonSource{}, Courses: []models.CourseComparison{}}
-	for i, u := range universities {
-		owners[i] = recordString(u, "created_by_enterprise_id")
-		for _, c := range courses {
-			if c["university_id"] == u["university_id"] {
-				coursesOf[i] = append(coursesOf[i], c)
-			}
-		}
-		partner := "Asterconsult"
-		if owners[i] != "" {
-			if partner = strings.TrimSpace(recordString(u, "created_by_enterprise_name")); partner == "" {
-				partner = owners[i]
-			}
-		}
-		updatedAt, _ := u["updated_at"].(time.Time)
+	for i, partner := range partnerNames(s) {
+		updatedAt, _ := universities[i]["updated_at"].(time.Time)
 		out.Sources = append(out.Sources, models.ComparisonSource{
-			UniversityID: recordString(u, "university_id"), Partner: partner, Status: recordString(u, "status"),
-			UpdatedAt: updatedAt, CourseCount: len(coursesOf[i]),
+			UniversityID: recordString(universities[i], "university_id"), Partner: partner, IsAsterconsult: owners[i] == "",
+			Status: recordString(universities[i], "status"), UpdatedAt: updatedAt, CourseCount: len(coursesOf[i]),
 		})
 	}
 
 	out.Fields, out.Disagreements = compareRecords(universities, owners, comparedUniversityShared, copiedUniversityPrivate)
+	out.Merged = s.merge(universities, "university_id", universityMergeRules)
 
 	for _, group := range groupCourses(coursesOf) {
 		course := models.CourseComparison{Sources: []int{}, Fields: []models.ComparisonField{}}
@@ -80,8 +56,8 @@ func compareUniversities(universities, courses []map[string]any) *models.Univers
 			if record == nil {
 				continue
 			}
-			if course.Name == "" {
-				course.Name = recordString(record, "course_name")
+			if course.ID == "" {
+				course.ID, course.Name = recordString(record, "course_id"), recordString(record, "course_name")
 			}
 			course.Sources = append(course.Sources, i)
 		}
@@ -90,6 +66,7 @@ func compareUniversities(universities, courses []map[string]any) *models.Univers
 			course.Fields = slices.DeleteFunc(fields, func(f models.ComparisonField) bool { return f.Result == models.ComparisonSame })
 			out.Disagreements += different
 		}
+		course.Merged = slices.DeleteFunc(s.merge(group, "course_id", courseMergeRules), func(v models.MergedValue) bool { return !v.Changed })
 		out.Courses = append(out.Courses, course)
 	}
 	return out
@@ -136,10 +113,7 @@ func compareRecords(records []map[string]any, owners, shared, private []string) 
 		add(column, func(i int) any { return records[i][column] })
 	}
 	for _, column := range private {
-		add(column, func(i int) any {
-			byOwner, _ := records[i][column].(map[string]any)
-			return byOwner[owners[i]]
-		})
+		add(column, func(i int) any { return columnValue(records[i], column, owners[i]) })
 	}
 	return fields, different
 }

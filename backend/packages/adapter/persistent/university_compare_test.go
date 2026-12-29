@@ -52,13 +52,13 @@ func TestCompareUniversities(t *testing.T) {
 		return map[string]any{"course_id": id, "university_id": university, "slug": name, "course_name": name,
 			"tuition_fee": map[string]any{owner: map[string]any{"amount": amount}, "other": map[string]any{"amount": 999}}}
 	}
-	got := compareUniversities([]map[string]any{
+	got := compareUniversities(&mergeSources{owners: []string{"kef", ""}, universities: []map[string]any{
 		{"university_id": "u1", "created_by_enterprise_id": "kef", "created_by_enterprise_name": "KEF", "website": "a.com"},
 		{"university_id": "u2", "website": "b.com"},
-	}, []map[string]any{
+	}, courses: []map[string]any{
 		course("c1", "u1", "mba", "kef", 20000), course("c2", "u1", "law", "kef", 1),
 		course("c3", "u2", "mba", "", 22000), course("c4", "u2", "art", "", 1),
-	})
+	}})
 
 	if len(got.Sources) != 2 || got.Sources[0].Partner != "KEF" || got.Sources[1].Partner != "Asterconsult" || got.Sources[1].CourseCount != 2 {
 		t.Fatalf("sources = %+v", got.Sources)

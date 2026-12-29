@@ -51,6 +51,14 @@ func RegisterRoute(api huma.API, h *Controller) {
 	}, h.HandleCompareUniversity)
 
 	huma.Register(api, huma.Operation{
+		OperationID: "saveUniversitySummary",
+		Method:      nethttp.MethodPost,
+		Path:        "/save-university-summary",
+		Summary:     "Save the best values from every partner to Asterconsult (admin only)",
+		Tags:        tags,
+	}, h.HandleSaveUniversitySummary)
+
+	huma.Register(api, huma.Operation{
 		OperationID: "getUniversityById",
 		Method:      nethttp.MethodGet,
 		Path:        "/get-university-by-id",
