@@ -102,3 +102,34 @@ func TestCompareReadsDatabase(t *testing.T) {
 		t.Logf("%s: %s", f.Field, f.Result)
 	}
 }
+
+func TestMatchCourses(t *testing.T) {
+	course := func(slug, name, level string) map[string]any {
+		return map[string]any{"course_id": slug + level, "slug": slug, "course_name": name, "level": level}
+	}
+	type courses = []map[string]any
+	for name, tc := range map[string]struct {
+		src, dst courses
+		want     []int // index in dst, -1 for a new course
+	}{
+		"slug separators":         {courses{course("a_b", "Old name", "")}, courses{course("a-b", "New name", "Master")}, []int{0}},
+		"both spellings":          {courses{course("a_b", "X", ""), course("a-b", "Y", "")}, courses{course("a-b", "Y", "")}, []int{-1, 0}},
+		"plural level":            {courses{course("a", "MBA", "Master's")}, courses{course("b", " mba ", "Masters")}, []int{0}},
+		"missing level":           {courses{course("a", "MBA", "")}, courses{course("b", "MBA", "Master")}, []int{0}},
+		"different level":         {courses{course("a", "MBA", "Diploma")}, courses{course("b", "MBA", "Master")}, []int{-1}},
+		"exact level picks one":   {courses{course("a", "MBA", "Master"), course("b", "MBA", "Diploma")}, courses{course("c", "MBA", "Master")}, []int{0, -1}},
+		"two are not guessed":     {courses{course("a", "MBA", "Master"), course("b", "MBA", "Master")}, courses{course("c", "MBA", "Master")}, []int{-1, -1}},
+		"missing level ambiguous": {courses{course("a", "MBA", "")}, courses{course("b", "MBA", "Master"), course("c", "MBA", "Diploma")}, []int{-1}},
+		"no slug or name":         {courses{course("", "", "")}, courses{course("", "", "Master")}, []int{-1}},
+	} {
+		for i, got := range matchCourses(tc.src, tc.dst) {
+			var want map[string]any
+			if tc.want[i] >= 0 {
+				want = tc.dst[tc.want[i]]
+			}
+			if got["course_id"] != want["course_id"] {
+				t.Errorf("%s: course %d matched %v, want %v", name, i, got["course_id"], want["course_id"])
+			}
+		}
+	}
+}
