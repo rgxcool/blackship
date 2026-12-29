@@ -53,7 +53,6 @@ type UniversityUsecase interface {
 	Partners(ctx context.Context) ([]string, error)
 	Update(ctx context.Context, in UpdateInput) (*models.University, error)
 	Delete(ctx context.Context, enterpriseID, id string) error
-	CopyToAsterconsult(ctx context.Context, sourceID string, courseIDs, skipFields []string) (*models.UniversityCopyResult, error)
 	Compare(ctx context.Context, id string) (*models.UniversityComparison, error)
 	SaveMerged(ctx context.Context, id, version string, skipCourseIDs []string) (*models.UniversityCopyResult, error)
 }

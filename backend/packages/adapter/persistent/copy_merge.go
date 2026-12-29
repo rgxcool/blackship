@@ -2,60 +2,8 @@ package persistent
 
 import (
 	"reflect"
-	"slices"
 	"strings"
 )
-
-// mergeValue patches the Asterconsult value "old" with a partner's value "new".
-// Both are decoded JSON.
-//
-//   - An empty new value never erases what Asterconsult already has.
-//   - combine=false: only this partner ever filled the record, so its latest value wins.
-//   - combine=true: several partners contributed. Objects merge key by key, lists
-//     are joined without duplicates, and the latest copy wins on single values.
-func mergeValue(old, new any, combine bool) any {
-	if isBlank(new) {
-		return old
-	}
-	if !combine || isBlank(old) {
-		return new
-	}
-	switch n := new.(type) {
-	case bool:
-		return n || old == true
-	case map[string]any:
-		o, ok := old.(map[string]any)
-		if !ok {
-			return n
-		}
-		out := make(map[string]any, len(o)+len(n))
-		for k, v := range o {
-			out[k] = v
-		}
-		for k, v := range n {
-			if merged := mergeValue(out[k], v, true); merged != nil {
-				out[k] = merged
-			}
-		}
-		return out
-	case []any:
-		o, ok := old.([]any)
-		if !ok {
-			return n
-		}
-		out := slices.Clone(o)
-		for _, item := range n {
-			i := slices.IndexFunc(out, func(have any) bool { return sameItem(have, item) })
-			if i < 0 {
-				out = append(out, item)
-			} else if _, isObject := item.(map[string]any); isObject {
-				out[i] = mergeValue(out[i], item, true)
-			}
-		}
-		return out
-	}
-	return new
-}
 
 func isBlank(v any) bool {
 	switch x := v.(type) {

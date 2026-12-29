@@ -35,14 +35,6 @@ func RegisterRoute(api huma.API, h *Controller) {
 	}, h.HandleDeleteUniversity)
 
 	huma.Register(api, huma.Operation{
-		OperationID: "copyUniversity",
-		Method:      nethttp.MethodPost,
-		Path:        "/copy-university",
-		Summary:     "Copy a university and its courses to Asterconsult (admin only)",
-		Tags:        tags,
-	}, h.HandleCopyUniversity)
-
-	huma.Register(api, huma.Operation{
 		OperationID: "compareUniversity",
 		Method:      nethttp.MethodGet,
 		Path:        "/compare-university",

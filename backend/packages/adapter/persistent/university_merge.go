@@ -424,7 +424,7 @@ func (r *UniversityRepository) SaveMerged(ctx context.Context, id, version strin
 			if err := tx.Where("university_id = ?", s.universities[newest]["university_id"]).Take(&src).Error; err != nil {
 				return err
 			}
-			if err := createCopy(tx, src, s.owners[newest], nil, res); err != nil {
+			if err := createCopy(tx, src, s.owners[newest], res); err != nil {
 				return err
 			}
 			created, err := jsonRows(tx, "university", "university_id = ?", res.UniversityID)
