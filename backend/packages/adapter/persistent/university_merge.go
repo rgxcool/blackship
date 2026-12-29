@@ -398,10 +398,10 @@ func sameValues(a, b []any) bool {
 	})
 }
 
-// completeness is the length of a text, or how many values an object or list has filled in.
+// completeness is the length of the visible text, or how many values an object or list has filled in.
 func completeness(v any) int {
 	if text, ok := v.(string); ok {
-		return utf8.RuneCountInString(strings.TrimSpace(text))
+		return utf8.RuneCountInString(visibleText(text))
 	}
 	return filledValues(v)
 }

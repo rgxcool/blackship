@@ -84,9 +84,22 @@ function fieldLabel(field: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+const FORMATTING_TAG = /<\/?(p|br|div|span|ol|ul|li|strong|b|em|i|u|h[1-6]|a)(\s[^>]*)?\/?>/i;
+
+/** Rich text from the CRM as plain text, keeping its lines and bullets. */
+function plainText(text: string): string {
+  if (!FORMATTING_TAG.test(text)) return text;
+  const lines = text.replace(/<li(\s[^>]*)?>/gi, "\n• ").replace(/<br\s*\/?>|<\/(p|div|li|h[1-6])>/gi, "\n");
+  // parsing never runs scripts or loads anything, and only the text is used
+  return (new DOMParser().parseFromString(lines, "text/html").body.textContent ?? "")
+    .replace(/•\s+/g, "• ")
+    .replace(/\s*\n\s*/g, "\n")
+    .trim();
+}
+
 function isBlank(value: unknown): boolean {
   if (value === null || value === undefined) return true;
-  if (typeof value === "string") return value.trim() === "";
+  if (typeof value === "string") return plainText(value).trim() === "";
   return typeof value === "object" && Object.keys(value).length === 0;
 }
 
@@ -118,7 +131,7 @@ function Value({ value }: { value: unknown }) {
     );
   }
   if (typeof value === "boolean") return <>{value ? "Yes" : "No"}</>;
-  return <>{String(value)}</>;
+  return <span className="whitespace-pre-line">{plainText(String(value))}</span>;
 }
 
 function Fields({ fields, partners }: { fields: ComparisonField[]; partners: string[] }) {

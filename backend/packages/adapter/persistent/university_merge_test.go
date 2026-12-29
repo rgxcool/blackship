@@ -58,6 +58,8 @@ func TestMergePicksWinner(t *testing.T) {
 		"copied value is kept":      {"website", [3]any{"old", nil, nil}, [3]int{0, 5, 2}, "old", 0, "only"},
 		"team edit wins":            {"website", [3]any{"team", "kef", "kiec"}, [3]int{25, 20, 2}, "team", 0, "newest"},
 		"later partner beats team":  {"website", [3]any{"team", "kef", "kiec"}, [3]int{10, 20, 2}, "kef", 1, "newest"},
+		"empty html never wins":     {"basic_description", [3]any{nil, "<p></p><p><br></p>&nbsp;", "Real"}, [3]int{1, 20, 2}, "Real", 2, "only"},
+		"tags do not add length":    {"basic_description", [3]any{nil, "123456789", "<ol><li><p>1234567890</p></li></ol>"}, [3]int{1, 20, 2}, "123456789", 1, "newest"},
 		"longer old text":           {"basic_description", [3]any{nil, "short", "a much longer description"}, [3]int{1, 20, 2}, "a much longer description", 2, "more_complete"},
 		"similar length is newest":  {"basic_description", [3]any{nil, "123456789", "1234567890"}, [3]int{1, 20, 2}, "123456789", 1, "newest"},
 		"team text beats longer":    {"basic_description", [3]any{"team", "a much longer description", nil}, [3]int{25, 20, 2}, "team", 0, "newest"},
@@ -93,7 +95,7 @@ func TestMergeKeepsFeeTogetherAndFillsRequirements(t *testing.T) {
 	}
 
 	got = s.merge([]map[string]any{
-		{"university_id": "a", "requirements": map[string]any{"kef": map[string]any{"gpa": 2.8}}},
+		{"university_id": "a", "requirements": map[string]any{"kef": map[string]any{"gpa": 2.8, "gap": "<p></p>"}}},
 		{"university_id": "b", "requirements": map[string]any{"kiec": map[string]any{"gpa": 2.5, "gap": 5}}},
 	}, "university_id", universityMergeRules)
 	if len(got) != 1 || !reflect.DeepEqual(got[0].Value, map[string]any{"gpa": 2.8, "gap": 5}) || !slices.Equal(got[0].AlsoFrom, []int{1}) {

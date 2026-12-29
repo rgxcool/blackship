@@ -1,16 +1,26 @@
 package persistent
 
 import (
+	"html"
 	"reflect"
+	"regexp"
 	"strings"
 )
+
+// Formatting only: an image or a link target still counts as content.
+var formattingTags = regexp.MustCompile(`(?i)</?(p|br|div|span|ol|ul|li|strong|b|em|i|u|h[1-6])(\s[^>]*)?/?>`)
+
+// visibleText is what a person reads: the CRM's text editor saves an empty note as "<p></p>".
+func visibleText(s string) string {
+	return strings.TrimSpace(html.UnescapeString(formattingTags.ReplaceAllString(s, " ")))
+}
 
 func isBlank(v any) bool {
 	switch x := v.(type) {
 	case nil:
 		return true
 	case string:
-		return strings.TrimSpace(x) == ""
+		return visibleText(x) == ""
 	case map[string]any:
 		return len(x) == 0
 	case []any:
