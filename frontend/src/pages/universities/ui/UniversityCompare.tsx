@@ -1,7 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
-import { apiFetch } from "@/shared/api/client";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiRequestError, apiFetch } from "@/shared/api/client";
 import { formatDateTime, type UniversitySummary } from "@/shared/api";
-import { Badge, Drawer, ErrorState, type BadgeVariant } from "@/shared/ui";
+import { Badge, Button, Drawer, ErrorState, type BadgeVariant } from "@/shared/ui";
 
 type Result = "different" | "combine" | "single" | "same";
 
@@ -12,18 +13,58 @@ interface ComparisonField {
   values: unknown[];
 }
 
+/** A value that saving writes to Asterconsult's record. */
+interface MergedValue {
+  field: string;
+  value: unknown;
+  /** Asterconsult's value now. */
+  current: unknown;
+  changed: boolean;
+  source: number;
+  also_from: number[];
+  reason: "newest" | "more_complete" | "only" | "same";
+  /** Missing when the value came from an earlier copy. */
+  changed_at?: string;
+}
+
+interface ComparedCourse {
+  id: string;
+  name: string;
+  sources: number[];
+  fields: ComparisonField[];
+  /** Only the values that change Asterconsult's course. */
+  merged: MergedValue[];
+}
+
 interface Comparison {
   sources: {
     university_id: string;
     partner: string;
+    is_asterconsult: boolean;
     status: string;
     updated_at: string;
     course_count: number;
   }[];
   fields: ComparisonField[];
-  courses: { name: string; sources: number[]; fields: ComparisonField[] }[];
+  courses: ComparedCourse[];
   disagreements: number;
+  merged: MergedValue[];
+  version: string;
 }
+
+interface SaveResult {
+  university_created: boolean;
+  university_updated: boolean;
+  courses_copied: number;
+  courses_updated: number;
+}
+
+const REASONS: Record<MergedValue["reason"], string> = {
+  newest: "newest",
+  more_complete: "more complete",
+  only: "only one has it",
+  same: "everyone agrees",
+};
 
 const RESULTS: Record<Result, { label: string; variant: BadgeVariant }> = {
   different: { label: "Disagree", variant: "danger" },
@@ -49,14 +90,30 @@ function isBlank(value: unknown): boolean {
 }
 
 function Value({ value }: { value: unknown }) {
+  if (isBlank(value)) return <>—</>;
   if (Array.isArray(value) && value.every((item) => typeof item !== "object")) {
     return <>{value.join(", ")}</>;
   }
+  if (Array.isArray(value)) {
+    return (
+      <ul className="m-0 max-h-48 space-y-2 overflow-auto pl-5">
+        {value.map((item, index) => (
+          <li key={index}>
+            <Value value={item} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
   if (typeof value === "object") {
     return (
-      <pre className="m-0 max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-5">
-        {JSON.stringify(value, null, 2)}
-      </pre>
+      <div className="max-h-48 overflow-auto">
+        {Object.entries(value as object).map(([key, item]) => (
+          <div key={key}>
+            <span className="text-slate-500">{fieldLabel(key)}:</span> <Value value={item} />
+          </div>
+        ))}
+      </div>
     );
   }
   if (typeof value === "boolean") return <>{value ? "Yes" : "No"}</>;
@@ -94,12 +151,58 @@ function Fields({ fields, partners }: { fields: ComparisonField[]; partners: str
   );
 }
 
-function ComparisonView({ data }: { data: Comparison }) {
+function MergedValues({ values, partners }: { values: MergedValue[]; partners: string[] }) {
+  return (
+    <ul className="m-0 list-none divide-y divide-slate-100 rounded-xl border border-slate-200 p-0">
+      {values.map((item) => (
+        <li key={item.field} className="px-3 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-medium text-slate-900">{fieldLabel(item.field)}</span>
+            {item.changed ? (
+              <Badge variant={isBlank(item.current) ? "success" : "warning"}>
+                {isBlank(item.current) ? "New" : "Changes"}
+              </Badge>
+            ) : (
+              <Badge>No change</Badge>
+            )}
+          </div>
+          <div className="mt-1 min-w-0 break-words text-slate-800">
+            {isBlank(item.value) ? <span className="italic text-slate-500">Empty</span> : <Value value={item.value} />}
+          </div>
+          {item.changed && !isBlank(item.current) ? (
+            <div className="mt-1 min-w-0 break-words text-slate-500">
+              Replaces: <Value value={item.current} />
+            </div>
+          ) : null}
+          <p className="m-0 mt-1 text-xs text-slate-500">
+            {partners[item.source]} · {REASONS[item.reason]}
+            {item.changed_at ? ` · ${formatDateTime(item.changed_at)}` : ""}
+            {item.also_from.length > 0
+              ? ` · missing parts from ${item.also_from.map((source) => partners[source]).join(", ")}`
+              : ""}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ComparisonView({
+  data,
+  skipped,
+  onToggleCourse,
+}: {
+  data: Comparison;
+  skipped: ReadonlySet<string>;
+  onToggleCourse: (id: string) => void;
+}) {
   const partners = data.sources.map((source) => source.partner);
   const shared = data.courses.filter((course) => course.sources.length > 1);
   const changed = shared.filter((course) => course.fields.length > 0);
-  const conflicts = (course: Comparison["courses"][number]) =>
+  const conflicts = (course: ComparedCourse) =>
     course.fields.filter((field) => field.result === "different").length;
+  const toSave = data.courses.filter((course) => course.merged.length > 0);
+  const isNew = (course: ComparedCourse) => !course.sources.some((source) => data.sources[source].is_asterconsult);
 
   return (
     <div className="flex flex-col gap-6 text-sm text-slate-700">
@@ -123,8 +226,56 @@ function ComparisonView({ data }: { data: Comparison }) {
         ) : null}
       </section>
 
-      {data.sources.length > 1 ? (
+      {hasPartner(data) ? (
         <>
+          <section aria-labelledby="save-university">
+            <h3 id="save-university" className="m-0 mb-1 font-semibold text-slate-900">
+              What will be saved
+            </h3>
+            <p className="m-0 mb-3 text-slate-500">
+              The newest value wins. For descriptions and lists, the more complete one wins.
+            </p>
+            <MergedValues values={data.merged} partners={partners} />
+          </section>
+          <section aria-labelledby="save-courses">
+            <h3 id="save-courses" className="m-0 mb-1 font-semibold text-slate-900">
+              Courses to save ({toSave.filter((course) => !skipped.has(course.id)).length} of {toSave.length})
+            </h3>
+            <p className="m-0 mb-3 text-slate-500">
+              Untick a course to leave it out. {data.courses.length - toSave.length} already up to date.
+            </p>
+            <div className="space-y-2">
+              {toSave.map((course) => (
+                <div key={course.id} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3">
+                  <input
+                    type="checkbox"
+                    aria-label={`Save ${course.name}`}
+                    className="mt-1"
+                    checked={!skipped.has(course.id)}
+                    onChange={() => onToggleCourse(course.id)}
+                  />
+                  <details className="min-w-0 flex-1">
+                    <summary className="cursor-pointer font-medium text-slate-900">
+                      {course.name}{" "}
+                      <span className="font-normal text-slate-500">
+                        ({isNew(course) ? "new course" : plural(course.merged.length, "change")})
+                      </span>
+                    </summary>
+                    <div className="mt-3">
+                      <MergedValues values={course.merged} partners={partners} />
+                    </div>
+                  </details>
+                </div>
+              ))}
+            </div>
+          </section>
+        </>
+      ) : null}
+
+      {data.sources.length > 1 ? (
+        <details>
+          <summary className="cursor-pointer font-semibold text-slate-900">Compare every partner&apos;s values</summary>
+          <div className="mt-4 flex flex-col gap-6">
           <section aria-labelledby="compare-university">
             <h3 id="compare-university" className="m-0 mb-3 font-semibold text-slate-900">
               University details
@@ -170,9 +321,103 @@ function ComparisonView({ data }: { data: Comparison }) {
               })}
             </div>
           </section>
-        </>
+          </div>
+        </details>
       ) : null}
     </div>
+  );
+}
+
+function hasPartner(data: Comparison): boolean {
+  return data.sources.some((source) => !source.is_asterconsult);
+}
+
+function Summary({ universityId }: { universityId: string }) {
+  const queryClient = useQueryClient();
+  // Everything starts selected, so only the unticked IDs are remembered.
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  const comparison = useQuery({
+    queryKey: ["management-university-comparison", universityId],
+    queryFn: ({ signal }) =>
+      apiFetch<Comparison>(`/compare-university?id=${encodeURIComponent(universityId)}`, { signal }),
+    // the values must not change under the admin while they review them
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    staleTime: 0,
+  });
+  const save = useMutation({
+    mutationFn: (version: string) =>
+      apiFetch<SaveResult>("/save-university-summary", {
+        method: "POST",
+        body: JSON.stringify({ id: universityId, version, skip_course_ids: [...skipped] }),
+      }),
+    onSuccess: () => queryClient.invalidateQueries(),
+  });
+  const toggleCourse = (id: string) => {
+    const next = new Set(skipped);
+    if (!next.delete(id)) next.add(id);
+    setSkipped(next);
+  };
+
+  if (save.data) {
+    return (
+      <p role="status" className="m-0 text-sm text-slate-700">
+        {save.data.university_created
+          ? "University saved to Asterconsult as a draft."
+          : save.data.university_updated
+            ? "Asterconsult's university was updated."
+            : "The university details were already up to date."}{" "}
+        Courses added: {save.data.courses_copied}. Updated: {save.data.courses_updated}.
+      </p>
+    );
+  }
+  if (comparison.isFetching) {
+    return <p role="status" className="m-0 text-sm text-slate-500">Comparing…</p>;
+  }
+  if (!comparison.data) {
+    return (
+      <ErrorState
+        title="Unable to load the summary"
+        message={comparison.error?.message ?? "Unknown error"}
+        onRetry={() => void comparison.refetch()}
+      />
+    );
+  }
+
+  const data = comparison.data;
+  const nothingToSave =
+    !data.merged.some((item) => item.changed) &&
+    !data.courses.some((course) => course.merged.length > 0 && !skipped.has(course.id));
+  const outdated = save.error instanceof ApiRequestError && save.error.status === 409;
+
+  return (
+    <>
+      <ComparisonView data={data} skipped={skipped} onToggleCourse={toggleCourse} />
+      {hasPartner(data) ? (
+        <div className="sticky -bottom-5 -mx-4 mt-6 -mb-5 border-t border-slate-200 bg-white px-4 py-3 sm:-mx-6 sm:px-6">
+          {save.isError ? (
+            <p role="alert" className="m-0 mb-2 text-sm text-red-600">
+              {save.error.message}
+            </p>
+          ) : null}
+          {outdated ? (
+            <Button
+              fullWidth
+              onClick={() => {
+                save.reset();
+                void comparison.refetch();
+              }}
+            >
+              Review again
+            </Button>
+          ) : (
+            <Button fullWidth loading={save.isPending} disabled={nothingToSave} onClick={() => save.mutate(data.version)}>
+              {nothingToSave ? "Nothing to save" : "Save to Asterconsult"}
+            </Button>
+          )}
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -183,31 +428,14 @@ export function UniversityCompareDrawer({
   university: UniversitySummary | null;
   onClose: () => void;
 }) {
-  const comparison = useQuery({
-    queryKey: ["management-university-comparison", university?.id],
-    queryFn: ({ signal }) =>
-      apiFetch<Comparison>(`/compare-university?id=${encodeURIComponent(university?.id ?? "")}`, { signal }),
-    enabled: university !== null,
-  });
-
   return (
     <Drawer
       open={university !== null}
       onClose={onClose}
       title={university?.name || "University summary"}
-      description="Each partner's version side by side. Nothing is changed."
+      description="The best values from every partner. Nothing is saved until you click Save."
     >
-      {university === null ? null : comparison.isPending ? (
-        <p role="status" className="text-sm text-slate-500">Comparing…</p>
-      ) : comparison.isError ? (
-        <ErrorState
-          title="Unable to load the summary"
-          message={comparison.error.message}
-          onRetry={() => void comparison.refetch()}
-        />
-      ) : (
-        <ComparisonView data={comparison.data} />
-      )}
+      {university ? <Summary key={university.id} universityId={university.id} /> : null}
     </Drawer>
   );
 }

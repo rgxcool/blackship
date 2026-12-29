@@ -327,6 +327,9 @@ func (s *mergeSources) apply(rule mergeRule, records []map[string]any, idColumn 
 		if isBlank(value) && isBlank(current) {
 			continue
 		}
+		if sameValues([]any{value}, []any{current}) {
+			value = current // only the order or letter case differs
+		}
 		merged := models.MergedValue{Field: column, Value: value, Current: current, Changed: !reflect.DeepEqual(value, current),
 			Source: winner.source, AlsoFrom: also, Reason: reason}
 		if !winner.at.IsZero() {

@@ -101,6 +101,17 @@ func TestMergeKeepsFeeTogetherAndFillsRequirements(t *testing.T) {
 	}
 }
 
+func TestMergeIgnoresListOrder(t *testing.T) {
+	s := &mergeSources{owners: []string{"", "kef"}, changed: changeDates{"a": {"*": day(1)}, "b": {"*": day(20)}}}
+	got := s.merge([]map[string]any{
+		{"university_id": "a", "education_levels": []any{"Bachelor", "Master"}},
+		{"university_id": "b", "education_levels": []any{"Master", "Bachelor"}},
+	}, "university_id", universityMergeRules)
+	if len(got) != 1 || got[0].Changed {
+		t.Errorf("got %+v, want no change for the same list in another order", got)
+	}
+}
+
 func TestChangeDatesFollowTheLog(t *testing.T) {
 	log := func(id, action string, at int, changes string) directoryLogModel {
 		return directoryLogModel{EntityID: id, Action: action, ChangedAt: day(at), Changes: jsonCol[json.RawMessage]{V: json.RawMessage(changes)}}
