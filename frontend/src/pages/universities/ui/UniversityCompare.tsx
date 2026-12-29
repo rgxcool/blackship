@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, apiFetch } from "@/shared/api/client";
 import { formatDateTime, type UniversitySummary } from "@/shared/api";
-import { Badge, Button, Drawer, ErrorState, type BadgeVariant } from "@/shared/ui";
+import { plainText } from "@/shared/lib";
+import { Badge, Button, Drawer, ErrorState, ValueView, type BadgeVariant } from "@/shared/ui";
 
 type Result = "different" | "combine" | "single" | "same";
 
@@ -90,54 +91,10 @@ function fieldLabel(field: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-const FORMATTING_TAG = /<\/?(p|br|div|span|ol|ul|li|strong|b|em|i|u|h[1-6]|a)(\s[^>]*)?\/?>/i;
-
-/** Rich text from the CRM as plain text, keeping its lines and bullets. */
-function plainText(text: string): string {
-  if (!FORMATTING_TAG.test(text)) return text;
-  const lines = text.replace(/<li(\s[^>]*)?>/gi, "\n• ").replace(/<br\s*\/?>|<\/(p|div|li|h[1-6])>/gi, "\n");
-  // parsing never runs scripts or loads anything, and only the text is used
-  return (new DOMParser().parseFromString(lines, "text/html").body.textContent ?? "")
-    .replace(/•\s+/g, "• ")
-    .replace(/\s*\n\s*/g, "\n")
-    .trim();
-}
-
 function isBlank(value: unknown): boolean {
   if (value === null || value === undefined) return true;
   if (typeof value === "string") return plainText(value).trim() === "";
   return typeof value === "object" && Object.keys(value).length === 0;
-}
-
-function Value({ value }: { value: unknown }) {
-  if (isBlank(value)) return <>—</>;
-  if (Array.isArray(value) && value.every((item) => typeof item !== "object")) {
-    return <>{value.join(", ")}</>;
-  }
-  if (Array.isArray(value)) {
-    return (
-      <ul className="m-0 max-h-48 space-y-2 overflow-auto pl-5">
-        {value.map((item, index) => (
-          <li key={index}>
-            <Value value={item} />
-          </li>
-        ))}
-      </ul>
-    );
-  }
-  if (typeof value === "object") {
-    return (
-      <div className="max-h-48 overflow-auto">
-        {Object.entries(value as object).map(([key, item]) => (
-          <div key={key}>
-            <span className="text-slate-500">{fieldLabel(key)}:</span> <Value value={item} />
-          </div>
-        ))}
-      </div>
-    );
-  }
-  if (typeof value === "boolean") return <>{value ? "Yes" : "No"}</>;
-  return <span className="whitespace-pre-line">{plainText(String(value))}</span>;
 }
 
 function Fields({ fields, partners }: { fields: ComparisonField[]; partners: string[] }) {
@@ -159,7 +116,7 @@ function Fields({ fields, partners }: { fields: ComparisonField[]; partners: str
                 <div key={i}>
                   <dt className="text-xs text-slate-500">{partner}</dt>
                   <dd className="m-0 min-w-0 break-words text-slate-800">
-                    <Value value={value} />
+                    <ValueView value={value} />
                   </dd>
                 </div>
               ))}
@@ -215,12 +172,15 @@ function MergedValues({
               <Badge>No change</Badge>
             )}
           </div>
-          <div className="mt-1 min-w-0 break-words text-slate-800">
-            {isBlank(value) ? <span className="italic text-slate-500">Empty</span> : <Value value={value} />}
-          </div>
+          {/* the selected choice below already shows the value, unless it is a mix */}
+          {showOptions && (picked || !isMix) ? null : (
+            <div className="mt-1 min-w-0 break-words text-slate-800">
+              {isBlank(value) ? <span className="italic text-slate-500">Empty</span> : <ValueView value={value} />}
+            </div>
+          )}
           {changed && !isBlank(item.current) ? (
             <div className="mt-1 min-w-0 break-words text-slate-500">
-              Replaces: <Value value={item.current} />
+              Replaces: <ValueView value={item.current} />
             </div>
           ) : null}
           <p className="m-0 mt-1 text-xs text-slate-500">
@@ -250,11 +210,11 @@ function MergedValues({
                     checked={picked ? picked === option : !isMix && optionIndex === 0}
                     onChange={() => onChoose(key, option.sources[0])}
                   />
-                  <span className="min-w-0 break-words">
+                  <span className="min-w-0 flex-1 break-words">
                     <span className="text-slate-500">
                       {option.sources.map((source) => partners[source]).join(", ")}:
                     </span>{" "}
-                    <Value value={option.value} />
+                    <ValueView value={option.value} />
                   </span>
                 </label>
               ))}
