@@ -38,4 +38,7 @@ type UniversityStore interface {
 
 	// CopyToAsterconsult copies a university and the chosen courses in one transaction.
 	CopyToAsterconsult(ctx context.Context, sourceID string, courseIDs, skipFields []string) (*models.UniversityCopyResult, error)
+
+	// Compare returns every owner's version of a university side by side.
+	Compare(ctx context.Context, id string) (*models.UniversityComparison, error)
 }

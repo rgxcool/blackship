@@ -53,6 +53,20 @@ func (r *readRepositoryStub) CopyToAsterconsult(_ context.Context, sourceID stri
 	r.copySkipFields = skipFields
 	return &models.UniversityCopyResult{UniversityID: "aster-id"}, nil
 }
+func (r *readRepositoryStub) Compare(context.Context, string) (*models.UniversityComparison, error) {
+	return &models.UniversityComparison{}, nil
+}
+
+func TestCompareRequiresAdmin(t *testing.T) {
+	svc := NewInteractor(&readRepositoryStub{}, applogger.NewNop())
+	if _, err := svc.Compare(context.Background(), "university-id"); err == nil {
+		t.Fatal("compare without admin actor succeeded")
+	}
+	ctx := models.WithActor(context.Background(), models.Actor{IsAdmin: true})
+	if _, err := svc.Compare(ctx, "university-id"); err != nil {
+		t.Fatalf("admin compare: %v", err)
+	}
+}
 
 func TestPublicUniversityReadsAllowMissingEnterpriseID(t *testing.T) {
 	repo := &readRepositoryStub{}

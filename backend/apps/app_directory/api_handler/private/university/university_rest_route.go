@@ -43,6 +43,14 @@ func RegisterRoute(api huma.API, h *Controller) {
 	}, h.HandleCopyUniversity)
 
 	huma.Register(api, huma.Operation{
+		OperationID: "compareUniversity",
+		Method:      nethttp.MethodGet,
+		Path:        "/compare-university",
+		Summary:     "Compare every partner's version of a university (admin only)",
+		Tags:        tags,
+	}, h.HandleCompareUniversity)
+
+	huma.Register(api, huma.Operation{
 		OperationID: "getUniversityById",
 		Method:      nethttp.MethodGet,
 		Path:        "/get-university-by-id",

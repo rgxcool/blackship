@@ -255,12 +255,17 @@ func hasOtherContributors(tx *gorm.DB, targetID, partner string) (bool, error) {
 // jsonRows reads and locks rows through GORM. Table and condition are fixed by
 // this package; request values are always bound parameters.
 func jsonRows(tx *gorm.DB, table, where string, args ...any) ([]map[string]any, error) {
+	return readRows(tx.Clauses(clause.Locking{Strength: "UPDATE"}), table, where, args...)
+}
+
+// readRows is jsonRows without the lock.
+func readRows(tx *gorm.DB, table, where string, args ...any) ([]map[string]any, error) {
 	idColumn, err := recordIDColumn(table)
 	if err != nil {
 		return nil, err
 	}
 	var rows []map[string]any
-	if err := tx.Table(table).Clauses(clause.Locking{Strength: "UPDATE"}).Where(where, args...).
+	if err := tx.Table(table).Where(where, args...).
 		Order("created_at").Order(idColumn).Find(&rows).Error; err != nil {
 		return nil, err
 	}

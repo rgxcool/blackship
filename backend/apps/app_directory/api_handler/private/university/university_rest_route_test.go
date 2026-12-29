@@ -64,6 +64,20 @@ func (s *universityServiceStub) CopyToAsterconsult(_ context.Context, sourceID s
 	return &models.UniversityCopyResult{UniversityID: "aster-id"}, nil
 }
 
+func (s *universityServiceStub) Compare(_ context.Context, id string) (*models.UniversityComparison, error) {
+	return &models.UniversityComparison{Sources: []models.ComparisonSource{{UniversityID: id}}}, nil
+}
+
+func TestCompareUniversityRoute(t *testing.T) {
+	_, api := humatest.New(t)
+	RegisterRoute(api, NewController(&universityServiceStub{}))
+
+	response := api.Get("/compare-university?id=university-id")
+	if response.Code != 200 || !strings.Contains(response.Body.String(), `"university_id":"university-id"`) {
+		t.Fatalf("compare response = %d: %s", response.Code, response.Body.String())
+	}
+}
+
 func TestPublicUniversityReadRoutesDoNotRequireEnterpriseHeader(t *testing.T) {
 	service := &universityServiceStub{partnerNames: []string{"Example Partner"}}
 	_, api := humatest.New(t)
