@@ -34,6 +34,8 @@ const (
 	MergeOnly         MergeReason = "only"
 	MergeSame         MergeReason = "same"
 	MergeCombined     MergeReason = "combined"
+	MergeTie          MergeReason = "tie"    // different values changed at the same time
+	MergeChosen       MergeReason = "chosen" // the admin picked it
 )
 
 type MergedValue struct {
@@ -43,9 +45,25 @@ type MergedValue struct {
 	Changed  bool        `json:"changed"`
 	Source   int         `json:"source" doc:"Index of the source the value comes from"`
 	AlsoFrom []int       `json:"also_from" doc:"Sources that added parts the chosen value was missing"`
-	Reason   MergeReason `json:"reason" enum:"newest,more_complete,only,same,combined"`
+	Reason   MergeReason `json:"reason" enum:"newest,more_complete,only,same,combined,tie,chosen"`
+	// Group is the field to send in a MergeChoice; fields of one group move together.
+	Group string `json:"group"`
+	// Options are the different values to choose from; empty when there is no choice.
+	Options []MergeOption `json:"options"`
 	// ChangedAt is empty when the value came from an earlier copy.
 	ChangedAt *time.Time `json:"changed_at,omitempty"`
+}
+
+type MergeOption struct {
+	Sources []int `json:"sources" doc:"Sources that have this value"`
+	Value   any   `json:"value"`
+}
+
+// MergeChoice replaces the suggested value of a field with one source's value.
+type MergeChoice struct {
+	CourseID string `json:"course_id,omitempty" maxLength:"16" doc:"Empty for a field of the university"`
+	Field    string `json:"field" minLength:"1" maxLength:"64"`
+	Source   int    `json:"source" minimum:"0"`
 }
 
 type ComparisonSource struct {

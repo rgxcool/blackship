@@ -54,5 +54,5 @@ type UniversityUsecase interface {
 	Update(ctx context.Context, in UpdateInput) (*models.University, error)
 	Delete(ctx context.Context, enterpriseID, id string) error
 	Compare(ctx context.Context, id string) (*models.UniversityComparison, error)
-	SaveMerged(ctx context.Context, id, version string, skipCourseIDs []string) (*models.UniversityCopyResult, error)
+	SaveMerged(ctx context.Context, id, version string, skipCourseIDs []string, choices []models.MergeChoice) (*models.UniversityCopyResult, error)
 }

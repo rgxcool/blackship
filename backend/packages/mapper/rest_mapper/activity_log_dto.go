@@ -220,6 +220,8 @@ func copyMessage(actor string, entry models.ActivityLog) string {
 		what = append(what, "the university details")
 	}
 	switch {
+	case added == 0 && len(what) == 0: // the admin only confirmed values
+		return fmt.Sprintf("%s confirmed the details of %s in Asterconsult.", actor, name)
 	case added == 0:
 		return withPartner(fmt.Sprintf("%s updated %s of %s in Asterconsult", actor, strings.Join(what, " and "), name))
 	case len(what) == 0:

@@ -153,6 +153,23 @@ func TestMergeCombinesCampuses(t *testing.T) {
 	}
 }
 
+func TestMergeReportsTies(t *testing.T) {
+	s := &mergeSources{owners: []string{"bad", "good"}, changed: changeDates{"a": {"*": day(5)}, "b": {"*": day(5)}}}
+	records := []map[string]any{
+		{"university_id": "a", "website": "asdf", "email": "x@y.z", "basic_description": "a very long junk text that goes on"},
+		{"university_id": "b", "website": "good.example", "email": "x@y.z", "basic_description": "short"},
+	}
+	want := map[string]models.MergeReason{"website": "tie", "email": "same", "basic_description": "more_complete"}
+	for _, v := range s.merge(records, "university_id", universityMergeRules) {
+		if v.Reason != want[v.Field] {
+			t.Errorf("%s = %s, want %s", v.Field, v.Reason, want[v.Field])
+		}
+		if wantOptions := map[bool]int{true: 0, false: 2}[v.Reason == models.MergeSame]; len(v.Options) != wantOptions {
+			t.Errorf("%s has %d options, want %d", v.Field, len(v.Options), wantOptions)
+		}
+	}
+}
+
 func TestMergeIgnoresListOrder(t *testing.T) {
 	s := &mergeSources{owners: []string{"", "kef"}, changed: changeDates{"a": {"*": day(1)}, "b": {"*": day(20)}}}
 	got := s.merge([]map[string]any{
@@ -236,19 +253,20 @@ func TestSaveMerged(t *testing.T) {
 
 	repo := NewUniversityRepository(tx)
 	ctx := t.Context()
+	var choices []models.MergeChoice
 	save := func(skip ...string) *models.UniversityCopyResult {
 		t.Helper()
 		seen, err := repo.Compare(ctx, "zz-u2")
 		if err != nil {
 			t.Fatal(err)
 		}
-		res, err := repo.SaveMerged(ctx, "zz-u2", seen.Version, skip)
+		res, err := repo.SaveMerged(ctx, "zz-u2", seen.Version, skip, choices)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return res
 	}
-	if _, err := repo.SaveMerged(ctx, "zz-u2", "stale", nil); !errors.Is(err, domainerror.ErrUniversityChanged) {
+	if _, err := repo.SaveMerged(ctx, "zz-u2", "stale", nil, nil); !errors.Is(err, domainerror.ErrUniversityChanged) {
 		t.Fatalf("stale version: %v, want ErrUniversityChanged", err)
 	}
 
@@ -279,4 +297,25 @@ func TestSaveMerged(t *testing.T) {
 		t.Fatalf("later save = %+v", later)
 	}
 	check("new.example a@example.com 2 {} DRAFT 21000 {}")
+
+	// the admin picks KIEC's older website and KEF's older fee (sources: Asterconsult, then partners by date)
+	seen, err := repo.Compare(ctx, "zz-u2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := func(partner string) int {
+		return slices.IndexFunc(seen.Sources, func(s models.ComparisonSource) bool { return s.Partner == partner })
+	}
+	mba := seen.Courses[slices.IndexFunc(seen.Courses, func(c models.CourseComparison) bool { return c.Name == "MBA" })].ID
+	choices = []models.MergeChoice{{Field: "website", Source: 99}}
+	if _, err := repo.SaveMerged(ctx, "zz-u2", seen.Version, []string{"zz-c3"}, choices); !errors.Is(err, domainerror.ErrUniversityInvalidInput) {
+		t.Fatalf("unknown source: %v, want ErrUniversityInvalidInput", err)
+	}
+	choices = []models.MergeChoice{{Field: "website", Source: source("ZZ KIEC")}, {CourseID: mba, Field: "tuition_fee", Source: source("ZZ KEF")}}
+	save("zz-c3")
+	check("old.example a@example.com 2 {} DRAFT 18500 {}")
+
+	choices = nil // later saves remember the choice
+	save("zz-c3")
+	check("old.example a@example.com 2 {} DRAFT 18500 {}")
 }

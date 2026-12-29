@@ -2,6 +2,7 @@ package privateuniversity
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -59,8 +60,11 @@ func (s *universityServiceStub) Compare(_ context.Context, id string) (*models.U
 	return &models.UniversityComparison{Sources: []models.ComparisonSource{{UniversityID: id}}}, nil
 }
 
-func (s *universityServiceStub) SaveMerged(_ context.Context, id, version string, skipCourseIDs []string) (*models.UniversityCopyResult, error) {
+func (s *universityServiceStub) SaveMerged(_ context.Context, id, version string, skipCourseIDs []string, choices []models.MergeChoice) (*models.UniversityCopyResult, error) {
 	s.mergeInput = append([]string{id, version}, skipCourseIDs...)
+	for _, c := range choices {
+		s.mergeInput = append(s.mergeInput, fmt.Sprint(c.CourseID, "/", c.Field, "/", c.Source))
+	}
 	return &models.UniversityCopyResult{UniversityID: "aster-id"}, nil
 }
 
@@ -69,8 +73,9 @@ func TestSaveUniversitySummaryRoute(t *testing.T) {
 	_, api := humatest.New(t)
 	RegisterRoute(api, NewController(service))
 
-	response := api.Post("/save-university-summary", map[string]any{"id": "source-id", "version": "v1", "skip_course_ids": []string{"c1"}})
-	if response.Code != 200 || strings.Join(service.mergeInput, ",") != "source-id,v1,c1" {
+	response := api.Post("/save-university-summary", map[string]any{"id": "source-id", "version": "v1", "skip_course_ids": []string{"c1"},
+		"choices": []map[string]any{{"field": "website", "source": 1}, {"course_id": "c2", "field": "level", "source": 0}}})
+	if response.Code != 200 || strings.Join(service.mergeInput, ",") != "source-id,v1,c1,/website/1,c2/level/0" {
 		t.Fatalf("save = %d %v: %s", response.Code, service.mergeInput, response.Body.String())
 	}
 }

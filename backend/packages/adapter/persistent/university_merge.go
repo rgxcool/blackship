@@ -79,7 +79,10 @@ type mergeSources struct {
 	owners       []string
 	courses      []map[string]any
 	changed      changeDates
+	choices      map[mergeChoiceKey]int // source per field; removed once applied
 }
+
+type mergeChoiceKey struct{ courseID, field string }
 
 func loadMergeSources(tx *gorm.DB, id string, read func(tx *gorm.DB, table, where string, args ...any) ([]map[string]any, error)) (*mergeSources, error) {
 	var src universityModel
@@ -217,6 +220,14 @@ func newChangeDates(s *mergeSources, logs []directoryLogModel) changeDates {
 				dates[entry.EntityID][field] = time.Time{}
 			}
 		}
+		// a value the admin chose counts as our team's edit; "<record id>:<column>"
+		chosen, _ := changes["source_chosen"].New.([]any)
+		for _, item := range chosen {
+			text, _ := item.(string)
+			if i := strings.LastIndex(text, ":"); i > 0 && dates[text[:i]] != nil {
+				dates[text[:i]][text[i+1:]] = entry.ChangedAt
+			}
+		}
 	}
 	return dates
 }
@@ -277,33 +288,50 @@ func (s *mergeSources) apply(rule mergeRule, records []map[string]any, idColumn 
 			running = running[:team+1]
 		}
 	}
-	winner := running[0]
+	suggested, winner := running, running[0]
 	if rule.content {
 		best := 0
 		for _, c := range running {
 			best = max(best, completeness(c.values[0]))
 		}
-		winner = running[slices.IndexFunc(running, func(c candidate) bool {
+		suggested = slices.DeleteFunc(slices.Clone(running), func(c candidate) bool {
 			score := completeness(c.values[0])
 			if _, isText := c.values[0].(string); isText {
-				return score*10 >= best*8 // about as long: the newer text wins
+				return score*10 < best*8 // about as long: the newer text wins
 			}
-			return score == best
-		})]
+			return score < best
+		})
+		winner = suggested[0]
 	}
+	differs := func(c candidate) bool { return !sameValues(c.values, winner.values) }
+	sameTime := func(c candidate) bool { return c.at.Equal(winner.at) && differs(c) }
 
 	reason := models.MergeNewest
 	switch {
 	case len(filled) == 1:
 		reason = models.MergeOnly
-	case !slices.ContainsFunc(filled, func(c candidate) bool { return !sameValues(c.values, winner.values) }):
+	case !slices.ContainsFunc(filled, differs):
 		reason = models.MergeSame
-	case winner.source != running[0].source:
+	case slices.ContainsFunc(suggested, sameTime):
+		reason = models.MergeTie
+	case winner.source != running[0].source || slices.ContainsFunc(running, sameTime):
 		reason = models.MergeMoreComplete
 	}
 
+	options := mergeOptions(winner, filled)
+	key := mergeChoiceKey{field: rule.columns[0]}
+	if idColumn == "course_id" {
+		key.courseID = recordString(records[slices.IndexFunc(records, func(r map[string]any) bool { return r != nil })], idColumn)
+	}
+	if source, ok := s.choices[key]; ok {
+		if i := slices.IndexFunc(filled, func(c candidate) bool { return c.source == source }); i >= 0 {
+			delete(s.choices, key)
+			winner, reason = filled[i], models.MergeChosen
+		}
+	}
+
 	also := []int{}
-	if object, ok := winner.values[0].(map[string]any); ok && rule.fill {
+	if object, ok := winner.values[0].(map[string]any); ok && rule.fill && reason != models.MergeChosen {
 		object = maps.Clone(object)
 		for _, c := range filled {
 			other, _ := c.values[0].(map[string]any)
@@ -320,7 +348,7 @@ func (s *mergeSources) apply(rule mergeRule, records []map[string]any, idColumn 
 		winner.values = []any{object}
 	}
 
-	if rule.combine {
+	if rule.combine && reason != models.MergeChosen {
 		// what Asterconsult already has stays, even if it came from an earlier copy
 		sources := slices.Clone(running)
 		for _, c := range filled {
@@ -357,13 +385,39 @@ func (s *mergeSources) apply(rule mergeRule, records []map[string]any, idColumn 
 			value = current // only the order or letter case differs
 		}
 		merged := models.MergedValue{Field: column, Value: value, Current: current, Changed: !reflect.DeepEqual(value, current),
-			Source: winner.source, AlsoFrom: also, Reason: reason}
+			Source: winner.source, AlsoFrom: also, Reason: reason, Group: rule.columns[0], Options: []models.MergeOption{}}
+		if len(options) > 1 {
+			for _, option := range options {
+				merged.Options = append(merged.Options, models.MergeOption{Sources: option.sources, Value: option.values[i]})
+			}
+		}
 		if !winner.at.IsZero() {
 			merged.ChangedAt = &winner.at
 		}
 		out = append(out, merged)
 	}
 	return out
+}
+
+type mergeOption struct {
+	sources []int
+	values  []any
+}
+
+// mergeOptions lists the different values, the suggested one first.
+func mergeOptions(winner candidate, filled []candidate) []mergeOption {
+	options := []mergeOption{{[]int{winner.source}, winner.values}}
+	for _, c := range filled {
+		if c.source == winner.source {
+			continue
+		}
+		if i := slices.IndexFunc(options, func(o mergeOption) bool { return sameValues(o.values, c.values) }); i >= 0 {
+			options[i].sources = append(options[i].sources, c.source)
+		} else {
+			options = append(options, mergeOption{[]int{c.source}, c.values})
+		}
+	}
+	return options
 }
 
 // appendNewItems adds the entries that are not in the list yet, so the newest
@@ -427,8 +481,9 @@ func filledValues(v any) int {
 
 // SaveMerged writes the chosen values to Asterconsult's record, creating it as a
 // draft if needed. version is the comparison the admin looked at; if a record
-// changed since, nothing is saved. skipCourseIDs are the courses they left out.
-func (r *UniversityRepository) SaveMerged(ctx context.Context, id, version string, skipCourseIDs []string) (*models.UniversityCopyResult, error) {
+// changed since, nothing is saved. skipCourseIDs are the courses they left out
+// and choices the fields where they picked another value than the suggested one.
+func (r *UniversityRepository) SaveMerged(ctx context.Context, id, version string, skipCourseIDs []string, choices []models.MergeChoice) (*models.UniversityCopyResult, error) {
 	res := &models.UniversityCopyResult{}
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		s, err := loadMergeSources(tx, id, jsonRows)
@@ -437,6 +492,20 @@ func (r *UniversityRepository) SaveMerged(ctx context.Context, id, version strin
 		}
 		if s.version() != version {
 			return domainerror.ErrUniversityChanged
+		}
+		s.choices = map[mergeChoiceKey]int{}
+		for _, c := range choices {
+			if !slices.Contains(skipCourseIDs, c.CourseID) {
+				s.choices[mergeChoiceKey{c.CourseID, c.Field}] = c.Source
+			}
+		}
+		var chosen []string
+		noteChosen := func(id string, values []models.MergedValue) {
+			for _, v := range values {
+				if v.Reason == models.MergeChosen {
+					chosen = append(chosen, id+":"+v.Field)
+				}
+			}
 		}
 		newest := -1
 		for i, u := range s.universities {
@@ -493,8 +562,10 @@ func (r *UniversityRepository) SaveMerged(ctx context.Context, id, version strin
 			}
 		}
 		note("", merged)
+		noteChosen(res.UniversityID, merged)
 
-		var added, addedSlugs, updated []string
+		var added, updated []string
+		addedBySlug := map[string][]models.MergedValue{}
 		for _, group := range groupCourses(s.coursesOf()) {
 			first := slices.IndexFunc(group, func(c map[string]any) bool { return c != nil })
 			base := group[first]
@@ -509,6 +580,7 @@ func (r *UniversityRepository) SaveMerged(ctx context.Context, id, version strin
 				if err != nil {
 					return mapError(err)
 				}
+				noteChosen(courseID, merged)
 				if len(diff) == 0 {
 					res.CoursesSkipped++
 					continue
@@ -533,7 +605,7 @@ func (r *UniversityRepository) SaveMerged(ctx context.Context, id, version strin
 					return mapError(err)
 				}
 				added = append(added, recordString(source, "course_name"))
-				addedSlugs = append(addedSlugs, recordString(source, "slug"))
+				addedBySlug[recordString(source, "slug")] = merged
 			}
 			note("course "+name+": ", merged)
 		}
@@ -541,15 +613,26 @@ func (r *UniversityRepository) SaveMerged(ctx context.Context, id, version strin
 			changes["courses_updated"] = change{New: updated}
 		}
 		if len(added) > 0 {
-			var ids []string
-			if err := tx.Table("course").Where("university_id = ? AND slug IN ? AND deleted_at IS NULL", res.UniversityID, addedSlugs).
-				Pluck("course_id", &ids).Error; err != nil {
+			var rows []struct{ CourseID, Slug string }
+			if err := tx.Table("course").Select("course_id, slug").Where("university_id = ? AND slug IN ? AND deleted_at IS NULL",
+				res.UniversityID, slices.Collect(maps.Keys(addedBySlug))).Scan(&rows).Error; err != nil {
 				return err
+			}
+			var ids []string
+			for _, row := range rows {
+				ids = append(ids, row.CourseID)
+				noteChosen(row.CourseID, addedBySlug[row.Slug])
 			}
 			changes["courses_added"] = change{New: added}
 			changes["course_ids_added"] = change{New: ids}
 		}
 		res.CoursesCopied, res.CoursesUpdated = len(added), len(updated)
+		if len(s.choices) > 0 {
+			return domainerror.ErrUniversityInvalidInput // a choice names a field or source that is not there
+		}
+		if len(chosen) > 0 {
+			changes["source_chosen"] = change{New: chosen}
+		}
 		if len(changes) == 0 {
 			return nil
 		}

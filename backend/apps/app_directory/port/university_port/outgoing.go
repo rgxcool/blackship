@@ -40,5 +40,5 @@ type UniversityStore interface {
 	Compare(ctx context.Context, id string) (*models.UniversityComparison, error)
 
 	// SaveMerged writes the best values from every owner to Asterconsult's record.
-	SaveMerged(ctx context.Context, id, version string, skipCourseIDs []string) (*models.UniversityCopyResult, error)
+	SaveMerged(ctx context.Context, id, version string, skipCourseIDs []string, choices []models.MergeChoice) (*models.UniversityCopyResult, error)
 }

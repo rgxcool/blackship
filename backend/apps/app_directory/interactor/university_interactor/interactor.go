@@ -297,14 +297,14 @@ func (s *Interactor) Compare(ctx context.Context, id string) (*models.University
 }
 
 // SaveMerged is for platform admins only.
-func (s *Interactor) SaveMerged(ctx context.Context, id, version string, skipCourseIDs []string) (*models.UniversityCopyResult, error) {
+func (s *Interactor) SaveMerged(ctx context.Context, id, version string, skipCourseIDs []string, choices []models.MergeChoice) (*models.UniversityCopyResult, error) {
 	if !models.ActorFrom(ctx).IsAdmin {
 		return nil, domainerror.ErrUniversityForbidden
 	}
 	if id == "" || version == "" {
 		return nil, domainerror.ErrUniversityInvalidInput
 	}
-	res, err := s.repo.SaveMerged(ctx, id, version, skipCourseIDs)
+	res, err := s.repo.SaveMerged(ctx, id, version, skipCourseIDs, choices)
 	if err != nil {
 		s.logger.Error("university merge failed", "university_id", id, "error", err)
 		return nil, err

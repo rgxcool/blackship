@@ -22,7 +22,11 @@ interface MergedValue {
   changed: boolean;
   source: number;
   also_from: number[];
-  reason: "newest" | "more_complete" | "only" | "same" | "combined";
+  reason: "newest" | "more_complete" | "only" | "same" | "combined" | "tie" | "chosen";
+  /** The field a choice is sent for; fields of one group move together. */
+  group: string;
+  /** The different values to choose from; empty when there is no choice. */
+  options: { sources: number[]; value: unknown }[];
   /** Missing when the value came from an earlier copy. */
   changed_at?: string;
 }
@@ -65,6 +69,8 @@ const REASONS: Record<MergedValue["reason"], string> = {
   only: "only one has it",
   same: "everyone agrees",
   combined: "combined",
+  tie: "same time as another partner",
+  chosen: "your choice",
 };
 
 const RESULTS: Record<Result, { label: string; variant: BadgeVariant }> = {
@@ -165,14 +171,43 @@ function Fields({ fields, partners }: { fields: ComparisonField[]; partners: str
   );
 }
 
-function MergedValues({ values, partners }: { values: MergedValue[]; partners: string[] }) {
+/** Source picked per field, by "<course id or empty>:<group>". */
+type Choices = Readonly<Record<string, number>>;
+
+interface ChoiceProps {
+  partners: string[];
+  choices: Choices;
+  /** No source goes back to the suggested value. */
+  onChoose: (key: string, source?: number) => void;
+}
+
+function MergedValues({
+  values,
+  courseId = "",
+  partners,
+  choices,
+  onChoose,
+}: ChoiceProps & { values: MergedValue[]; courseId?: string }) {
   return (
     <ul className="m-0 list-none divide-y divide-slate-100 rounded-xl border border-slate-200 p-0">
-      {values.map((item) => (
+      {values.map((item, index) => {
+        const key = `${courseId}:${item.group}`;
+        const chosen = choices[key];
+        const picked = item.options.find((option) => option.sources[0] === chosen);
+        const value = picked ? picked.value : item.value;
+        const changed = picked ? JSON.stringify(value) !== JSON.stringify(item.current) : item.changed;
+        // the suggestion can be a mix that no single partner has
+        const isMix = item.also_from.length > 0;
+        const isTie = item.reason === "tie" && !picked;
+        // fields that move together share the choice shown on the first one
+        const showOptions = item.options.length > 1 && values.findIndex((other) => other.group === item.group) === index;
+        return (
         <li key={item.field} className="px-3 py-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-medium text-slate-900">{fieldLabel(item.field)}</span>
-            {item.changed ? (
+            {isTie ? (
+              <Badge variant="danger">Same time, please check</Badge>
+            ) : changed ? (
               <Badge variant={isBlank(item.current) ? "success" : "warning"}>
                 {isBlank(item.current) ? "New" : "Changes"}
               </Badge>
@@ -181,22 +216,53 @@ function MergedValues({ values, partners }: { values: MergedValue[]; partners: s
             )}
           </div>
           <div className="mt-1 min-w-0 break-words text-slate-800">
-            {isBlank(item.value) ? <span className="italic text-slate-500">Empty</span> : <Value value={item.value} />}
+            {isBlank(value) ? <span className="italic text-slate-500">Empty</span> : <Value value={value} />}
           </div>
-          {item.changed && !isBlank(item.current) ? (
+          {changed && !isBlank(item.current) ? (
             <div className="mt-1 min-w-0 break-words text-slate-500">
               Replaces: <Value value={item.current} />
             </div>
           ) : null}
           <p className="m-0 mt-1 text-xs text-slate-500">
-            {partners[item.source]} · {REASONS[item.reason]}
-            {item.changed_at ? ` · ${formatDateTime(item.changed_at)}` : ""}
-            {item.also_from.length > 0
+            {picked
+              ? `${picked.sources.map((source) => partners[source]).join(", ")} · ${REASONS.chosen}`
+              : `${partners[item.source]} · ${REASONS[item.reason]}`}
+            {!picked && item.changed_at ? ` · ${formatDateTime(item.changed_at)}` : ""}
+            {!picked && isMix
               ? ` · also from ${item.also_from.map((source) => partners[source]).join(", ")}`
               : ""}
           </p>
+          {showOptions ? (
+            <fieldset className="m-0 mt-2 space-y-1 border-0 p-0">
+              <legend className="mb-1 text-xs font-medium text-slate-500">Choose the value to save</legend>
+              {isMix ? (
+                <label className="flex cursor-pointer items-start gap-2">
+                  <input type="radio" className="mt-1" name={key} checked={!picked} onChange={() => onChoose(key)} />
+                  <span>Combined (suggested)</span>
+                </label>
+              ) : null}
+              {item.options.map((option, optionIndex) => (
+                <label key={option.sources[0]} className="flex cursor-pointer items-start gap-2">
+                  <input
+                    type="radio"
+                    className="mt-1"
+                    name={key}
+                    checked={picked ? picked === option : !isMix && optionIndex === 0}
+                    onChange={() => onChoose(key, option.sources[0])}
+                  />
+                  <span className="min-w-0 break-words">
+                    <span className="text-slate-500">
+                      {option.sources.map((source) => partners[source]).join(", ")}:
+                    </span>{" "}
+                    <Value value={option.value} />
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
@@ -205,7 +271,9 @@ function ComparisonView({
   data,
   skipped,
   onToggleCourse,
-}: {
+  choices,
+  onChoose,
+}: Omit<ChoiceProps, "partners"> & {
   data: Comparison;
   skipped: ReadonlySet<string>;
   onToggleCourse: (id: string) => void;
@@ -216,6 +284,13 @@ function ComparisonView({
   const conflicts = (course: ComparedCourse) =>
     course.fields.filter((field) => field.result === "different").length;
   const toSave = data.courses.filter((course) => course.merged.length > 0);
+  const ties = (values: MergedValue[], courseId = "") =>
+    new Set(
+      values.filter((v) => v.reason === "tie" && choices[`${courseId}:${v.group}`] === undefined).map((v) => v.group),
+    ).size;
+  const tieCount =
+    ties(data.merged) +
+    toSave.filter((course) => !skipped.has(course.id)).reduce((sum, course) => sum + ties(course.merged, course.id), 0);
   const isNew = (course: ComparedCourse) => !course.sources.some((source) => data.sources[source].is_asterconsult);
 
   return (
@@ -249,7 +324,12 @@ function ComparisonView({
             <p className="m-0 mb-3 text-slate-500">
               The newest value wins. For descriptions and lists, the more complete one wins. Campuses are combined.
             </p>
-            <MergedValues values={data.merged} partners={partners} />
+            {tieCount > 0 ? (
+              <p role="note" className="m-0 mb-3 rounded-lg bg-red-50 px-3 py-2 text-red-700">
+                {plural(tieCount, "value")} changed at the same time in different partners. Please check them below.
+              </p>
+            ) : null}
+            <MergedValues values={data.merged} partners={partners} choices={choices} onChoose={onChoose} />
           </section>
           <section aria-labelledby="save-courses">
             <h3 id="save-courses" className="m-0 mb-1 font-semibold text-slate-900">
@@ -272,11 +352,18 @@ function ComparisonView({
                     <summary className="cursor-pointer font-medium text-slate-900">
                       {course.name}{" "}
                       <span className="font-normal text-slate-500">
-                        ({isNew(course) ? "new course" : plural(course.merged.length, "change")})
+                        ({isNew(course) ? "new course" : plural(course.merged.length, "change")}
+                        {ties(course.merged, course.id) > 0 ? `, ${ties(course.merged, course.id)} to check` : ""})
                       </span>
                     </summary>
                     <div className="mt-3">
-                      <MergedValues values={course.merged} partners={partners} />
+                      <MergedValues
+                        values={course.merged}
+                        courseId={course.id}
+                        partners={partners}
+                        choices={choices}
+                        onChoose={onChoose}
+                      />
                     </div>
                   </details>
                 </div>
@@ -350,6 +437,7 @@ function Summary({ universityId }: { universityId: string }) {
   const queryClient = useQueryClient();
   // Everything starts selected, so only the unticked IDs are remembered.
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  const [choices, setChoices] = useState<Choices>({});
   const comparison = useQuery({
     queryKey: ["management-university-comparison", universityId],
     queryFn: ({ signal }) =>
@@ -363,10 +451,21 @@ function Summary({ universityId }: { universityId: string }) {
     mutationFn: (version: string) =>
       apiFetch<SaveResult>("/save-university-summary", {
         method: "POST",
-        body: JSON.stringify({ id: universityId, version, skip_course_ids: [...skipped] }),
+        body: JSON.stringify({ id: universityId, version, skip_course_ids: [...skipped],
+          choices: Object.entries(choices).map(([key, source]) => {
+            const split = key.lastIndexOf(":");
+            return { course_id: key.slice(0, split), field: key.slice(split + 1), source };
+          }),
+        }),
       }),
     onSuccess: () => queryClient.invalidateQueries(),
   });
+  const choose = (key: string, source?: number) => {
+    const next = { ...choices };
+    if (source === undefined) delete next[key];
+    else next[key] = source;
+    setChoices(next);
+  };
   const toggleCourse = (id: string) => {
     const next = new Set(skipped);
     if (!next.delete(id)) next.add(id);
@@ -400,13 +499,14 @@ function Summary({ universityId }: { universityId: string }) {
 
   const data = comparison.data;
   const nothingToSave =
+    Object.keys(choices).length === 0 &&
     !data.merged.some((item) => item.changed) &&
     !data.courses.some((course) => course.merged.length > 0 && !skipped.has(course.id));
   const outdated = save.error instanceof ApiRequestError && save.error.status === 409;
 
   return (
     <>
-      <ComparisonView data={data} skipped={skipped} onToggleCourse={toggleCourse} />
+      <ComparisonView data={data} skipped={skipped} onToggleCourse={toggleCourse} choices={choices} onChoose={choose} />
       {hasPartner(data) ? (
         <div className="sticky -bottom-5 -mx-4 mt-6 -mb-5 border-t border-slate-200 bg-white px-4 py-3 sm:-mx-6 sm:px-6">
           {save.isError ? (
@@ -419,6 +519,7 @@ function Summary({ universityId }: { universityId: string }) {
               fullWidth
               onClick={() => {
                 save.reset();
+                setChoices({}); // the sources may have changed
                 void comparison.refetch();
               }}
             >
