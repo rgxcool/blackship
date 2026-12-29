@@ -26,11 +26,12 @@ type mergeRule struct {
 	columns []string
 	content bool // the more complete value wins, not the newest
 	fill    bool // missing keys are filled in from the other sources
+	combine bool // a list that joins the entries of every source
 }
 
 var (
 	universityMergeRules = mergeRules(slices.Concat(refreshedUniversityShared, copiedUniversityPrivate),
-		[]string{"basic_description", "campuses", "education_levels", "university_info", "properties"},
+		[]string{"basic_description", "education_levels", "university_info", "properties"},
 		[]string{"university_info", "properties", "requirements", "english_requirements", "financial_requirements"},
 		[]string{"institution_service_country_id", "institution_id"})
 	courseMergeRules = mergeRules(slices.Concat(comparedCourseShared, copiedCoursePrivate),
@@ -53,7 +54,7 @@ func mergeRules(columns, content, fill []string, together ...[]string) []mergeRu
 			}
 			group = together[i]
 		}
-		rules = append(rules, mergeRule{group, slices.Contains(content, column), slices.Contains(fill, column)})
+		rules = append(rules, mergeRule{group, slices.Contains(content, column), slices.Contains(fill, column), column == "campuses"})
 	}
 	return rules
 }
@@ -270,12 +271,14 @@ func (s *mergeSources) apply(rule mergeRule, records []map[string]any, idColumn 
 	if len(running) == 0 {
 		running = filled
 	}
-	winner := running[0]
-	if rule.content {
+	if rule.content || rule.combine {
 		// our team's edit stays until a partner changes the field after it
 		if team := slices.IndexFunc(running, func(c candidate) bool { return s.owners[c.source] == "" }); team >= 0 {
 			running = running[:team+1]
 		}
+	}
+	winner := running[0]
+	if rule.content {
 		best := 0
 		for _, c := range running {
 			best = max(best, completeness(c.values[0]))
@@ -317,6 +320,29 @@ func (s *mergeSources) apply(rule mergeRule, records []map[string]any, idColumn 
 		winner.values = []any{object}
 	}
 
+	if rule.combine {
+		// what Asterconsult already has stays, even if it came from an earlier copy
+		sources := slices.Clone(running)
+		for _, c := range filled {
+			if s.owners[c.source] == "" && c.at.IsZero() && c.source != winner.source {
+				sources = append(sources, c)
+			}
+		}
+		combined := []any{}
+		for _, c := range sources {
+			items, _ := c.values[0].([]any)
+			before := len(combined)
+			combined = appendNewItems(combined, items)
+			if len(combined) > before && c.source != winner.source {
+				also = append(also, c.source)
+			}
+		}
+		winner.values = []any{combined}
+		if len(also) > 0 {
+			reason = models.MergeCombined
+		}
+	}
+
 	var out []models.MergedValue
 	for i, column := range rule.columns {
 		var current any
@@ -338,6 +364,27 @@ func (s *mergeSources) apply(rule mergeRule, records []map[string]any, idColumn 
 		out = append(out, merged)
 	}
 	return out
+}
+
+// appendNewItems adds the entries that are not in the list yet, so the newest
+// source's details win. The list keeps a single main campus.
+func appendNewItems(list, items []any) []any {
+	isMain := func(item any) bool {
+		object, _ := item.(map[string]any)
+		return object["is_main"] == true
+	}
+	for _, item := range items {
+		if slices.ContainsFunc(list, func(have any) bool { return sameItem(have, item) }) {
+			continue
+		}
+		if isMain(item) && slices.ContainsFunc(list, isMain) {
+			object := maps.Clone(item.(map[string]any))
+			object["is_main"] = false
+			item = object
+		}
+		list = append(list, item)
+	}
+	return list
 }
 
 func sameValues(a, b []any) bool {

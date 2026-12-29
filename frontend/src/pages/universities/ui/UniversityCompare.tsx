@@ -22,7 +22,7 @@ interface MergedValue {
   changed: boolean;
   source: number;
   also_from: number[];
-  reason: "newest" | "more_complete" | "only" | "same";
+  reason: "newest" | "more_complete" | "only" | "same" | "combined";
   /** Missing when the value came from an earlier copy. */
   changed_at?: string;
 }
@@ -64,6 +64,7 @@ const REASONS: Record<MergedValue["reason"], string> = {
   more_complete: "more complete",
   only: "only one has it",
   same: "everyone agrees",
+  combined: "combined",
 };
 
 const RESULTS: Record<Result, { label: string; variant: BadgeVariant }> = {
@@ -178,7 +179,7 @@ function MergedValues({ values, partners }: { values: MergedValue[]; partners: s
             {partners[item.source]} · {REASONS[item.reason]}
             {item.changed_at ? ` · ${formatDateTime(item.changed_at)}` : ""}
             {item.also_from.length > 0
-              ? ` · missing parts from ${item.also_from.map((source) => partners[source]).join(", ")}`
+              ? ` · also from ${item.also_from.map((source) => partners[source]).join(", ")}`
               : ""}
           </p>
         </li>
@@ -233,7 +234,7 @@ function ComparisonView({
               What will be saved
             </h3>
             <p className="m-0 mb-3 text-slate-500">
-              The newest value wins. For descriptions and lists, the more complete one wins.
+              The newest value wins. For descriptions and lists, the more complete one wins. Campuses are combined.
             </p>
             <MergedValues values={data.merged} partners={partners} />
           </section>

@@ -33,6 +33,7 @@ const (
 	MergeMoreComplete MergeReason = "more_complete"
 	MergeOnly         MergeReason = "only"
 	MergeSame         MergeReason = "same"
+	MergeCombined     MergeReason = "combined"
 )
 
 type MergedValue struct {
@@ -41,8 +42,8 @@ type MergedValue struct {
 	Current  any         `json:"current" doc:"Asterconsult's value now"`
 	Changed  bool        `json:"changed"`
 	Source   int         `json:"source" doc:"Index of the source the value comes from"`
-	AlsoFrom []int       `json:"also_from" doc:"Sources that filled in keys the chosen value was missing"`
-	Reason   MergeReason `json:"reason" enum:"newest,more_complete,only,same"`
+	AlsoFrom []int       `json:"also_from" doc:"Sources that added parts the chosen value was missing"`
+	Reason   MergeReason `json:"reason" enum:"newest,more_complete,only,same,combined"`
 	// ChangedAt is empty when the value came from an earlier copy.
 	ChangedAt *time.Time `json:"changed_at,omitempty"`
 }

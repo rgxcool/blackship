@@ -101,6 +101,56 @@ func TestMergeKeepsFeeTogetherAndFillsRequirements(t *testing.T) {
 	}
 }
 
+func TestMergeCombinesCampuses(t *testing.T) {
+	campus := func(name string, main bool, extra ...string) map[string]any {
+		c := map[string]any{"name": name, "is_main": main}
+		if len(extra) > 0 {
+			c["state"] = extra[0]
+		}
+		return c
+	}
+	// sources: Asterconsult, KEF, KIEC; day 0 = came from a copy
+	for name, tc := range map[string]struct {
+		aster, kef, kiec []any
+		days             [3]int
+		want             []any
+		also             []int
+	}{
+		"partners join, one main": {nil, []any{campus("Burwood", true)}, []any{campus("Geelong", true)}, [3]int{0, 5, 20},
+			[]any{campus("Geelong", true), campus("Burwood", false)}, []int{1}},
+		"newest details win": {nil, []any{campus("Burwood", true, "old")}, []any{campus("burwood", true, "new")}, [3]int{0, 5, 20},
+			[]any{campus("burwood", true, "new")}, nil},
+		"saved ones stay": {[]any{campus("City", false)}, []any{campus("Burwood", true)}, nil, [3]int{0, 5, 20},
+			[]any{campus("Burwood", true), campus("City", false)}, []int{0}},
+		"team removal stays": {[]any{campus("City", false)}, []any{campus("Burwood", true)}, nil, [3]int{25, 5, 20},
+			[]any{campus("City", false)}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := &mergeSources{owners: []string{"", "kef", "kiec"}, changed: changeDates{}}
+			var records []map[string]any
+			for i, list := range [][]any{tc.aster, tc.kef, tc.kiec} {
+				id := []string{"a", "b", "c"}[i]
+				records = append(records, map[string]any{"university_id": id, "campuses": list})
+				s.changed[id] = map[string]time.Time{}
+				if tc.days[i] > 0 {
+					s.changed[id]["*"] = day(tc.days[i])
+				}
+			}
+			got := s.merge(records, "university_id", universityMergeRules)
+			if len(got) != 1 || !reflect.DeepEqual(got[0].Value, tc.want) || !slices.Equal(got[0].AlsoFrom, tc.also) {
+				t.Fatalf("got %+v, want %v also from %v", got, tc.want, tc.also)
+			}
+			// saving the result and merging again must change nothing
+			records[0]["campuses"] = got[0].Value
+			if tc.days[0] == 0 {
+				if again := s.merge(records, "university_id", universityMergeRules); again[0].Changed {
+					t.Errorf("merging again changed %v to %v", again[0].Current, again[0].Value)
+				}
+			}
+		})
+	}
+}
+
 func TestMergeIgnoresListOrder(t *testing.T) {
 	s := &mergeSources{owners: []string{"", "kef"}, changed: changeDates{"a": {"*": day(1)}, "b": {"*": day(20)}}}
 	got := s.merge([]map[string]any{
